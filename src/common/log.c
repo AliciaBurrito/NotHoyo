@@ -32,11 +32,21 @@ void log_msg(const char *fmt, ...) {
     va_end(ap);
     strcat(line, "\r\n");
 
-    // Opened per line so the launcher and hook can both append without stepping on each other.
+    // Several processes share this file, and plain appends lost lines under Wine, so
+    // writes take turns.
+    HANDLE lock = CreateMutexW(NULL, FALSE, L"Local\\NotHoyoLog");
+    if (lock) WaitForSingleObject(lock, 2000);
+
     HANDLE f = CreateFileW(g_path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) return;
-    DWORD written;
-    WriteFile(f, line, (DWORD)strlen(line), &written, NULL);
-    CloseHandle(f);
+    if (f != INVALID_HANDLE_VALUE) {
+        DWORD written;
+        WriteFile(f, line, (DWORD)strlen(line), &written, NULL);
+        CloseHandle(f);
+    }
+
+    if (lock) {
+        ReleaseMutex(lock);
+        CloseHandle(lock);
+    }
 }

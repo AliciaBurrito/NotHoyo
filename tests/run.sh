@@ -30,11 +30,14 @@ mkdir -p "$inst/patch"
 cp "$here/build/nothoyo.exe" "$here/build/nothoyo_hook.dll" "$inst/"
 touch "$inst/patch/jadeite.exe" "$inst/patch/launcher_payload.dll" "$inst/patch/game_payload.dll"
 
-logs="$pfx/drive_c/users/steamuser/AppData/Local/NotHoyo"
-rm -f "$logs/nothoyo.log" "$logs/fake_hoyo.log"
+rm -f "$pfx"/drive_c/users/*/AppData/Local/NotHoyo/*.log
 
 NOTHOYO_DRY_RUN=1 "$wine" "$pfx" "$inst/nothoyo.exe" "$root/launcher.exe"
 
+# The user folder's name depends on how the prefix was made, and some are symlinks.
+for logs in "$pfx"/drive_c/users/*/AppData/Local/NotHoyo; do
+  [ -f "$logs/nothoyo.log" ] && break
+done
 echo "== nothoyo.log"
 cat "$logs/nothoyo.log"
 echo "== fake_hoyo.log"
