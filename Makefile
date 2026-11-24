@@ -26,9 +26,6 @@ install: all
 	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll "$(INSTALL_DIR)/"
 	cp "$(PATCH_DIR)"/jadeite.exe "$(PATCH_DIR)"/launcher_payload.dll "$(PATCH_DIR)"/game_payload.dll "$(INSTALL_DIR)/patch/"
 	cp tools/nothoyo-dev-wrap "$(INSTALL_DIR)/"
-
-# Today's NotProton refuses this record (no launcher field yet), so it's kept out of install.
-install-conf:
 	cp plugin/nothoyo.conf "$(PLUGINS)/nothoyo.conf"
 
 uninstall:
@@ -37,4 +34,4 @@ uninstall:
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all install install-conf uninstall clean
+.PHONY: all install uninstall clean
