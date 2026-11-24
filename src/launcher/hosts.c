@@ -1,5 +1,4 @@
-// The analytics servers are blocked in the Mac's /etc/hosts by nothoyo-hosts, which keeps the
-// list. NotProton's Compatibility page runs the same script.
+// The analytics servers are blocked in the Mac's /etc/hosts by nothoyo-hosts, which keeps the list.
 
 #include "hosts.h"
 #include "log.h"

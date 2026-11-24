@@ -1,7 +1,6 @@
 #!/bin/sh
 # Keeps HoYoverse's analytics servers out of reach in /etc/hosts, for every game.
 #
-#   nothoyo-hosts status     one line for NotProton's Compatibility page
 #   nothoyo-hosts check      exits 0 only when every host is blocked over IPv4 and IPv6
 #   nothoyo-hosts block      asks for an admin password and (re)writes our block
 #   nothoyo-hosts unblock    asks for an admin password and removes our block
@@ -50,9 +49,6 @@ remove_ours="/usr/bin/sed -i '' '/^# NotHoyo begin\$/,/^# NotHoyo end\$/d' $host
 flush="/usr/bin/dscacheutil -flushcache; /usr/bin/killall -HUP mDNSResponder"
 
 case "$1" in
-  status)
-    if all_blocked; then echo "Blocked"; else echo "Not blocked"; fi
-    ;;
   check)
     all_blocked
     ;;
@@ -73,7 +69,7 @@ case "$1" in
     ! grep -q '^# NotHoyo begin$' "$hosts_file"
     ;;
   *)
-    echo "usage: nothoyo-hosts status|check|block|unblock" >&2
+    echo "usage: nothoyo-hosts check|block|unblock" >&2
     exit 2
     ;;
 esac
