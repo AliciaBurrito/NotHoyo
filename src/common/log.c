@@ -1,0 +1,42 @@
+#include "log.h"
+
+#include <windows.h>
+#include <stdarg.h>
+#include <stdio.h>
+
+static const char *g_tag = "nothoyo";
+static wchar_t g_path[MAX_PATH];
+
+void log_init(const char *tag) {
+    g_tag = tag;
+
+    wchar_t dir[MAX_PATH];
+    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH)) return;
+    wcscat(dir, L"\\NotHoyo");
+    CreateDirectoryW(dir, NULL);
+    _snwprintf(g_path, MAX_PATH, L"%ls\\nothoyo.log", dir);
+}
+
+void log_msg(const char *fmt, ...) {
+    if (!g_path[0]) return;
+
+    char line[4096];
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    int n = snprintf(line, sizeof(line), "%02d:%02d:%02d [%s %lu] ", t.wHour, t.wMinute,
+                     t.wSecond, g_tag, GetCurrentProcessId());
+
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line + n, sizeof(line) - n - 2, fmt, ap);
+    va_end(ap);
+    strcat(line, "\r\n");
+
+    // Opened per line so the launcher and hook can both append without stepping on each other.
+    HANDLE f = CreateFileW(g_path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                           OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD written;
+    WriteFile(f, line, (DWORD)strlen(line), &written, NULL);
+    CloseHandle(f);
+}

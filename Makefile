@@ -3,7 +3,7 @@ CFLAGS  := -O2 -Wall -Wextra -municode -DUNICODE -D_UNICODE -DPSAPI_VERSION=2 -I
 LDFLAGS := -s -static-libgcc
 
 BUILD   := build
-COMMON  := src/common/games.c src/common/log.c src/common/paths.c
+COMMON  := src/common/cmdline.c src/common/games.c src/common/log.c src/common/paths.c
 
 PLUGINS     := $(HOME)/Library/Application Support/notproton/plugins
 INSTALL_DIR := $(PLUGINS)/nothoyo
@@ -12,7 +12,7 @@ PATCH_DIR ?= Reference/Patch
 all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll
 
 $(BUILD)/nothoyo.exe: src/launcher/*.c src/common/*.c src/common/*.h | $(BUILD)
-	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) $(LDFLAGS)
+	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) -lshell32 $(LDFLAGS)
 
 $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -shared -o $@ src/hook/*.c $(COMMON) $(LDFLAGS)

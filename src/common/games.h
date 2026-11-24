@@ -1,0 +1,27 @@
+#pragma once
+
+#include <windows.h>
+
+typedef enum {
+    GAME_NONE = 0,
+    GAME_HSR,
+    GAME_GENSHIN,
+    GAME_ZZZ,
+} game_id;
+
+typedef struct {
+    game_id id;
+    const wchar_t *exe;          // file name only
+    const wchar_t *name;
+    BOOL needs_patch;
+    const char *min_version;     // oldest game_version we're happy to launch, NULL for any
+} game_info;
+
+// Matches on the file name of a path, case-insensitive. NULL if it isn't one of ours.
+const game_info *game_from_exe(const wchar_t *path);
+
+// HoYoPlay's own launcher, either the launcher.exe stub or HYP.exe in a version folder.
+BOOL is_hoyoplay_exe(const wchar_t *path);
+
+// The HoYoPlay install folder (the one with games\ in it) for a path inside it.
+BOOL hoyoplay_root(const wchar_t *path, wchar_t *out, size_t out_len);

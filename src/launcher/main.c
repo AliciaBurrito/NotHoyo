@@ -1,0 +1,197 @@
+// nothoyo.exe <exe> [args...]
+//
+// Starts whatever Steam or HoYoPlay asked for, patched if it needs to be. Stays alive until
+// the game is gone, since NotProton closes the prefix as soon as this exits.
+
+#include "cmdline.h"
+#include "games.h"
+#include "log.h"
+#include "paths.h"
+#include "process.h"
+
+#include <stdio.h>
+#include <wchar.h>
+
+#define CMDLINE_MAX 32768
+
+static wchar_t g_self_dir[MAX_PATH];
+static wchar_t g_self_exe[MAX_PATH];
+
+static int fail(const wchar_t *fmt, ...) {
+    wchar_t msg[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    _vsnwprintf(msg, 1024, fmt, ap);
+    va_end(ap);
+    msg[1023] = 0;
+
+    log_msg("refusing to launch: %ls", msg);
+    MessageBoxW(NULL, msg, L"NotHoyo", MB_OK | MB_ICONERROR);
+    return 1;
+}
+
+static int wait_and_exit(HANDLE p) {
+    DWORD code = 0;
+    WaitForSingleObject(p, INFINITE);
+    GetExitCodeProcess(p, &code);
+    CloseHandle(p);
+    log_msg("exited with %lu", code);
+    return (int)code;
+}
+
+static void game_dir_of(const wchar_t *exe, wchar_t *out) {
+    wcsncpy(out, exe, MAX_PATH - 1);
+    out[MAX_PATH - 1] = 0;
+    path_strip_last(out);
+}
+
+static int run_plain(const wchar_t *exe, const wchar_t *args) {
+    static wchar_t cmd[CMDLINE_MAX];
+    wchar_t dir[MAX_PATH];
+    game_dir_of(exe, dir);
+    _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" %ls", exe, args);
+
+    HANDLE p = proc_start(cmd, dir);
+    if (!p) return fail(L"Couldn't start %ls (error %lu).", exe, GetLastError());
+    return wait_and_exit(p);
+}
+
+static BOOL version_ok(const game_info *game, const wchar_t *exe) {
+    if (!game->min_version) return TRUE;
+
+    wchar_t ini[MAX_PATH];
+    game_dir_of(exe, ini);
+    wcscat(ini, L"\\config.ini");
+
+    char version[64] = "";
+    wchar_t wide[64];
+    GetPrivateProfileStringW(L"General", L"game_version", L"", wide, 64, ini);
+    WideCharToMultiByte(CP_UTF8, 0, wide, -1, version, sizeof(version), NULL, NULL);
+
+    log_msg("%ls version is '%s', need %s or newer", game->name, version, game->min_version);
+    return version[0] && version_compare(version, game->min_version) >= 0;
+}
+
+static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t *args) {
+    static wchar_t cmd[CMDLINE_MAX];
+    wchar_t patcher[MAX_PATH], dir[MAX_PATH];
+
+    if (!version_ok(game, exe))
+        return fail(L"This %ls version hasn't been checked against the patcher (needs %hs or newer), "
+                    L"so it wasn't started.", game->name, game->min_version);
+
+    _snwprintf(patcher, MAX_PATH, L"%ls\\patch\\jadeite.exe", g_self_dir);
+    _snwprintf(dir, MAX_PATH, L"%ls\\patch", g_self_dir);
+    static const wchar_t *needed[] = { L"jadeite.exe", L"launcher_payload.dll", L"game_payload.dll" };
+    for (int i = 0; i < 3; i++) {
+        wchar_t f[MAX_PATH];
+        _snwprintf(f, MAX_PATH, L"%ls\\%ls", dir, needed[i]);
+        if (!path_is_file(f))
+            return fail(L"%ls is missing, so %ls wasn't started.\n\nReinstall NotHoyo.", f, game->name);
+    }
+
+    // The patcher takes [game] [launcher or --] [game args...]
+    if (*args) _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" \"%ls\" -- %ls", patcher, exe, args);
+    else       _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" \"%ls\"", patcher, exe);
+
+    HANDLE p = proc_start(cmd, dir);
+    if (!p) return fail(L"Couldn't start the patcher (error %lu).", GetLastError());
+
+    // The patcher only lives long enough to hand the game off.
+    DWORD code = 0;
+    WaitForSingleObject(p, 30000);
+    GetExitCodeProcess(p, &code);
+    CloseHandle(p);
+    if (code != 0 && code != STILL_ACTIVE)
+        return fail(L"The patcher couldn't start %ls (exit code %lu).", game->name, code);
+
+    proc_wait_for_image(exe, 60000);
+    return 0;
+}
+
+typedef struct {
+    const wchar_t *root;
+    DWORD hooked[64];
+    int nhooked;
+    int alive;
+} watch_ctx;
+
+static BOOL already_hooked(watch_ctx *w, DWORD pid) {
+    for (int i = 0; i < w->nhooked; i++)
+        if (w->hooked[i] == pid) return TRUE;
+    return FALSE;
+}
+
+static BOOL watch_visit(DWORD pid, const wchar_t *image, void *ctx) {
+    watch_ctx *w = ctx;
+    if (pid == GetCurrentProcessId()) return TRUE;
+
+    // Our own children count too: they're games started from HoYoPlay, waiting on the patcher.
+    BOOL ours = _wcsicmp(image, g_self_exe) == 0;
+    BOOL inside = path_is_under(image, w->root);
+    if (!ours && !inside) return TRUE;
+    w->alive++;
+
+    if (inside && _wcsicmp(path_file_name(image), L"HYP.exe") == 0 && !already_hooked(w, pid) &&
+        w->nhooked < 64) {
+        wchar_t dll[MAX_PATH];
+        _snwprintf(dll, MAX_PATH, L"%ls\\nothoyo_hook.dll", g_self_dir);
+        // Remembered even if it failed, so we don't hammer it every tick.
+        w->hooked[w->nhooked++] = pid;
+        proc_load_dll(pid, dll);
+    }
+    return TRUE;
+}
+
+static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
+    static wchar_t cmd[CMDLINE_MAX];
+    wchar_t root[MAX_PATH], dir[MAX_PATH], dll[MAX_PATH];
+
+    hoyoplay_root(exe, root, MAX_PATH);
+    _snwprintf(dll, MAX_PATH, L"%ls\\nothoyo_hook.dll", g_self_dir);
+    // Without the hook, Start Game would launch the game unpatched. Don't let that happen.
+    if (!path_is_file(dll))
+        return fail(L"%ls is missing, so HoYoPlay wasn't started.\n\nReinstall NotHoyo.", dll);
+
+    log_msg("HoYoPlay at %ls", root);
+    game_dir_of(exe, dir);
+    _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" %ls", exe, args);
+    HANDLE p = proc_start(cmd, dir);
+    if (!p) return fail(L"Couldn't start HoYoPlay (error %lu).", GetLastError());
+
+    // launcher.exe hands off to HYP.exe and leaves, so the tree is what we wait on.
+    watch_ctx w = { .root = root };
+    int idle = 0;
+    while (idle < 4) {
+        w.alive = 0;
+        proc_each(watch_visit, &w);
+        BOOL launcher_done = WaitForSingleObject(p, 0) == WAIT_OBJECT_0;
+        idle = (w.alive == 0 && launcher_done) ? idle + 1 : 0;
+        Sleep(500);
+    }
+    CloseHandle(p);
+    log_msg("HoYoPlay and its games are gone");
+    return 0;
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
+    (void)inst; (void)prev; (void)unused; (void)show;
+    log_init("launcher");
+
+    GetModuleFileNameW(NULL, g_self_exe, MAX_PATH);
+    path_module_dir(NULL, g_self_dir, MAX_PATH);
+
+    const wchar_t *rest = cmdline_skip_arg(GetCommandLineW());
+    wchar_t raw[MAX_PATH], exe[MAX_PATH];
+    cmdline_first_arg(rest, raw, MAX_PATH);
+    const wchar_t *args = cmdline_skip_arg(rest);
+
+    if (!raw[0]) return fail(L"Nothing to launch. nothoyo.exe expects a game exe.");
+    if (!path_to_dos(raw, exe, MAX_PATH)) return fail(L"Couldn't make sense of the path %ls.", raw);
+    log_msg("asked to launch %ls", exe);
+
+    const game_info *game = game_from_exe(exe);
+    if (game && game->needs_patch) return run_patched(game, exe, args);
+    if (is_hoyoplay_exe(exe)) return run_hoyoplay(exe, args);
+    return run_plain(exe, args);
+}
