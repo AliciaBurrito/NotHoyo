@@ -51,7 +51,7 @@ static int run_plain(const wchar_t *exe, const wchar_t *args) {
     game_dir_of(exe, dir);
     _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" %ls", exe, args);
 
-    HANDLE p = proc_start(cmd, dir);
+    HANDLE p = proc_start(cmd, dir, 0);
     if (!p) return fail(L"Couldn't start %ls (error %lu).", exe, GetLastError());
     return wait_and_exit(p);
 }
@@ -100,7 +100,8 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
         return run_plain(exe, args);
     }
 
-    HANDLE p = proc_start(cmd, dir);
+    // The patcher is a console program, so keep Wine from opening a console window for it.
+    HANDLE p = proc_start(cmd, dir, CREATE_NO_WINDOW);
     if (!p) return fail(L"Couldn't start the patcher (error %lu).", GetLastError());
 
     // The patcher only lives long enough to hand the game off.
@@ -162,7 +163,7 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     log_msg("HoYoPlay at %ls", root);
     game_dir_of(exe, dir);
     _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" %ls", exe, args);
-    HANDLE p = proc_start(cmd, dir);
+    HANDLE p = proc_start(cmd, dir, 0);
     if (!p) return fail(L"Couldn't start HoYoPlay (error %lu).", GetLastError());
 
     // launcher.exe hands off to HYP.exe and leaves, so the tree is what we wait on.

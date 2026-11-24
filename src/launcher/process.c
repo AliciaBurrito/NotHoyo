@@ -23,11 +23,11 @@ void proc_each(proc_visit_fn visit, void *ctx) {
     CloseHandle(snap);
 }
 
-HANDLE proc_start(wchar_t *cmdline, const wchar_t *cwd) {
+HANDLE proc_start(wchar_t *cmdline, const wchar_t *cwd, DWORD flags) {
     STARTUPINFOW si = { .cb = sizeof(si) };
     PROCESS_INFORMATION pi;
     log_msg("starting %ls", cmdline);
-    if (!CreateProcessW(NULL, cmdline, NULL, NULL, FALSE, 0, NULL, cwd, &si, &pi)) {
+    if (!CreateProcessW(NULL, cmdline, NULL, NULL, FALSE, flags, NULL, cwd, &si, &pi)) {
         log_msg("CreateProcess failed (%lu)", GetLastError());
         return NULL;
     }
