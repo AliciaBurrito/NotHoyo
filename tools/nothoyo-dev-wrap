@@ -1,0 +1,24 @@
+#!/bin/sh
+# Dev stopgap until NotProton can run a plugin's launcher by itself.
+#
+# Put this in a shortcut's Steam launch options, keeping anything else you had before it:
+#   "$HOME/Library/Application Support/notproton/plugins/nothoyo/nothoyo-dev-wrap" %command%
+#
+# Steam then calls this with NotProton's "run <verb> <exe> [args]", and nothoyo.exe goes in
+# front of the exe. Anything else passes through untouched.
+
+nothoyo="$HOME/Library/Application Support/notproton/plugins/nothoyo/nothoyo.exe"
+
+case "$1" in */run) ;; *) exec "$@" ;; esac
+[ "$2" = waitforexitandrun ] || exec "$@"
+
+# No nothoyo.exe means the game would start unpatched, so stop here instead.
+if [ ! -f "$nothoyo" ]; then
+  /usr/bin/osascript -e 'display alert "NotHoyo" message "nothoyo.exe is missing, so the game was not started. Run make install again." as critical' >/dev/null 2>&1
+  exit 1
+fi
+
+run=$1
+verb=$2
+shift 2
+exec "$run" "$verb" "$nothoyo" "$@"
