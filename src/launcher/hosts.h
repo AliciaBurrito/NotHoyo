@@ -2,10 +2,8 @@
 
 #include <windows.h>
 
-// TRUE when /etc/hosts blocks every HoYoverse analytics host, over
-// IPv4 and IPv6, and lookups agree. Logs the ones that aren't.
-BOOL hosts_blocked(void);
+// TRUE when nothoyo-hosts in dir says every HoYoverse analytics server is blocked.
+BOOL hosts_blocked(const wchar_t *dir);
 
-// Asks macOS for an admin password and blocks those hosts in /etc/hosts. TRUE once they're
-// blocked, FALSE if the user said no or it didn't take.
-BOOL hosts_block(void);
+// Asks for an admin password and blocks them. FALSE if the user said no or it didn't work.
+BOOL hosts_block(const wchar_t *dir);

@@ -101,14 +101,14 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
         return run_plain(exe, args);
     }
 
-    if (!hosts_blocked()) {
+    if (!hosts_blocked(g_self_dir)) {
         int answer = MessageBoxW(NULL, L"A few HoYoverse analytics servers need to be blocked before "
                                        L"the game can run safely.\n\nNotHoyo can block them for you. "
                                        L"macOS will ask for your password.",
                                  L"NotHoyo", MB_OKCANCEL | MB_ICONINFORMATION);
         if (answer != IDOK)
             return fail(L"The analytics servers weren't blocked, so %ls wasn't started.", game->name);
-        if (!hosts_block())
+        if (!hosts_block(g_self_dir))
             return fail(L"The analytics servers couldn't be blocked, so %ls wasn't started.", game->name);
     }
 
