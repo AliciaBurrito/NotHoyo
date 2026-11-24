@@ -94,6 +94,12 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
     if (*args) _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" \"%ls\" -- %ls", patcher, exe, args);
     else       _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" \"%ls\"", patcher, exe);
 
+    // For testing the plumbing against a fake game without involving the patcher.
+    if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) {
+        log_msg("dry run, would have run %ls", cmd);
+        return run_plain(exe, args);
+    }
+
     HANDLE p = proc_start(cmd, dir);
     if (!p) return fail(L"Couldn't start the patcher (error %lu).", GetLastError());
 

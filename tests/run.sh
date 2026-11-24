@@ -1,0 +1,41 @@
+#!/bin/sh
+# Runs the fake HoYoPlay through nothoyo.exe in a throwaway prefix and prints both logs.
+#
+#   tests/run.sh <wine wrapper> <prefix>
+#
+# The wrapper is anything that runs "wrapper <prefix> <exe> [args]" with the right Wine env.
+# Never point this at a real game prefix.
+set -eu
+
+wine=$1
+pfx=$2
+here=$(cd "$(dirname "$0")/.." && pwd)
+
+make -C "$here" -s
+x86_64-w64-mingw32-gcc -O2 -municode -mwindows -o "$here/build/fake_hoyo.exe" "$here/tests/fake_hoyo.c" -lshell32
+
+root="$pfx/drive_c/Program Files/FakeHoYoPlay"
+rm -rf "$root"
+mkdir -p "$root/1.0.0" "$root/games/Star Rail Games"
+printf '[hyp]\nprimary_game=hkrpg_global\n' > "$root/config.ini"
+printf '[General]\ngame_version=4.7.0\n' > "$root/games/Star Rail Games/config.ini"
+cp "$here/build/fake_hoyo.exe" "$root/launcher.exe"
+cp "$here/build/fake_hoyo.exe" "$root/1.0.0/HYP.exe"
+cp "$here/build/fake_hoyo.exe" "$root/games/Star Rail Games/StarRail.exe"
+
+# nothoyo.exe looks for the patcher next to itself, so give it an install dir like the real one.
+inst="$pfx/drive_c/nothoyo-test"
+rm -rf "$inst"
+mkdir -p "$inst/patch"
+cp "$here/build/nothoyo.exe" "$here/build/nothoyo_hook.dll" "$inst/"
+touch "$inst/patch/jadeite.exe" "$inst/patch/launcher_payload.dll" "$inst/patch/game_payload.dll"
+
+logs="$pfx/drive_c/users/steamuser/AppData/Local/NotHoyo"
+rm -f "$logs/nothoyo.log" "$logs/fake_hoyo.log"
+
+NOTHOYO_DRY_RUN=1 "$wine" "$pfx" "$inst/nothoyo.exe" "$root/launcher.exe"
+
+echo "== nothoyo.log"
+cat "$logs/nothoyo.log"
+echo "== fake_hoyo.log"
+cat "$logs/fake_hoyo.log"
