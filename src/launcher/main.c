@@ -4,6 +4,7 @@
 // the game is gone, since NotProton closes the prefix as soon as this exits.
 
 #include "cmdline.h"
+#include "fps.h"
 #include "games.h"
 #include "hosts.h"
 #include "log.h"
@@ -111,6 +112,8 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
         if (!hosts_block(g_self_dir))
             return fail(L"The analytics servers couldn't be blocked, so %ls wasn't started.", game->name);
     }
+
+    fps_apply(game);
 
     // The patcher is a console program, so keep Wine from opening a console window for it.
     HANDLE p = proc_start(cmd, dir, CREATE_NO_WINDOW);
