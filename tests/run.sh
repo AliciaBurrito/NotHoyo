@@ -4,6 +4,7 @@
 #   tests/run.sh <wine wrapper> <prefix>
 #
 # The wrapper is anything that runs "wrapper <prefix> <exe> [args]" with the right Wine env.
+# It has to pass NOTHOYO_DRY_RUN through, or the fake game goes to the patcher for real.
 # Never point this at a real game prefix.
 set -eu
 
