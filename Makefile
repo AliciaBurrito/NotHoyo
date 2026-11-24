@@ -12,7 +12,7 @@ PATCH_DIR ?= Reference/Patch
 all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll
 
 $(BUILD)/nothoyo.exe: src/launcher/*.c src/common/*.c src/common/*.h | $(BUILD)
-	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) -lshell32 $(LDFLAGS)
+	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) -lshell32 -lws2_32 $(LDFLAGS)
 
 $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -shared -o $@ src/hook/*.c $(COMMON) $(LDFLAGS)

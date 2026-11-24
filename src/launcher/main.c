@@ -5,6 +5,7 @@
 
 #include "cmdline.h"
 #include "games.h"
+#include "hosts.h"
 #include "log.h"
 #include "paths.h"
 #include "process.h"
@@ -98,6 +99,17 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
     if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) {
         log_msg("dry run, would have run %ls", cmd);
         return run_plain(exe, args);
+    }
+
+    if (!hosts_blocked()) {
+        int answer = MessageBoxW(NULL, L"A few HoYoverse analytics servers need to be blocked before "
+                                       L"the game can run safely.\n\nNotHoyo can block them for you. "
+                                       L"macOS will ask for your password.",
+                                 L"NotHoyo", MB_OKCANCEL | MB_ICONINFORMATION);
+        if (answer != IDOK)
+            return fail(L"The analytics servers weren't blocked, so %ls wasn't started.", game->name);
+        if (!hosts_block())
+            return fail(L"The analytics servers couldn't be blocked, so %ls wasn't started.", game->name);
     }
 
     // The patcher is a console program, so keep Wine from opening a console window for it.
