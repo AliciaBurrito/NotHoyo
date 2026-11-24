@@ -34,6 +34,10 @@ rm -f "$pfx"/drive_c/users/*/AppData/Local/NotHoyo/*.log
 
 NOTHOYO_DRY_RUN=1 "$wine" "$pfx" "$inst/nothoyo.exe" "$root/launcher.exe"
 
+# What Steam's launch picker sends when Star Rail is picked on a HoYoPlay shortcut: the
+# game should start straight away, without HoYoPlay.
+NOTHOYO_DRY_RUN=1 "$wine" "$pfx" "$inst/nothoyo.exe" "$root/launcher.exe" --nothoyo-game=hkrpg -picker-arg
+
 # The user folder's name depends on how the prefix was made, and some are symlinks.
 for logs in "$pfx"/drive_c/users/*/AppData/Local/NotHoyo; do
   [ -f "$logs/nothoyo.log" ] && break

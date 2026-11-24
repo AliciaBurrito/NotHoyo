@@ -5,10 +5,10 @@
 
 // SR 3.8.0 and up work with the same patcher.
 static const game_info GAMES[] = {
-    { GAME_HSR,     L"StarRail.exe",        L"Honkai: Star Rail",  TRUE,  "3.8.0" },
-    { GAME_GENSHIN, L"GenshinImpact.exe",   L"Genshin Impact",     FALSE, NULL },
-    { GAME_GENSHIN, L"YuanShen.exe",        L"Genshin Impact",     FALSE, NULL },
-    { GAME_ZZZ,     L"ZenlessZoneZero.exe", L"Zenless Zone Zero",  FALSE, NULL },
+    { GAME_HSR,     L"hkrpg", L"StarRail.exe",        L"Honkai: Star Rail", TRUE,  "3.8.0" },
+    { GAME_GENSHIN, L"hk4e",  L"GenshinImpact.exe",   L"Genshin Impact",    FALSE, NULL },
+    { GAME_GENSHIN, L"hk4e",  L"YuanShen.exe",        L"Genshin Impact",    FALSE, NULL },
+    { GAME_ZZZ,     L"nap",   L"ZenlessZoneZero.exe", L"Zenless Zone Zero", FALSE, NULL },
 };
 
 const game_info *game_from_exe(const wchar_t *path) {
@@ -45,4 +45,26 @@ BOOL is_hoyoplay_exe(const wchar_t *path) {
 
     wchar_t root[MAX_PATH];
     return hoyoplay_root(path, root, MAX_PATH);
+}
+
+const game_info *game_find_installed(const wchar_t *root, const wchar_t *biz, wchar_t *out,
+                                     size_t out_len) {
+    // Folder names differ between regions and versions, so look in all of them.
+    wchar_t pattern[MAX_PATH];
+    _snwprintf(pattern, MAX_PATH, L"%ls\\games\\*", root);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+
+    const game_info *found = NULL;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
+        for (size_t i = 0; !found && i < sizeof(GAMES) / sizeof(GAMES[0]); i++) {
+            if (_wcsicmp(GAMES[i].biz, biz) != 0) continue;
+            _snwprintf(out, out_len, L"%ls\\games\\%ls\\%ls", root, fd.cFileName, GAMES[i].exe);
+            if (path_is_file(out)) found = &GAMES[i];
+        }
+    } while (!found && FindNextFileW(h, &fd));
+    FindClose(h);
+    return found;
 }

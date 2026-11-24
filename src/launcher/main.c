@@ -196,6 +196,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     if (!path_to_dos(raw, exe, MAX_PATH)) return fail(L"Couldn't make sense of the path %ls.", raw);
     log_msg("asked to launch %ls", exe);
 
+    // Steam's launch picker on a HoYoPlay shortcut adds --nothoyo-game=<biz> to say which
+    // installed game to start instead of the launcher.
+    static const wchar_t PICK[] = L"--nothoyo-game=";
+    wchar_t first[64];
+    cmdline_first_arg(args, first, 64);
+    if (_wcsnicmp(first, PICK, wcslen(PICK)) == 0) {
+        const wchar_t *biz = first + wcslen(PICK);
+        wchar_t root[MAX_PATH];
+        if (!hoyoplay_root(exe, root, MAX_PATH))
+            return fail(L"%ls isn't inside HoYoPlay, so there's no %ls to start.", exe, biz);
+        if (!game_find_installed(root, biz, exe, MAX_PATH))
+            return fail(L"Couldn't find %ls installed under %ls\\games.", biz, root);
+        args = cmdline_skip_arg(args);
+        log_msg("picked from Steam, launching %ls instead", exe);
+    }
+
     const game_info *game = game_from_exe(exe);
     if (game && game->needs_patch) return run_patched(game, exe, args);
     if (is_hoyoplay_exe(exe)) return run_hoyoplay(exe, args);

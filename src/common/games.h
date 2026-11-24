@@ -11,6 +11,7 @@ typedef enum {
 
 typedef struct {
     game_id id;
+    const wchar_t *biz;          // Hoyo's own short name, what --nothoyo-game takes
     const wchar_t *exe;          // file name only
     const wchar_t *name;
     BOOL needs_patch;
@@ -25,3 +26,7 @@ BOOL is_hoyoplay_exe(const wchar_t *path);
 
 // The HoYoPlay install folder (the one with games\ in it) for a path inside it.
 BOOL hoyoplay_root(const wchar_t *path, wchar_t *out, size_t out_len);
+
+// Finds the exe of an installed game under root\games\<any folder>\, by its biz name.
+const game_info *game_find_installed(const wchar_t *root, const wchar_t *biz, wchar_t *out,
+                                     size_t out_len);
