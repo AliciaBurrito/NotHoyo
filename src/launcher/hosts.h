@@ -2,7 +2,7 @@
 
 #include <windows.h>
 
-// TRUE when /etc/hosts blocks every analytics host the patcher needs out of the way, over
+// TRUE when /etc/hosts blocks every HoYoverse analytics host, over
 // IPv4 and IPv6, and lookups agree. Logs the ones that aren't.
 BOOL hosts_blocked(void);
 

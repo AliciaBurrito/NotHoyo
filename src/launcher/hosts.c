@@ -1,6 +1,6 @@
-// Star Rail crashes under the patcher unless its analytics hosts are unreachable. Wine
-// resolves through macOS, so they get blocked in the Mac's /etc/hosts, in a marked block of
-// our own.
+// HoYoverse's analytics hosts, kept unreachable for every game (Star Rail crashes under the
+// patcher otherwise). Wine resolves through macOS, so they get blocked in the Mac's
+// /etc/hosts, in a marked block of our own.
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -12,15 +12,18 @@
 #include <stdio.h>
 #include <string.h>
 
+// Global, then China.
 static const char *const g_hosts[] = {
     "log-upload-os.hoyoverse.com",
     "sg-public-data-api.hoyoverse.com",
+    "overseauspider.yuanshen.com",
     "log-upload.mihoyo.com",
     "public-data-api.mihoyo.com",
+    "uspider.yuanshen.com",
 };
 #define HOST_COUNT (sizeof(g_hosts) / sizeof(g_hosts[0]))
 
-#define BLOCK_PROMPT "NotHoyo needs to block a few HoYoverse analytics servers so Honkai: Star Rail can run safely."
+#define BLOCK_PROMPT "NotHoyo needs to block a few HoYoverse analytics servers so its games can run safely."
 
 // 0.0.0.0, ::, loopback, or IPv4 0.0.0.0 mapped into IPv6.
 static BOOL is_nowhere(const struct sockaddr *a) {
