@@ -1,0 +1,194 @@
+#!/bin/sh
+# Installs NotHoyo into NotProton, then offers to set up HoYoPlay in Steam.
+#
+#   install.sh                 install the plugin, then ask about the rest
+#   install.sh --plugin-only   install the plugin and stop there
+#   install.sh --yes           say yes to every question
+#
+# Run it again to update NotHoyo, or to put it back after NotProton reinstalls itself.
+
+set -eu
+
+release_zip="https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/NotHoyo.zip"
+hoyoplay_setup="${NOTHOYO_HOYOPLAY_SETUP:-https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default}"
+cover="https://cdn2.steamgriddb.com/grid/a9fc8e69fb59a5e3edda06e56129b1e6.png"
+hero="https://cdn2.steamgriddb.com/hero/21ad4f972f2471315fb7099e2ab30a53.png"
+logo="https://cdn2.steamgriddb.com/logo/69857e4ffd74f3f24ee2966e851720bf.png"
+
+support="$HOME/Library/Application Support"
+plugins="$support/notproton/plugins"
+steam="$support/Steam"
+name="HoYoPlay"
+
+plugin_only=0
+yes=0
+for arg in "$@"; do
+  case "$arg" in
+    --plugin-only) plugin_only=1 ;;
+    --yes) yes=1 ;;
+    *) echo "usage: install.sh [--plugin-only] [--yes]" >&2; exit 2 ;;
+  esac
+done
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'NotHoyo: %s\n' "$*" >&2; exit 1; }
+
+# Ask on the terminal, since the script itself may be coming in on stdin. No terminal means no.
+ask() {
+  [ "$yes" = 1 ] && return 0
+  { printf '%s [Y/n] ' "$1" > /dev/tty; } 2> /dev/null || return 1
+  read -r answer < /dev/tty || answer=""
+  case "$answer" in [nN]*) return 1 ;; esac
+}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+[ "$(uname)" = Darwin ] || die "this is for macOS"
+[ -d "$support/notproton" ] || die "NotProton isn't installed yet. Install it first, then run this again."
+
+# The release next to this script, or the latest one from GitHub.
+here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || echo .)
+if [ -f "$here/plugins/nothoyo.conf" ]; then
+  files=$here
+else
+  say "Downloading NotHoyo..."
+  curl -fsSL "${NOTHOYO_ZIP:-$release_zip}" -o "$tmp/NotHoyo.zip" || die "couldn't download NotHoyo"
+  ditto -x -k "$tmp/NotHoyo.zip" "$tmp/release"
+  files="$tmp/release/NotHoyo"
+  [ -f "$files/plugins/nothoyo.conf" ] || die "the download doesn't look like a NotHoyo release"
+fi
+
+# The plugin itself. The conf goes in last, so NotProton never sees it without its files.
+mkdir -p "$plugins"
+rm -rf "$plugins/nothoyo.new"
+cp -R "$files/plugins/nothoyo" "$plugins/nothoyo.new"
+rm -rf "$plugins/nothoyo"
+mv "$plugins/nothoyo.new" "$plugins/nothoyo"
+cp "$files/plugins/nothoyo.conf" "$plugins/nothoyo.conf"
+say "NotHoyo is installed."
+
+hosts="$plugins/nothoyo/nothoyo-hosts"
+if ! sh "$hosts" check; then
+  say ""
+  say "HoYoverse's games need a few analytics servers blocked before they'll start."
+  say "This asks for your Mac's password once. You can also do it later, when the game first starts."
+  if ask "Block them now?"; then
+    sh "$hosts" block && say "Blocked." || say "Not blocked. The game will ask again when it starts."
+  fi
+fi
+
+[ "$plugin_only" = 0 ] || exit 0
+
+# --- Optional: HoYoPlay as a Steam shortcut -----------------------------------------------
+
+helper="$files/nothoyo-steam"
+
+# The Steam account that signed in last. Newer Steam leaves out MostRecent, so fall back to
+# the newest sign-in.
+user=$(awk '
+  /^\t"[0-9]+"$/ { gsub(/[\t"]/, ""); id = $0 }
+  /"MostRecent"[ \t]+"1"/ { recent = id }
+  /"timestamp"/ { gsub(/[^0-9]/, "", $2); if ($2 + 0 > newest) { newest = $2 + 0; latest = id } }
+  END { print (recent != "" ? recent : latest) }
+' "$steam/config/loginusers.vdf" 2>/dev/null || true)
+[ -n "$user" ] && user=$((user - 76561197960265728))
+if [ -z "$user" ] || [ ! -d "$steam/userdata/$user" ]; then
+  say "Couldn't find your Steam account, so HoYoPlay wasn't added to Steam."
+  exit 0
+fi
+config="$steam/userdata/$user/config"
+
+if "$helper" find-shortcut "$config/shortcuts.vdf" "$name" > /dev/null; then
+  say "You already have a $name shortcut in Steam, so it's left as it is."
+  exit 0
+fi
+
+say ""
+say "NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on"
+say "and artwork in your library. Skip this if you'd rather set it up yourself."
+ask "Set up $name in Steam?" || exit 0
+
+# The NotProton tool to use: your Steam Play default if it's one, or else the newest one.
+tools="$steam/compatibilitytools.d"
+tool=$("$helper" default-tool "$steam/config/config.vdf" 2>/dev/null || true)
+case "$tool" in
+  notproton*) [ -x "$tools/$tool/run" ] || tool="" ;;
+  *) tool="" ;;
+esac
+if [ -z "$tool" ]; then
+  tool=$(ls -t "$tools" 2>/dev/null | grep '^notproton' | head -n 1 || true)
+  [ -n "$tool" ] && [ -x "$tools/$tool/run" ] || die "NotProton's Steam Play tool isn't in $tools. Open NotProton once, then run this again."
+fi
+
+compatdata="$steam/steamapps/compatdata"
+exe="$compatdata/APPID/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
+appid=$("$helper" shortcut-id "$exe" "$name")
+prefix="$compatdata/$appid"
+exe="$prefix/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
+
+# HoYoPlay's own installer, run in a new prefix by the same tool Steam will use.
+if [ ! -f "$exe" ]; then
+  say ""
+  say "Downloading HoYoPlay..."
+  curl -fsSL "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" || die "couldn't download HoYoPlay"
+  say "HoYoPlay's installer is opening. Keep its install location as it is and install."
+  say "When HoYoPlay opens afterwards, close it: you'll start it from Steam from now on."
+  mkdir -p "$prefix"
+  (
+    cd "$tmp"
+    STEAM_COMPAT_DATA_PATH="$prefix" \
+    STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam/Steam.AppBundle/Steam/Contents/MacOS" \
+    STEAM_COMPAT_INSTALL_PATH="$tmp" \
+    STEAM_COMPAT_APP_ID=0 \
+      "$tools/$tool/run" waitforexitandrun "$tmp/HoYoPlaySetup.exe" > /dev/null 2>&1
+  ) || true
+  if [ ! -f "$exe" ]; then
+    # Installed somewhere else: find HoYoPlay by its own HYP.exe.
+    found=$(find "$prefix/pfx/drive_c" -maxdepth 6 -path '*/HYP.exe' 2>/dev/null | head -n 1 || true)
+    [ -n "$found" ] && [ -f "$(dirname "$(dirname "$found")")/launcher.exe" ] \
+      && exe="$(dirname "$(dirname "$found")")/launcher.exe" \
+      || die "HoYoPlay didn't finish installing. Run this again to retry."
+  fi
+fi
+say "HoYoPlay is installed."
+
+# Steam rewrites its shortcuts and settings when it quits, so it has to be closed for this.
+was_running=0
+if pgrep -x steam_osx > /dev/null; then
+  was_running=1
+  ask "Steam needs to close to add $name. Close it now?" || die "Steam is still open. Run this again when it's closed."
+  osascript -e 'quit app "Steam"' > /dev/null 2>&1 || true
+  i=0
+  while pgrep -x steam_osx > /dev/null; do
+    i=$((i + 1))
+    [ "$i" -le 60 ] || die "Steam didn't close. Quit it yourself, then run this again."
+    sleep 1
+  done
+fi
+
+for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do
+  [ -f "$f" ] && cp "$f" "$f.before-nothoyo"
+done
+"$helper" add-shortcut "$config/shortcuts.vdf" "$appid" "$name" "$exe" "$(dirname "$exe")" \
+  "NOTPROTON_NOTHOYO=1 %command%" || die "couldn't add $name to Steam"
+"$helper" set-tool "$steam/config/config.vdf" "$appid" "$tool" \
+  || say "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
+
+# Artwork from SteamGridDB. The wide cover is cut from the background.
+grid="$config/grid"
+mkdir -p "$grid"
+if curl -fsSL "$cover" -o "$tmp/cover.png" && curl -fsSL "$hero" -o "$tmp/hero.png" \
+   && curl -fsSL "$logo" -o "$tmp/logo.png"; then
+  cp "$tmp/cover.png" "$grid/${appid}p.png"
+  cp "$tmp/hero.png" "$grid/${appid}_hero.png"
+  cp "$tmp/logo.png" "$grid/${appid}_logo.png"
+  sips --resampleHeight 430 "$tmp/hero.png" --out "$tmp/wide.png" > /dev/null \
+    && sips --cropToHeightWidth 430 920 "$tmp/wide.png" > /dev/null \
+    && cp "$tmp/wide.png" "$grid/${appid}.png"
+else
+  say "Couldn't download the artwork, so $name has Steam's default look."
+fi
+
+say "$name is in your Steam library, with NotHoyo turned on."
+[ "$was_running" = 0 ] || open -a Steam

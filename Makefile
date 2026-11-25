@@ -9,7 +9,7 @@ PLUGINS     := $(HOME)/Library/Application Support/notproton/plugins
 INSTALL_DIR := $(PLUGINS)/nothoyo
 PATCH_DIR ?= Reference/Patch
 
-all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll
+all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam
 
 $(BUILD)/nothoyo.exe: src/launcher/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) -lshell32 $(LDFLAGS)
@@ -17,16 +17,30 @@ $(BUILD)/nothoyo.exe: src/launcher/*.c src/common/*.c src/common/*.h | $(BUILD)
 $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -shared -o $@ src/hook/*.c $(COMMON) $(LDFLAGS)
 
+# The installer's Steam helper runs on the Mac, on either kind of chip.
+$(BUILD)/nothoyo-steam: src/steam/nothoyo-steam.c | $(BUILD)
+	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o $@ $<
+
 $(BUILD):
 	mkdir -p $@
 
-install: all
+# The release: NotHoyo.zip and install.sh, both for a GitHub release.
+DIST := $(BUILD)/dist/NotHoyo
+
+dist: all
 	@test -f "$(PATCH_DIR)/jadeite.exe" || { echo "The patcher isn't in $(PATCH_DIR), set PATCH_DIR"; exit 1; }
-	mkdir -p "$(INSTALL_DIR)/patch"
-	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll "$(INSTALL_DIR)/"
-	cp "$(PATCH_DIR)"/jadeite.exe "$(PATCH_DIR)"/launcher_payload.dll "$(PATCH_DIR)"/game_payload.dll "$(INSTALL_DIR)/patch/"
-	cp tools/nothoyo-dev-wrap tools/nothoyo-hosts "$(INSTALL_DIR)/"
-	cp plugin/nothoyo.conf "$(PLUGINS)/nothoyo.conf"
+	rm -rf $(BUILD)/dist
+	mkdir -p "$(DIST)/plugins/nothoyo/patch"
+	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll tools/nothoyo-dev-wrap tools/nothoyo-hosts "$(DIST)/plugins/nothoyo/"
+	cp "$(PATCH_DIR)"/jadeite.exe "$(PATCH_DIR)"/launcher_payload.dll "$(PATCH_DIR)"/game_payload.dll \
+	   "$(PATCH_DIR)"/LICENSE.txt "$(DIST)/plugins/nothoyo/patch/"
+	cp plugin/nothoyo.conf "$(DIST)/plugins/"
+	cp install.sh $(BUILD)/nothoyo-steam "$(DIST)/"
+	cd $(BUILD)/dist && ditto -c -k --norsrc --noextattr --keepParent NotHoyo NotHoyo.zip
+	cp install.sh $(BUILD)/dist/
+
+install: dist
+	sh "$(DIST)/install.sh" --plugin-only
 
 uninstall:
 	rm -rf "$(INSTALL_DIR)" "$(PLUGINS)/nothoyo.conf"
@@ -34,4 +48,4 @@ uninstall:
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all install uninstall clean
+.PHONY: all dist install uninstall clean
