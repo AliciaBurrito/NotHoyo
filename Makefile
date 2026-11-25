@@ -7,7 +7,7 @@ COMMON  := src/common/cmdline.c src/common/games.c src/common/log.c src/common/p
 
 PLUGINS     := $(HOME)/Library/Application Support/notproton/plugins
 INSTALL_DIR := $(PLUGINS)/nothoyo
-PATCH_DIR ?= Reference/Patch
+PATCH_DIR ?=
 
 all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam
 
@@ -24,23 +24,31 @@ $(BUILD)/nothoyo-steam: src/steam/nothoyo-steam.c | $(BUILD)
 $(BUILD):
 	mkdir -p $@
 
-# The release: NotHoyo.zip and install.sh, both for a GitHub release.
+# The release: NotHoyo.zip and install.sh, both for a GitHub release. The installer fetches
+# the patch from its own release.
 DIST := $(BUILD)/dist/NotHoyo
 
 dist: all
-	@test -f "$(PATCH_DIR)/jadeite.exe" || { echo "The patcher isn't in $(PATCH_DIR), set PATCH_DIR"; exit 1; }
 	rm -rf $(BUILD)/dist
-	mkdir -p "$(DIST)/plugins/nothoyo/patch"
+	mkdir -p "$(DIST)/plugins/nothoyo"
 	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll tools/nothoyo-dev-wrap tools/nothoyo-hosts "$(DIST)/plugins/nothoyo/"
-	cp "$(PATCH_DIR)"/jadeite.exe "$(PATCH_DIR)"/launcher_payload.dll "$(PATCH_DIR)"/game_payload.dll \
-	   "$(PATCH_DIR)"/LICENSE.txt "$(DIST)/plugins/nothoyo/patch/"
 	cp plugin/nothoyo.conf "$(DIST)/plugins/"
 	cp install.sh $(BUILD)/nothoyo-steam "$(DIST)/"
 	cd $(BUILD)/dist && ditto -c -k --norsrc --noextattr --keepParent NotHoyo NotHoyo.zip
 	cp install.sh $(BUILD)/dist/
 
+# Installs this build. Set PATCH_DIR to try a local patch instead of the pinned release.
+DEV := $(BUILD)/dev/NotHoyo
+
 install: dist
-	sh "$(DIST)/install.sh" --plugin-only
+	rm -rf $(BUILD)/dev && mkdir -p $(BUILD)/dev && cp -R "$(DIST)" "$(DEV)"
+	if [ -n "$(PATCH_DIR)" ]; then \
+	  test -f "$(PATCH_DIR)/jadeite.exe" || { echo "The patcher isn't in $(PATCH_DIR)"; exit 1; }; \
+	  mkdir -p "$(DEV)/plugins/nothoyo/patch"; \
+	  cp "$(PATCH_DIR)"/jadeite.exe "$(PATCH_DIR)"/launcher_payload.dll "$(PATCH_DIR)"/game_payload.dll \
+	     "$(PATCH_DIR)"/LICENSE.txt "$(DEV)/plugins/nothoyo/patch/"; \
+	fi
+	sh "$(DEV)/install.sh" --plugin-only
 
 uninstall:
 	rm -rf "$(INSTALL_DIR)" "$(PLUGINS)/nothoyo.conf"

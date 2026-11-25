@@ -10,6 +10,9 @@
 set -eu
 
 release_zip="https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/NotHoyo.zip"
+# The patch, pinned to one release and checked before it's used.
+patch_zip="${NOTHOYO_PATCH_ZIP:-https://github.com/AliciaBurrito/patch/releases/download/1.0/patch.zip}"
+patch_sha256="${NOTHOYO_PATCH_SHA256:-64003c07c2944254700fe7eed5ed7ba584ed723c9ec5e372b3f6a879050a73dd}"
 hoyoplay_setup="${NOTHOYO_HOYOPLAY_SETUP:-https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default}"
 cover="https://cdn2.steamgriddb.com/grid/a9fc8e69fb59a5e3edda06e56129b1e6.png"
 hero="https://cdn2.steamgriddb.com/hero/21ad4f972f2471315fb7099e2ab30a53.png"
@@ -59,10 +62,25 @@ else
   [ -f "$files/plugins/nothoyo.conf" ] || die "the download doesn't look like a NotHoyo release"
 fi
 
-# The plugin itself. The conf goes in last, so NotProton never sees it without its files.
+# Built beside the old plugin and swapped in when complete. The conf goes last, so NotProton
+# never sees it without its files.
 mkdir -p "$plugins"
-rm -rf "$plugins/nothoyo.new"
-cp -R "$files/plugins/nothoyo" "$plugins/nothoyo.new"
+new="$plugins/nothoyo.new"
+rm -rf "$new"
+cp -R "$files/plugins/nothoyo" "$new"
+if [ ! -d "$new/patch" ]; then
+  old="$plugins/nothoyo/patch"
+  if [ "$(cat "$old/release-sha256" 2>/dev/null || true)" = "$patch_sha256" ]; then
+    cp -R "$old" "$new/patch"
+  else
+    say "Downloading the patch..."
+    curl -fsSL "$patch_zip" -o "$tmp/patch.zip" || { rm -rf "$new"; die "couldn't download the patch"; }
+    [ "$(shasum -a 256 "$tmp/patch.zip" | cut -d' ' -f1)" = "$patch_sha256" ] \
+      || { rm -rf "$new"; die "the patch download isn't the expected file, so nothing was changed"; }
+    ditto -x -k "$tmp/patch.zip" "$new/patch"
+    printf '%s\n' "$patch_sha256" > "$new/patch/release-sha256"
+  fi
+fi
 rm -rf "$plugins/nothoyo"
 mv "$plugins/nothoyo.new" "$plugins/nothoyo"
 cp "$files/plugins/nothoyo.conf" "$plugins/nothoyo.conf"
