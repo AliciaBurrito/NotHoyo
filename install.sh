@@ -167,8 +167,10 @@ else
   say ""
   say "Downloading HoYoPlay..."
   curl -fsSL "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" || die "couldn't download HoYoPlay"
-  say "HoYoPlay's installer is opening. Keep its install location as it is and click Install."
-  say "Once it's done, HoYoPlay closes by itself. You'll start it from Steam from now on."
+  say "Starting HoYoPlay's installer. Its window can take a minute or two to appear while"
+  say "everything is set up, so leave this running."
+  say "When it opens, keep its install location as it is and click Install. Once it's done,"
+  say "HoYoPlay closes by itself. You'll start it from Steam from now on."
   mkdir -p "$prefix"
   (
     cd "$tmp"
