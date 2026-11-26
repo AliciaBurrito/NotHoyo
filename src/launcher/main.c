@@ -10,6 +10,7 @@
 #include "log.h"
 #include "paths.h"
 #include "process.h"
+#include "unix.h"
 
 #include <stdio.h>
 #include <wchar.h>
@@ -196,6 +197,21 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     return 0;
 }
 
+static BOOL find_other_self(DWORD pid, const wchar_t *image, void *ctx) {
+    if (pid == GetCurrentProcessId() || _wcsicmp(image, g_self_exe) != 0) return TRUE;
+    *(BOOL *)ctx = TRUE;
+    return FALSE;
+}
+
+// Once a day at most. Skipped if another nothoyo.exe is running, since then HoYoPlay's Start
+// Game started this one mid-session.
+static void offer_update(void) {
+    BOOL nested = FALSE;
+    if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) return;
+    proc_each(find_other_self, &nested);
+    if (!nested) unix_script(g_self_dir, L"nothoyo-update", "offer");
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     (void)inst; (void)prev; (void)unused; (void)show;
     log_init("launcher");
@@ -211,6 +227,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     if (!raw[0]) return fail(L"Nothing to launch. nothoyo.exe expects a game exe.");
     if (!path_to_dos(raw, exe, MAX_PATH)) return fail(L"Couldn't make sense of the path %ls.", raw);
     log_msg("asked to launch %ls", exe);
+    offer_update();
 
     // Steam's launch picker on a HoYoPlay shortcut adds --nothoyo-game=<biz> to say which
     // installed game to start instead of the launcher.

@@ -31,7 +31,8 @@ DIST := $(BUILD)/dist/NotHoyo
 dist: all
 	rm -rf $(BUILD)/dist
 	mkdir -p "$(DIST)/plugins/nothoyo"
-	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll tools/nothoyo-dev-wrap tools/nothoyo-hosts "$(DIST)/plugins/nothoyo/"
+	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll tools/nothoyo-dev-wrap tools/nothoyo-hosts tools/nothoyo-update \
+	   VERSION "$(DIST)/plugins/nothoyo/"
 	cp plugin/nothoyo.conf "$(DIST)/plugins/"
 	cp install.sh $(BUILD)/nothoyo-steam "$(DIST)/"
 	cd $(BUILD)/dist && ditto -c -k --norsrc --noextattr --keepParent NotHoyo NotHoyo.zip
