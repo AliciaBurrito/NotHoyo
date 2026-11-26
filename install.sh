@@ -157,8 +157,13 @@ appid=$("$helper" shortcut-id "$exe" "$name")
 prefix="$compatdata/$appid"
 exe="$prefix/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 
-# HoYoPlay's own installer, run in a new prefix by the same tool Steam will use.
-if [ ! -f "$exe" ]; then
+# Same prefix every time, so an earlier setup's HoYoPlay may still be there.
+if [ -f "$exe" ]; then
+  say ""
+  say "HoYoPlay is already installed from an earlier setup, so that install is used."
+  say "To install it fresh instead, delete this folder and run this again:"
+  say "  $prefix"
+else
   say ""
   say "Downloading HoYoPlay..."
   curl -fsSL "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" || die "couldn't download HoYoPlay"
@@ -191,8 +196,8 @@ if [ ! -f "$exe" ]; then
       && exe="$(dirname "$(dirname "$found")")/launcher.exe" \
       || die "HoYoPlay didn't finish installing. Run this again to retry."
   fi
+  say "HoYoPlay is installed."
 fi
-say "HoYoPlay is installed."
 
 # Steam rewrites its shortcuts and settings when it quits, so it has to be closed for this.
 was_running=0
