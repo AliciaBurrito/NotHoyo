@@ -162,17 +162,28 @@ if [ ! -f "$exe" ]; then
   say ""
   say "Downloading HoYoPlay..."
   curl -fsSL "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" || die "couldn't download HoYoPlay"
-  say "HoYoPlay's installer is opening. Keep its install location as it is and install."
-  say "When HoYoPlay opens afterwards, close it: you'll start it from Steam from now on."
+  say "HoYoPlay's installer is opening. Keep its install location as it is and click Install."
+  say "Once it's done, HoYoPlay closes by itself. You'll start it from Steam from now on."
   mkdir -p "$prefix"
   (
     cd "$tmp"
-    STEAM_COMPAT_DATA_PATH="$prefix" \
-    STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam/Steam.AppBundle/Steam/Contents/MacOS" \
-    STEAM_COMPAT_INSTALL_PATH="$tmp" \
-    STEAM_COMPAT_APP_ID=0 \
+    exec env STEAM_COMPAT_DATA_PATH="$prefix" \
+      STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam/Steam.AppBundle/Steam/Contents/MacOS" \
+      STEAM_COMPAT_INSTALL_PATH="$tmp" STEAM_COMPAT_APP_ID=0 \
       "$tools/$tool/run" waitforexitandrun "$tmp/HoYoPlaySetup.exe" > /dev/null 2>&1
-  ) || true
+  ) &
+  setup=$!
+  # HoYoPlay opens by itself once installed. Stopping the run once it's up closes it.
+  while kill -0 "$setup" 2> /dev/null; do
+    if ls "$prefix"/pfx/drive_c/users/*/AppData/Roaming/Cognosphere/HYP/1_0/logs/launcher.log \
+         > /dev/null 2>&1; then
+      sleep 3
+      kill "$setup" 2> /dev/null || true
+      break
+    fi
+    sleep 1
+  done
+  wait "$setup" 2> /dev/null || true
   if [ ! -f "$exe" ]; then
     # Installed somewhere else: find HoYoPlay by its own HYP.exe.
     found=$(find "$prefix/pfx/drive_c" -maxdepth 6 -path '*/HYP.exe' 2>/dev/null | head -n 1 || true)
