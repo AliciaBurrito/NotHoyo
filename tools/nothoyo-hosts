@@ -9,13 +9,15 @@
 
 hosts_file=${NOTHOYO_HOSTS_FILE:-/etc/hosts}
 
-# Global, then China.
+# Analytics servers, global then China. Blocking Star Rail's dispatch server stops it crashing
+# at launch in Rosetta prefixes, and logging in still works.
 servers="log-upload-os.hoyoverse.com
 sg-public-data-api.hoyoverse.com
 overseauspider.yuanshen.com
 log-upload.mihoyo.com
 public-data-api.mihoyo.com
-uspider.yuanshen.com"
+uspider.yuanshen.com
+globaldp-prod-os01.starrails.com"
 
 # Whether a host has a line sending it nowhere, for one address family.
 blocked_over() {
