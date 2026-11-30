@@ -1,0 +1,52 @@
+#!/bin/sh
+# NotProton prelaunch/postexit hook for Genshin Impact and Zenless Zone Zero. It prepares the
+# prefix so the game can start as the first program in its Wine session, with no launcher in
+# front of it, which is what lets the anti-cheat skip its kernel driver under Wine.
+#
+#   nothoyo-protect prelaunch <game exe>           before the game starts
+#   nothoyo-protect postexit  <status> <game exe>  after it exits
+#
+# WINEPREFIX is in the environment. The game exe is a unix path; its folder holds the game's
+# own HoYoKProtect.sys, which the game registers from system32, and a few files that are hidden
+# while it runs.
+
+verb=$1
+
+case "$verb" in
+  prelaunch) exe=$2 ;;
+  postexit)  exe=$3 ;;
+  *) echo "nothoyo-protect: unknown verb $verb" >&2; exit 2 ;;
+esac
+[ -n "$exe" ] || { echo "nothoyo-protect: no game path" >&2; exit 2; }
+
+dir=$(dirname "$exe")
+base=$(basename "$exe")
+data="$dir/${base%.exe}_Data"
+
+# Files hidden while the game runs, under its *_Data folder.
+case "$base" in
+  GenshinImpact.exe|YuanShen.exe)
+    hidden="upload_crash.exe Plugins/crashreport.exe Plugins/vulkan-1.dll" ;;
+  ZenlessZoneZero.exe)
+    hidden="Plugins/x86_64/vulkan-1.dll" ;;
+  *) hidden="" ;;
+esac
+
+if [ "$verb" = prelaunch ]; then
+  # The game registers its driver from system32; place its own copy there.
+  sys32="$WINEPREFIX/drive_c/windows/system32"
+  if [ -f "$dir/HoYoKProtect.sys" ] && [ -d "$sys32" ]; then
+    cp -f "$dir/HoYoKProtect.sys" "$sys32/HoYoKProtect.sys" \
+      && echo "nothoyo-protect: copied HoYoKProtect.sys into system32"
+  fi
+  for f in $hidden; do
+    [ -f "$data/$f" ] && mv "$data/$f" "$data/$f.nothoyo-bak" \
+      && echo "nothoyo-protect: hid $f"
+  done
+else
+  for f in $hidden; do
+    [ -f "$data/$f.nothoyo-bak" ] && mv "$data/$f.nothoyo-bak" "$data/$f" \
+      && echo "nothoyo-protect: restored $f"
+  done
+fi
+exit 0
