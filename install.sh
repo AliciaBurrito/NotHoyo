@@ -218,9 +218,12 @@ fi
 for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do
   [ -f "$f" ] && cp "$f" "$f.before-nothoyo"
 done
-# HoYoPlay's window can't draw on Automatic in ARM64 prefixes, so use DXMT.
+# HoYoPlay can't draw on Automatic in ARM64 prefixes, and they only load the overlay into
+# non-Steam games when asked.
+options="NOTPROTON_NOTHOYO=1 CX_GRAPHICS_BACKEND=dxmt"
+[ "$(cat "$tools/$tool/flavor" 2> /dev/null)" != fex ] || options="$options NOTPROTON_FEX_OVERLAY=1"
 "$helper" add-shortcut "$config/shortcuts.vdf" "$appid" "$name" "$exe" "$(dirname "$exe")" \
-  "NOTPROTON_NOTHOYO=1 CX_GRAPHICS_BACKEND=dxmt %command%" || die "couldn't add $name to Steam"
+  "$options %command%" || die "couldn't add $name to Steam"
 "$helper" set-tool "$steam/config/config.vdf" "$appid" "$tool" \
   || say "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
 
