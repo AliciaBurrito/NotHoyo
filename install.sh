@@ -218,12 +218,11 @@ fi
 for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do
   [ -f "$f" ] && cp "$f" "$f.before-nothoyo"
 done
-# HoYoPlay can't draw on Automatic in ARM64 prefixes, and they only load the overlay into
-# non-Steam games when asked.
-options="NOTPROTON_NOTHOYO=1 CX_GRAPHICS_BACKEND=dxmt"
-[ "$(cat "$tools/$tool/flavor" 2> /dev/null)" != fex ] || options="$options NOTPROTON_FEX_OVERLAY=1"
+# HoYoPlay can't draw on Automatic in ARM64 prefixes. The overlay option only matters on ARM64,
+# but stays set in case the prefix is switched.
 "$helper" add-shortcut "$config/shortcuts.vdf" "$appid" "$name" "$exe" "$(dirname "$exe")" \
-  "$options %command%" || die "couldn't add $name to Steam"
+  "NOTPROTON_NOTHOYO=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 %command%" \
+  || die "couldn't add $name to Steam"
 "$helper" set-tool "$steam/config/config.vdf" "$appid" "$tool" \
   || say "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
 
