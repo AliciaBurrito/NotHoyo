@@ -92,7 +92,6 @@ art() {
 }
 
 apply() {
-  pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; return 1; }
   plan
   tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) \
     || tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
@@ -131,6 +130,7 @@ lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
 
 case "$1" in
   apply)
+    pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; exit 1; }
     find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; exit 1; }
     apply ;;
   later)
@@ -141,9 +141,10 @@ case "$1" in
     detach when-closed "$2" ;;
   when-closed)
     echo $$ > "$lock"
-    while pgrep -x steam_osx > /dev/null; do sleep 5; done
-    # Steam writes its shortcuts as it quits.
-    sleep 2
+    # Steam writes its shortcuts as it quits, and a new Steam takes a few seconds to read them
+    # again, so change them the moment this one is gone, even if it's restarting.
+    steam_pid=$(pgrep -x steam_osx | head -n 1)
+    while [ -n "$steam_pid" ] && kill -0 "$steam_pid" 2> /dev/null; do sleep 0.5; done
     find_hoyoplay "$2" && apply
     rm -f "$lock" ;;
   now)
@@ -162,7 +163,6 @@ case "$1" in
       fi
       sleep 1
     done
-    sleep 2
     find_hoyoplay "$2" && apply
     # Opening the game's shortcut starts Steam with it.
     sh "$here/nothoyo-open" "$3" || open -a Steam ;;
