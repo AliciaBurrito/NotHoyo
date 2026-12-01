@@ -125,11 +125,16 @@ apply() {
 # the files it had open from Wine or Steam's environment. Steam started with that environment
 # thinks it's already set up and quits. Its output goes to a log.
 detach() {
-  mkdir -p "$HOME/Library/Logs/NotHoyo"
+  log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
+  mkdir -p "$(dirname "$log")"
+  # Only the recent runs are worth keeping.
+  if [ "$(wc -l < "$log" 2> /dev/null || echo 0)" -gt 500 ]; then
+    tail -n 300 "$log" > "$log.tmp" && mv "$log.tmp" "$log"
+  fi
   /usr/bin/env -i HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" TMPDIR="${TMPDIR:-/tmp}" \
     PATH=/usr/bin:/bin:/usr/sbin:/sbin \
     /usr/bin/perl -MPOSIX -e 'setsid; chdir "/"; POSIX::close($_) for 3..255; exec @ARGV' \
-    /bin/sh "$0" "$@" < /dev/null >> "$HOME/Library/Logs/NotHoyo/nothoyo-sync.log" 2>&1 &
+    /bin/sh "$0" "$@" < /dev/null >> "$log" 2>&1 &
 }
 
 # Ends HoYoPlay's session the way Steam's Stop does, since Steam won't quit while a game runs.
