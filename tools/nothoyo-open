@@ -9,6 +9,10 @@
 here=$(dirname "$0")
 
 for vdf in "$HOME/Library/Application Support/Steam/userdata"/*/config/shortcuts.vdf; do
-  id=$("$here/nothoyo-steam" game-id "$vdf" "$1" 2> /dev/null) && exec open "steam://rungameid/$id"
+  id=$("$here/nothoyo-steam" game-id "$vdf" "$1" 2> /dev/null) || continue
+  pgrep -x steam_osx > /dev/null && exec open "steam://rungameid/$id"
+  # Just after Steam quits, macOS can still think it's open and hand a link to a Steam that's
+  # gone, so start a fresh one with the game.
+  exec open -n -a Steam --args "steam://rungameid/$id"
 done
 exit 1

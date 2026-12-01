@@ -181,8 +181,7 @@ case "$1" in
     done
     find_hoyoplay "$2" && apply
     rm -f "$lock"
-    # Opening the game's shortcut starts Steam with it.
-    sh "$here/nothoyo-open" "$3" || open -a Steam ;;
+    sh "$here/nothoyo-open" "$3" || open -n -a Steam ;;
   *)
     echo "usage: nothoyo-sync apply|later <HoYoPlay folder>, or now <game exe>" >&2
     exit 2 ;;
