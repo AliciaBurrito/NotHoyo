@@ -1,11 +1,12 @@
 #!/bin/sh
 # NotProton prelaunch/postexit hook for Genshin Impact and Zenless Zone Zero. It puts the
-# game's own HoYoKProtect.sys in system32 and hides a few files while the game runs.
+# game's own HoYoKProtect.sys in system32 and hides a few files while the game runs. It also
+# turns on Genshin's own HDR mode when that option is on.
 #
 #   nothoyo-protect prelaunch <game exe>           before the game starts
 #   nothoyo-protect postexit  <status> <game exe>  after it exits
 #
-# WINEPREFIX is in the environment, and the game exe is a Mac path.
+# WINEPREFIX, WINELOADER and WINESERVER are in the environment, and the game exe is a Mac path.
 
 verb=$1
 
@@ -40,6 +41,21 @@ if [ "$verb" = prelaunch ]; then
     [ -f "$data/$f" ] && mv "$data/$f" "$data/$f.nothoyo-bak" \
       && echo "nothoyo-protect: hid $f"
   done
+  # Genshin only reads its HDR switch as it starts, so it's set each time, before the game
+  # exists. The Wine server this starts is stopped again so the game starts as it would.
+  if [ "${NOTPROTON_NOTHOYO_GI_HDR-}" = 1 ] && [ -n "${WINELOADER-}" ] && [ -n "${WINESERVER-}" ]; then
+    case "$base" in
+      GenshinImpact.exe) key='HKCU\Software\miHoYo\Genshin Impact' ;;
+      YuanShen.exe) key='HKCU\Software\miHoYo\原神' ;;
+      *) key="" ;;
+    esac
+    if [ -n "$key" ]; then
+      "$WINELOADER" reg add "$key" /v WINDOWS_HDR_ON_h3132281285 /t REG_DWORD /d 1 /f \
+        > /dev/null 2>&1 && echo "nothoyo-protect: turned on HDR"
+      "$WINESERVER" -k > /dev/null 2>&1
+      "$WINESERVER" -w > /dev/null 2>&1
+    fi
+  fi
 else
   for f in $hidden; do
     [ -f "$data/$f.nothoyo-bak" ] && mv "$data/$f.nothoyo-bak" "$data/$f" \
