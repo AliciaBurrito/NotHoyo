@@ -25,7 +25,7 @@ gi_cover="https://cdn2.steamgriddb.com/grid/128c4e5468edba9fb15b643d4c71dca2.png
 gi_hero="https://cdn2.steamgriddb.com/hero/226982ab9123047f22996f01ae642335.png"
 gi_logo="https://cdn2.steamgriddb.com/logo/944eefd22dfe99fe7631b8ecc732c7cf.png"
 zzz_cover="https://cdn2.steamgriddb.com/grid/0f3712da4b0a7219366accad1294c2b7.png"
-zzz_hero="https://cdn2.steamgriddb.com/hero/912c3958f7545cc891334c5f671c7555.png"
+zzz_hero="https://cdn2.steamgriddb.com/hero/d2e61fdefe27476fdf3d1fb5a4431f07.png"
 zzz_logo="https://cdn2.steamgriddb.com/logo/6636876050dcade8ec8e3023b1afe9bc.png"
 
 support="$HOME/Library/Application Support"
