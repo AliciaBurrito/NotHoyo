@@ -1,7 +1,6 @@
 CC      := x86_64-w64-mingw32-gcc
 CFLAGS  := -O2 -Wall -Wextra -municode -DUNICODE -D_UNICODE -DPSAPI_VERSION=2 -Isrc/common
 LDFLAGS := -s -static-libgcc
-DDK_INCLUDE := $(shell $(CC) -print-sysroot)/$(patsubst %-gcc,%,$(notdir $(CC)))/include/ddk
 
 BUILD   := build
 COMMON  := src/common/cmdline.c src/common/games.c src/common/log.c src/common/paths.c
@@ -10,17 +9,13 @@ PLUGINS     := $(HOME)/Library/Application Support/notproton/plugins
 INSTALL_DIR := $(PLUGINS)/nothoyo
 PATCH_DIR ?=
 
-all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam $(BUILD)/HoYoKProtect.sys
+all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam
 
 $(BUILD)/nothoyo.exe: src/launcher/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) -lshell32 $(LDFLAGS)
 
 $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -shared -o $@ src/hook/*.c $(COMMON) $(LDFLAGS)
-
-$(BUILD)/HoYoKProtect.sys: src/stub/protect_stub.c | $(BUILD)
-	$(CC) -O2 -Wall -Wextra -isystem $(DDK_INCLUDE) -shared -nostdlib -o $@ $< \
-		-Wl,--subsystem,native -Wl,--entry,DriverEntry -lntoskrnl -s
 
 # The installer's Steam helper runs on the Mac, on either kind of chip.
 $(BUILD)/nothoyo-steam: src/steam/nothoyo-steam.c | $(BUILD)
@@ -36,7 +31,7 @@ DIST := $(BUILD)/dist/NotHoyo
 dist: all
 	rm -rf $(BUILD)/dist
 	mkdir -p "$(DIST)/plugins/nothoyo"
-	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/HoYoKProtect.sys \
+	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll \
 	   tools/nothoyo-dev-wrap tools/nothoyo-hosts tools/nothoyo-update tools/nothoyo-protect \
 	   VERSION "$(DIST)/plugins/nothoyo/"
 	cp plugin/nothoyo.conf "$(DIST)/plugins/"
