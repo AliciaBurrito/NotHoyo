@@ -9,13 +9,16 @@ PLUGINS     := $(HOME)/Library/Application Support/notproton/plugins
 INSTALL_DIR := $(PLUGINS)/nothoyo
 PATCH_DIR ?=
 
-all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam
+all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-gi-fps.exe $(BUILD)/nothoyo-steam
 
 $(BUILD)/nothoyo.exe: src/launcher/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) -lshell32 $(LDFLAGS)
 
 $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -shared -o $@ src/hook/*.c $(COMMON) $(LDFLAGS)
+
+$(BUILD)/nothoyo-gi-fps.exe: src/fps/*.c src/common/*.c src/common/*.h | $(BUILD)
+	$(CC) $(CFLAGS) -mwindows -o $@ src/fps/*.c $(COMMON) $(LDFLAGS)
 
 # The Steam helper runs on the Mac, on either kind of chip, for the installer and the scripts.
 $(BUILD)/nothoyo-steam: src/steam/nothoyo-steam.c | $(BUILD)
@@ -31,7 +34,7 @@ DIST := $(BUILD)/dist/NotHoyo
 dist: all
 	rm -rf $(BUILD)/dist
 	mkdir -p "$(DIST)/plugins/nothoyo"
-	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam \
+	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-gi-fps.exe $(BUILD)/nothoyo-steam \
 	   tools/nothoyo-dev-wrap tools/nothoyo-hosts tools/nothoyo-open tools/nothoyo-protect \
 	   tools/nothoyo-sync tools/nothoyo-update VERSION "$(DIST)/plugins/nothoyo/"
 	cp plugin/nothoyo.conf "$(DIST)/plugins/"

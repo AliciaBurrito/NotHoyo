@@ -1,13 +1,14 @@
 #!/bin/sh
 # NotProton prelaunch/postexit hook for Genshin Impact and Zenless Zone Zero. It puts the
-# game's own HoYoKProtect.sys in system32 and hides a few files while the game runs. It also
-# turns on Genshin's own HDR mode when that option is on.
+# game's own HoYoKProtect.sys in system32 and hides a few files while the game runs. For
+# Genshin it can also turn on the game's own HDR mode and start the frame rate helper.
 #
 #   nothoyo-protect prelaunch <game exe>           before the game starts
 #   nothoyo-protect postexit  <status> <game exe>  after it exits
 #
 # WINEPREFIX, WINELOADER and WINESERVER are in the environment, and the game exe is a Mac path.
 
+here=$(cd "$(dirname "$0")" && pwd)
 verb=$1
 
 case "$verb" in
@@ -55,6 +56,30 @@ if [ "$verb" = prelaunch ]; then
       "$WINESERVER" -k > /dev/null 2>&1
       "$WINESERVER" -w > /dev/null 2>&1
     fi
+  fi
+  # The frame rate helper runs beside the game, never in front of it. Genshin looks at what else
+  # runs in its session as it starts, so the helper only starts once the game's own log reaches
+  # the login screen. The wait keeps none of NotProton's lock files open.
+  fps="${NOTPROTON_NOTHOYO_GI_FPS-}"
+  case "$base" in GenshinImpact.exe|YuanShen.exe) ;; *) fps="" ;; esac
+  if [ -n "$fps" ] && [ -n "${WINELOADER-}" ] && [ -f "$here/nothoyo-gi-fps.exe" ]; then
+    since=$(mktemp)
+    (
+      i=0
+      while [ "$i" -lt 300 ]; do
+        for log in "$WINEPREFIX"/drive_c/users/*/AppData/LocalLow/miHoYo/*/output_log.txt; do
+          if [ -n "$(find "$log" -newer "$since" 2> /dev/null)" ] \
+             && grep -q "LoginMainPageContext" "$log" 2> /dev/null; then
+            rm -f "$since"
+            exec "$WINELOADER" "$here/nothoyo-gi-fps.exe" "$fps"
+          fi
+        done
+        i=$((i + 1))
+        sleep 1
+      done
+      rm -f "$since"
+    ) < /dev/null > /dev/null 2>&1 8>&- 9>&- &
+    echo "nothoyo-protect: the frame rate helper starts at the login screen, for $fps FPS"
   fi
 else
   for f in $hidden; do
