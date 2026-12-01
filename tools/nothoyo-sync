@@ -121,9 +121,21 @@ apply() {
   fi
 }
 
-# Runs this script again on its own, so it outlives the game session that started it.
+# Runs this script again on its own, so it outlives the game session that started it. Files
+# kept open from Wine would get it swept away with the prefix, so those are closed.
 detach() {
-  /usr/bin/perl -MPOSIX -e 'setsid; exec @ARGV' /bin/sh "$0" "$@" < /dev/null > /dev/null 2>&1 &
+  /usr/bin/perl -MPOSIX -e 'setsid; POSIX::close($_) for 3..255; exec @ARGV' /bin/sh "$0" "$@" \
+    < /dev/null > /dev/null 2>&1 &
+}
+
+# Ends HoYoPlay's session the way Steam's Stop does, since Steam won't quit while a game runs.
+stop_hoyoplay() {
+  pids=$(ps -axo pid=,command= | grep -F "/run waitforexitandrun $hoyo_exe" | grep -v grep \
+    | awk '{ print $1 }')
+  [ -n "$pids" ] || return 0
+  kill -TERM $pids 2> /dev/null
+  i=0
+  while kill -0 $pids 2> /dev/null && [ "$i" -lt 30 ]; do i=$((i + 1)); sleep 1; done
 }
 
 lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
@@ -152,6 +164,8 @@ case "$1" in
     find_hoyoplay "$folder" || exit 1
     detach restart "$folder" "$2" ;;
   restart)
+    echo $$ > "$lock"
+    find_hoyoplay "$2" && stop_hoyoplay
     osascript -e 'quit app "Steam"' > /dev/null 2>&1
     i=0
     while pgrep -x steam_osx > /dev/null; do
@@ -159,11 +173,13 @@ case "$1" in
       if [ "$i" -gt 60 ]; then
         osascript -e 'display alert "NotHoyo" message "Steam didn'"'"'t close, so the game wasn'"'"'t added."' \
           > /dev/null 2>&1
+        rm -f "$lock"
         exit 1
       fi
       sleep 1
     done
     find_hoyoplay "$2" && apply
+    rm -f "$lock"
     # Opening the game's shortcut starts Steam with it.
     sh "$here/nothoyo-open" "$3" || open -a Steam ;;
   *)
