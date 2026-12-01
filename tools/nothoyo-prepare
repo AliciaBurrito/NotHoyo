@@ -3,8 +3,8 @@
 # game's own HoYoKProtect.sys in system32 and hides a few files while the game runs. For
 # Genshin it can also turn on the game's own HDR mode and start the frame rate helper.
 #
-#   nothoyo-protect prelaunch <game exe>           before the game starts
-#   nothoyo-protect postexit  <status> <game exe>  after it exits
+#   nothoyo-prepare prelaunch <game exe>           before the game starts
+#   nothoyo-prepare postexit  <status> <game exe>  after it exits
 #
 # WINEPREFIX, WINELOADER and WINESERVER are in the environment, and the game exe is a Mac path.
 
@@ -14,9 +14,9 @@ verb=$1
 case "$verb" in
   prelaunch) exe=$2 ;;
   postexit)  exe=$3 ;;
-  *) echo "nothoyo-protect: unknown verb $verb" >&2; exit 2 ;;
+  *) echo "nothoyo-prepare: unknown verb $verb" >&2; exit 2 ;;
 esac
-[ -n "$exe" ] || { echo "nothoyo-protect: no game path" >&2; exit 2; }
+[ -n "$exe" ] || { echo "nothoyo-prepare: no game path" >&2; exit 2; }
 
 dir=$(dirname "$exe")
 base=$(basename "$exe")
@@ -36,11 +36,11 @@ if [ "$verb" = prelaunch ]; then
   sys32="$WINEPREFIX/drive_c/windows/system32"
   if [ -f "$dir/HoYoKProtect.sys" ] && [ -d "$sys32" ]; then
     cp -f "$dir/HoYoKProtect.sys" "$sys32/HoYoKProtect.sys" \
-      && echo "nothoyo-protect: copied HoYoKProtect.sys into system32"
+      && echo "nothoyo-prepare: copied HoYoKProtect.sys into system32"
   fi
   for f in $hidden; do
     [ -f "$data/$f" ] && mv "$data/$f" "$data/$f.nothoyo-bak" \
-      && echo "nothoyo-protect: hid $f"
+      && echo "nothoyo-prepare: hid $f"
   done
   # Genshin only reads its HDR switch as it starts, so it's set each time, before the game
   # exists. The Wine server this starts is stopped again so the game starts as it would.
@@ -52,7 +52,7 @@ if [ "$verb" = prelaunch ]; then
     esac
     if [ -n "$key" ]; then
       "$WINELOADER" reg add "$key" /v WINDOWS_HDR_ON_h3132281285 /t REG_DWORD /d 1 /f \
-        > /dev/null 2>&1 && echo "nothoyo-protect: turned on HDR"
+        > /dev/null 2>&1 && echo "nothoyo-prepare: turned on HDR"
       "$WINESERVER" -k > /dev/null 2>&1
       "$WINESERVER" -w > /dev/null 2>&1
     fi
@@ -79,12 +79,12 @@ if [ "$verb" = prelaunch ]; then
       done
       rm -f "$since"
     ) < /dev/null > /dev/null 2>&1 8>&- 9>&- &
-    echo "nothoyo-protect: the frame rate helper starts at the login screen, for $fps FPS"
+    echo "nothoyo-prepare: the frame rate helper starts at the login screen, for $fps FPS"
   fi
 else
   for f in $hidden; do
     [ -f "$data/$f.nothoyo-bak" ] && mv "$data/$f.nothoyo-bak" "$data/$f" \
-      && echo "nothoyo-protect: restored $f"
+      && echo "nothoyo-prepare: restored $f"
   done
 fi
 exit 0
