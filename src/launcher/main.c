@@ -147,7 +147,7 @@ static BOOL watch_visit(DWORD pid, const wchar_t *image, void *ctx) {
     watch_ctx *w = ctx;
     if (pid == GetCurrentProcessId()) return TRUE;
 
-    // Our own children count too: they're games started from HoYoPlay, waiting on the patcher.
+    // Our own children count too, since they're Start Game hand-offs that haven't finished yet.
     BOOL ours = _wcsicmp(image, g_self_exe) == 0;
     BOOL inside = path_is_under(image, w->root);
     if (!ours && !inside) return TRUE;

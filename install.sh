@@ -99,9 +99,9 @@ hosts="$plugins/nothoyo/nothoyo-hosts"
 if ! sh "$hosts" check; then
   say ""
   say "HoYoverse's games need a few analytics servers blocked before they'll start."
-  say "This asks for your Mac's password once. You can also do it later, when the game first starts."
+  say "This asks for your Mac's password once. Star Rail also asks the first time it starts."
   if ask "Block them now?"; then
-    sh "$hosts" block && say "Blocked." || say "Not blocked. The game will ask again when it starts."
+    sh "$hosts" block && say "Blocked." || say "Not blocked. Star Rail will ask again when it starts."
   fi
 fi
 
