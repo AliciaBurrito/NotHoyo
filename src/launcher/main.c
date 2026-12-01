@@ -197,9 +197,19 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     return 0;
 }
 
-// Every game runs from its own shortcut, in its own prefix, so a game picked in HoYoPlay or in
-// Steam's launch picker is handed to Steam rather than started here.
-static int hand_off(const game_info *game, const wchar_t *exe) {
+static BOOL close_visit(DWORD pid, const wchar_t *image, void *ctx) {
+    if (pid == GetCurrentProcessId() || !path_is_under(image, ctx)) return TRUE;
+    HANDLE p = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
+    if (p) {
+        TerminateProcess(p, 0);
+        CloseHandle(p);
+    }
+    return TRUE;
+}
+
+// Every game runs from its own shortcut and prefix, so one picked in HoYoPlay or Steam's launch picker
+// goes to Steam to start. HoYoPlay then closes, so its session doesn't sit next to the game's.
+static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *root) {
     if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) {
         log_msg("dry run, would have handed %ls to Steam", exe);
         return 0;
@@ -216,6 +226,7 @@ static int hand_off(const game_info *game, const wchar_t *exe) {
         return 0;
     }
     log_msg("handed %ls to its own Steam shortcut", game->name);
+    proc_each(close_visit, (void *)root);
     // Steam's steam.exe only notices its program has gone if it's still running once steam.exe
     // has settled in, so don't leave straight away.
     Sleep(5000);
@@ -266,7 +277,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
             return fail(L"%ls isn't inside HoYoPlay, so there's no %ls to start.", exe, biz);
         const game_info *game = game_find_installed(root, biz, exe, MAX_PATH);
         if (!game) return fail(L"Couldn't find %ls installed under %ls\\games.", biz, root);
-        return hand_off(game, exe);
+        return hand_off(game, exe, root);
     }
 
     const game_info *game = game_from_exe(exe);
