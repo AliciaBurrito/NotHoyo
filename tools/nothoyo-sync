@@ -166,9 +166,10 @@ case "$1" in
   restart)
     echo $$ > "$lock"
     find_hoyoplay "$2" && stop_hoyoplay
-    osascript -e 'quit app "Steam"' > /dev/null 2>&1
     i=0
     while pgrep -x steam_osx > /dev/null; do
+      # Steam turns a quit down while it still counts HoYoPlay as running, so keep asking.
+      [ $((i % 5)) = 0 ] && osascript -e 'quit app "Steam"' > /dev/null 2>&1
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
         osascript -e 'display alert "NotHoyo" message "Steam didn'"'"'t close, so the game wasn'"'"'t added."' \
