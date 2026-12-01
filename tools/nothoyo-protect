@@ -1,14 +1,11 @@
 #!/bin/sh
-# NotProton prelaunch/postexit hook for Genshin Impact and Zenless Zone Zero. It prepares the
-# prefix so the game can start as the first program in its Wine session, with no launcher in
-# front of it, which is what lets the anti-cheat skip its kernel driver under Wine.
+# NotProton prelaunch/postexit hook for Genshin Impact and Zenless Zone Zero. It puts the
+# game's own HoYoKProtect.sys in system32 and hides a few files while the game runs.
 #
 #   nothoyo-protect prelaunch <game exe>           before the game starts
 #   nothoyo-protect postexit  <status> <game exe>  after it exits
 #
-# WINEPREFIX is in the environment. The game exe is a unix path; its folder holds the game's
-# own HoYoKProtect.sys, which the game registers from system32, and a few files that are hidden
-# while it runs.
+# WINEPREFIX is in the environment, and the game exe is a Mac path.
 
 verb=$1
 
@@ -33,7 +30,7 @@ case "$base" in
 esac
 
 if [ "$verb" = prelaunch ]; then
-  # The game registers its driver from system32; place its own copy there.
+  # The game looks for its driver in system32.
   sys32="$WINEPREFIX/drive_c/windows/system32"
   if [ -f "$dir/HoYoKProtect.sys" ] && [ -d "$sys32" ]; then
     cp -f "$dir/HoYoKProtect.sys" "$sys32/HoYoKProtect.sys" \
