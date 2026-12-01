@@ -14,9 +14,19 @@ release_zip="https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/N
 patch_zip="${NOTHOYO_PATCH_ZIP:-https://github.com/AliciaBurrito/patch/releases/download/1.0/patch.zip}"
 patch_sha256="${NOTHOYO_PATCH_SHA256:-64003c07c2944254700fe7eed5ed7ba584ed723c9ec5e372b3f6a879050a73dd}"
 hoyoplay_setup="${NOTHOYO_HOYOPLAY_SETUP:-https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default}"
+# SteamGridDB artwork, full-res: cover (grid), background and wide cover (hero), logo.
 cover="https://cdn2.steamgriddb.com/grid/a9fc8e69fb59a5e3edda06e56129b1e6.png"
 hero="https://cdn2.steamgriddb.com/hero/21ad4f972f2471315fb7099e2ab30a53.png"
 logo="https://cdn2.steamgriddb.com/logo/69857e4ffd74f3f24ee2966e851720bf.png"
+hsr_cover="https://cdn2.steamgriddb.com/grid/14219e4acfc4c50d323a47c2a6994299.png"
+hsr_hero="https://cdn2.steamgriddb.com/hero/6f61e7cf378ca73c9e07a049dbde7ba3.png"
+hsr_logo="https://cdn2.steamgriddb.com/logo/804bfd285116c91c935176b2b199894d.png"
+gi_cover="https://cdn2.steamgriddb.com/grid/128c4e5468edba9fb15b643d4c71dca2.png"
+gi_hero="https://cdn2.steamgriddb.com/hero/226982ab9123047f22996f01ae642335.png"
+gi_logo="https://cdn2.steamgriddb.com/logo/944eefd22dfe99fe7631b8ecc732c7cf.png"
+zzz_cover="https://cdn2.steamgriddb.com/grid/0f3712da4b0a7219366accad1294c2b7.png"
+zzz_hero="https://cdn2.steamgriddb.com/hero/912c3958f7545cc891334c5f671c7555.png"
+zzz_logo="https://cdn2.steamgriddb.com/logo/6636876050dcade8ec8e3023b1afe9bc.png"
 
 support="$HOME/Library/Application Support"
 plugins="$support/notproton/plugins"
@@ -129,15 +139,18 @@ if [ -z "$user" ] || [ ! -d "$steam/userdata/$user" ]; then
 fi
 config="$steam/userdata/$user/config"
 
+# When HoYoPlay is already a shortcut, skip its setup but still add shortcuts for any games
+# installed since (add_game leaves existing ones alone).
+have_hoyoplay=0
 if "$helper" find-shortcut "$config/shortcuts.vdf" "$name" > /dev/null; then
-  say "You already have a $name shortcut in Steam, so it's left as it is."
-  exit 0
+  have_hoyoplay=1
+  say "You already have a $name shortcut, so it's left as it is; checking for new games."
+else
+  say ""
+  say "NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on"
+  say "and artwork in your library. Skip this if you'd rather set it up yourself."
+  ask "Set up $name in Steam?" || exit 0
 fi
-
-say ""
-say "NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on"
-say "and artwork in your library. Skip this if you'd rather set it up yourself."
-ask "Set up $name in Steam?" || exit 0
 
 # The NotProton tool to use: your Steam Play default if it's one, or else the newest one.
 tools="$steam/compatibilitytools.d"
@@ -158,7 +171,9 @@ prefix="$compatdata/$appid"
 exe="$prefix/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 
 # Same prefix every time, so an earlier setup's HoYoPlay may still be there.
-if [ -f "$exe" ]; then
+if [ "$have_hoyoplay" = 1 ]; then
+  : # already set up; the shortcut exists, just (re)check games below
+elif [ -f "$exe" ]; then
   say ""
   say "HoYoPlay is already installed from an earlier setup, so that install is used."
   say "To install it fresh instead, delete this folder and run this again:"
@@ -218,28 +233,60 @@ fi
 for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do
   [ -f "$f" ] && cp "$f" "$f.before-nothoyo"
 done
-# HoYoPlay can't draw on Automatic in ARM64 prefixes. The overlay option only matters on ARM64,
-# but stays set in case the prefix is switched.
-"$helper" add-shortcut "$config/shortcuts.vdf" "$appid" "$name" "$exe" "$(dirname "$exe")" \
-  "NOTPROTON_NOTHOYO=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 %command%" \
-  || die "couldn't add $name to Steam"
-"$helper" set-tool "$steam/config/config.vdf" "$appid" "$tool" \
-  || say "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
-
-# Artwork from SteamGridDB. The wide cover is cut from the background.
 grid="$config/grid"
 mkdir -p "$grid"
-if curl -fsSL "$cover" -o "$tmp/cover.png" && curl -fsSL "$hero" -o "$tmp/hero.png" \
-   && curl -fsSL "$logo" -o "$tmp/logo.png"; then
-  cp "$tmp/cover.png" "$grid/${appid}p.png"
-  cp "$tmp/hero.png" "$grid/${appid}_hero.png"
-  cp "$tmp/logo.png" "$grid/${appid}_logo.png"
-  sips --resampleHeight 430 "$tmp/hero.png" --out "$tmp/wide.png" > /dev/null \
-    && sips --cropToHeightWidth 430 920 "$tmp/wide.png" > /dev/null \
-    && cp "$tmp/wide.png" "$grid/${appid}.png"
-else
-  say "Couldn't download the artwork, so $name has Steam's default look."
-fi
 
-say "$name is in your Steam library, with NotHoyo turned on."
+# Artwork from SteamGridDB into Steam's grid folder for one shortcut's appid. The wide cover is
+# cut from the background; a download that fails just leaves Steam's default look.
+install_art() {
+  _id=$1 _cover=$2 _hero=$3 _logo=$4 _name=$5
+  if curl -fsSL "$_cover" -o "$tmp/cover.png" && curl -fsSL "$_hero" -o "$tmp/hero.png" \
+     && curl -fsSL "$_logo" -o "$tmp/logo.png"; then
+    cp "$tmp/cover.png" "$grid/${_id}p.png"
+    cp "$tmp/hero.png" "$grid/${_id}_hero.png"
+    cp "$tmp/logo.png" "$grid/${_id}_logo.png"
+    sips --resampleHeight 430 "$tmp/hero.png" --out "$tmp/wide.png" > /dev/null \
+      && sips --cropToHeightWidth 430 920 "$tmp/wide.png" > /dev/null \
+      && cp "$tmp/wide.png" "$grid/${_id}.png"
+  else
+    say "Couldn't download the artwork, so $_name has Steam's default look."
+  fi
+}
+
+# A Steam shortcut running under NotProton, with its artwork and the tool set.
+add_game() {
+  _name=$1 _exe=$2 _opts=$3 _cover=$4 _hero=$5 _logo=$6
+  if "$helper" find-shortcut "$config/shortcuts.vdf" "$_name" > /dev/null; then
+    say "$_name is already in Steam, so it's left as it is."
+    return 0
+  fi
+  _id=$("$helper" shortcut-id "$_exe" "$_name")
+  "$helper" add-shortcut "$config/shortcuts.vdf" "$_id" "$_name" "$_exe" "$(dirname "$_exe")" \
+    "$_opts" || die "couldn't add $_name to Steam"
+  "$helper" set-tool "$steam/config/config.vdf" "$_id" "$tool" \
+    || say "Couldn't set $_name to use $tool. Pick it under Properties > Compatibility in Steam."
+  install_art "$_id" "$_cover" "$_hero" "$_logo" "$_name"
+  say "$_name is in your Steam library, with NotHoyo turned on."
+}
+
+# HoYoPlay can't draw on Automatic in ARM64 prefixes. The overlay option only matters on ARM64,
+# but stays set in case the prefix is switched. Every game shortcut carries the same two.
+gfx="CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1"
+add_game "$name" "$exe" "NOTPROTON_NOTHOYO=1 $gfx %command%" "$cover" "$hero" "$logo"
+
+# One shortcut per installed game. Each runs in its own prefix, first in its session, while its
+# files stay in HoYoPlay's. Star Rail goes through the patcher (the master row's launcher);
+# Genshin and Zenless prepare the prefix with the protect hook and start with no launcher.
+games="$(dirname "$exe")/games"
+add_game_if() {
+  _gexe="$games/$1/$2"
+  [ -f "$_gexe" ] || return 0
+  add_game "$3" "$_gexe" "$4=1 $gfx %command%" "$5" "$6" "$7"
+}
+add_game_if "Star Rail Games" StarRail.exe "Honkai: Star Rail" NOTPROTON_NOTHOYO \
+  "$hsr_cover" "$hsr_hero" "$hsr_logo"
+add_game_if "Genshin Impact game" GenshinImpact.exe "Genshin Impact" NOTPROTON_NOTHOYO_PROTECT \
+  "$gi_cover" "$gi_hero" "$gi_logo"
+add_game_if "ZenlessZoneZero Game" ZenlessZoneZero.exe "Zenless Zone Zero" NOTPROTON_NOTHOYO_PROTECT \
+  "$zzz_cover" "$zzz_hero" "$zzz_logo"
 [ "$was_running" = 0 ] || open -a Steam
