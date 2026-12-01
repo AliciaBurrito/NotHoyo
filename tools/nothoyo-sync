@@ -121,11 +121,15 @@ apply() {
   fi
 }
 
-# Runs this script again on its own, so it outlives the game session that started it. Files
-# kept open from Wine would get it swept away with the prefix, so those are closed.
+# Runs this script again on its own, so it outlives the game session that started it, without
+# the files it had open from Wine or Steam's environment. Steam started with that environment
+# thinks it's already set up and quits. Its output goes to a log.
 detach() {
-  /usr/bin/perl -MPOSIX -e 'setsid; POSIX::close($_) for 3..255; exec @ARGV' /bin/sh "$0" "$@" \
-    < /dev/null > /dev/null 2>&1 &
+  mkdir -p "$HOME/Library/Logs/NotHoyo"
+  /usr/bin/env -i HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" TMPDIR="${TMPDIR:-/tmp}" \
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+    /usr/bin/perl -MPOSIX -e 'setsid; chdir "/"; POSIX::close($_) for 3..255; exec @ARGV' \
+    /bin/sh "$0" "$@" < /dev/null >> "$HOME/Library/Logs/NotHoyo/nothoyo-sync.log" 2>&1 &
 }
 
 # Ends HoYoPlay's session the way Steam's Stop does, since Steam won't quit while a game runs.
@@ -152,6 +156,7 @@ case "$1" in
     kill -0 "$(cat "$lock" 2> /dev/null)" 2> /dev/null && exit 0
     detach when-closed "$2" ;;
   when-closed)
+    echo "$(date '+%F %T') waiting for Steam to quit"
     echo $$ > "$lock"
     # Steam writes its shortcuts as it quits, and a new Steam takes a few seconds to read them
     # again, so change them the moment this one is gone, even if it's restarting.
@@ -164,6 +169,7 @@ case "$1" in
     find_hoyoplay "$folder" || exit 1
     detach restart "$folder" "$2" ;;
   restart)
+    echo "$(date '+%F %T') restarting Steam for ${3##*/}"
     echo $$ > "$lock"
     find_hoyoplay "$2" && stop_hoyoplay
     i=0
@@ -181,7 +187,8 @@ case "$1" in
     done
     find_hoyoplay "$2" && apply
     rm -f "$lock"
-    sh "$here/nothoyo-open" "$3" || open -n -a Steam ;;
+    sh "$here/nothoyo-open" "$3" || open -n -a Steam
+    echo "$(date '+%F %T') started Steam" ;;
   *)
     echo "usage: nothoyo-sync apply|later <HoYoPlay folder>, or now <game exe>" >&2
     exit 2 ;;
