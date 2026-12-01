@@ -4,6 +4,7 @@
 # they're only changed while it's closed.
 #
 #   nothoyo-sync apply <HoYoPlay folder>   Steam has to be closed
+#   nothoyo-sync check <HoYoPlay folder>   exits 0 when nothing needs changing
 #   nothoyo-sync later <HoYoPlay folder>   does it once Steam next quits, if anything changed
 #   nothoyo-sync now <game exe>            restarts Steam to do it, then starts the game
 #
@@ -154,6 +155,10 @@ case "$1" in
     pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; exit 1; }
     find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; exit 1; }
     apply ;;
+  check)
+    find_hoyoplay "$2" || exit 1
+    plan
+    [ -z "$gone$missing" ] ;;
   later)
     find_hoyoplay "$2" || exit 0
     plan
@@ -195,6 +200,6 @@ case "$1" in
     sh "$here/nothoyo-open" "$3" || open -n -a Steam
     echo "$(date '+%F %T') started Steam" ;;
   *)
-    echo "usage: nothoyo-sync apply|later <HoYoPlay folder>, or now <game exe>" >&2
+    echo "usage: nothoyo-sync apply|check|later <HoYoPlay folder>, or now <game exe>" >&2
     exit 2 ;;
 esac

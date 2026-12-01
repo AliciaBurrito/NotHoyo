@@ -203,6 +203,12 @@ else
   say "HoYoPlay is installed."
 fi
 
+# Nothing to add or remove, so Steam can stay open.
+if [ "$have_hoyoplay" = 1 ] && sh "$plugins/nothoyo/nothoyo-sync" check "$(dirname "$exe")"; then
+  say "Your games are already in Steam, so nothing needs changing."
+  exit 0
+fi
+
 # Steam rewrites its shortcuts and settings when it quits, so it has to be closed for this.
 was_running=0
 if pgrep -x steam_osx > /dev/null; then
@@ -232,4 +238,5 @@ fi
 # One shortcut per installed game, each with its own prefix while its files stay in HoYoPlay's,
 # and HoYoPlay's artwork. NotHoyo keeps them in step from then on.
 sh "$plugins/nothoyo/nothoyo-sync" apply "$(dirname "$exe")" || say "Couldn't add the games to Steam."
-[ "$was_running" = 0 ] || open -a Steam
+# A fresh Steam, since just after quitting macOS can still hand the old one the request.
+[ "$was_running" = 0 ] || open -n -a Steam
