@@ -192,6 +192,8 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     }
     CloseHandle(p);
     log_msg("HoYoPlay and its games are gone");
+    // Games installed or uninstalled meanwhile get their shortcuts sorted once Steam next quits.
+    unix_script(g_self_dir, L"nothoyo-sync", "later", root);
     return 0;
 }
 
@@ -202,9 +204,17 @@ static int hand_off(const game_info *game, const wchar_t *exe) {
         log_msg("dry run, would have handed %ls to Steam", exe);
         return 0;
     }
-    if (!unix_script(g_self_dir, L"nothoyo-open", NULL, exe))
-        return fail(L"%ls isn't in your Steam library yet.\n\nRun the NotHoyo installer again to add it.",
-                    game->name);
+    if (!unix_script(g_self_dir, L"nothoyo-open", NULL, exe)) {
+        // Installed since NotHoyo last added shortcuts. Steam only takes new ones while closed.
+        wchar_t msg[512];
+        _snwprintf(msg, 512, L"%ls isn't in your Steam library yet.\n\nNotHoyo can add it now: Steam "
+                             L"restarts, then the game starts.", game->name);
+        if (MessageBoxW(NULL, msg, L"NotHoyo", MB_OKCANCEL | MB_ICONINFORMATION) != IDOK) return 1;
+        if (!unix_script(g_self_dir, L"nothoyo-sync", "now", exe))
+            return fail(L"%ls couldn't be added to Steam.", game->name);
+        log_msg("adding %ls to Steam, which restarts it", game->name);
+        return 0;
+    }
     log_msg("handed %ls to its own Steam shortcut", game->name);
     // Steam's steam.exe only notices its program has gone if it's still running once steam.exe
     // has settled in, so don't leave straight away.

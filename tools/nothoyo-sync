@@ -1,0 +1,172 @@
+#!/bin/sh
+# Keeps Steam's game shortcuts in step with what's installed in HoYoPlay: one per game, with
+# its artwork, and none for a game that's gone. Steam rewrites its shortcuts when it quits, so
+# they're only changed while it's closed.
+#
+#   nothoyo-sync apply <HoYoPlay folder>   Steam has to be closed
+#   nothoyo-sync later <HoYoPlay folder>   does it once Steam next quits, if anything changed
+#   nothoyo-sync now <game exe>            restarts Steam to do it, then starts the game
+#
+# Paths are Mac ones. HoYoPlay's folder is the one with launcher.exe; games sit in its games/.
+
+here=$(cd "$(dirname "$0")" && pwd)
+helper="$here/nothoyo-steam"
+steam="$HOME/Library/Application Support/Steam"
+# HoYoPlay can't draw on Automatic in ARM64 prefixes. The overlay option only matters on ARM64,
+# but stays set in case the prefix is switched.
+gfx="CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1"
+cdn="https://cdn2.steamgriddb.com"
+
+# Name, plugin row and SteamGridDB artwork (cover, background, logo) for each game's exe.
+game() {
+  case "$1" in
+    StarRail.exe)
+      set -- "Honkai: Star Rail" NOTPROTON_NOTHOYO grid/14219e4acfc4c50d323a47c2a6994299 \
+        hero/6f61e7cf378ca73c9e07a049dbde7ba3 logo/804bfd285116c91c935176b2b199894d ;;
+    GenshinImpact.exe|YuanShen.exe)
+      set -- "Genshin Impact" NOTPROTON_NOTHOYO_PROTECT grid/128c4e5468edba9fb15b643d4c71dca2 \
+        hero/226982ab9123047f22996f01ae642335 logo/944eefd22dfe99fe7631b8ecc732c7cf ;;
+    ZenlessZoneZero.exe)
+      set -- "Zenless Zone Zero" NOTPROTON_NOTHOYO_PROTECT grid/0f3712da4b0a7219366accad1294c2b7 \
+        hero/d2e61fdefe27476fdf3d1fb5a4431f07 logo/6636876050dcade8ec8e3023b1afe9bc ;;
+    launcher.exe)
+      set -- "HoYoPlay" NOTPROTON_NOTHOYO grid/a9fc8e69fb59a5e3edda06e56129b1e6 \
+        hero/21ad4f972f2471315fb7099e2ab30a53 logo/69857e4ffd74f3f24ee2966e851720bf ;;
+    *) return 1 ;;
+  esac
+  name=$1 row=$2 cover="$cdn/$3.png" hero="$cdn/$4.png" logo="$cdn/$5.png"
+}
+exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe"
+
+# The Steam user with HoYoPlay's shortcut, and that shortcut's id and exe as Steam has it.
+find_hoyoplay() {
+  root=$(cd "$1" 2> /dev/null && pwd -P) || return 1
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    hit=$("$helper" shortcuts "$vdf" 2> /dev/null | while IFS='	' read -r id exe; do
+      [ "${exe##*/}" = launcher.exe ] || continue
+      [ "$(cd "$(dirname "$exe")" 2> /dev/null && pwd -P)" = "$root" ] && printf '%s\t%s\n' "$id" "$exe"
+    done | head -n 1)
+    [ -n "$hit" ] || continue
+    config=$(dirname "$vdf")
+    hoyo_id=${hit%%	*}
+    hoyo_exe=${hit#*	}
+    games="$(dirname "$hoyo_exe")/games"
+    return 0
+  done
+  return 1
+}
+
+# What's out of step: shortcuts whose game is gone, and installed games without one.
+plan() {
+  list=$("$helper" shortcuts "$config/shortcuts.vdf")
+  gone=$(printf '%s\n' "$list" | while IFS='	' read -r id exe; do
+    case "$exe" in ("$games"/*) [ -f "$exe" ] || echo "$id" ;; esac
+  done)
+  missing=""
+  for x in $exes; do
+    for f in "$games"/*/"$x"; do
+      [ -f "$f" ] || continue
+      printf '%s\n' "$list" | cut -f2 | grep -Fxq "$f" || missing="$missing$f
+"
+    done
+  done
+}
+
+# Artwork into Steam's grid folder; the wide cover is cut from the background. A download that
+# fails leaves Steam's default look.
+art() {
+  grid="$config/grid" tmp=$(mktemp -d)
+  mkdir -p "$grid"
+  if curl -fsSL "$cover" -o "$tmp/c.png" && curl -fsSL "$hero" -o "$tmp/h.png" \
+     && curl -fsSL "$logo" -o "$tmp/l.png"; then
+    cp "$tmp/c.png" "$grid/${1}p.png"
+    cp "$tmp/h.png" "$grid/${1}_hero.png"
+    cp "$tmp/l.png" "$grid/${1}_logo.png"
+    sips --resampleHeight 430 "$tmp/h.png" --out "$tmp/w.png" > /dev/null \
+      && sips --cropToHeightWidth 430 920 "$tmp/w.png" > /dev/null \
+      && cp "$tmp/w.png" "$grid/${1}.png"
+  else
+    echo "Couldn't download the artwork, so $name has Steam's default look."
+  fi
+  rm -rf "$tmp"
+}
+
+apply() {
+  pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; return 1; }
+  plan
+  tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) \
+    || tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
+  [ -n "$gone$missing" ] && cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
+
+  for id in $gone; do
+    "$helper" remove-shortcut "$config/shortcuts.vdf" "$id" \
+      && rm -f "$config/grid/${id}p.png" "$config/grid/${id}_hero.png" \
+               "$config/grid/${id}_logo.png" "$config/grid/${id}.png" \
+      && echo "Removed a game from Steam that's no longer installed."
+  done
+
+  printf '%s' "$missing" | while IFS= read -r exe; do
+    game "${exe##*/}" || continue
+    id=$("$helper" shortcut-id "$exe" "$name")
+    "$helper" add-shortcut "$config/shortcuts.vdf" "$id" "$name" "$exe" "$(dirname "$exe")" \
+      "$row=1 $gfx %command%" || { echo "Couldn't add $name to Steam." >&2; continue; }
+    [ -z "$tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$tool" \
+      || echo "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
+    art "$id"
+    echo "$name is in your Steam library, with NotHoyo turned on."
+  done
+
+  # HoYoPlay's own artwork, the first time round.
+  if [ ! -f "$config/grid/${hoyo_id}p.png" ] && game launcher.exe; then
+    art "$hoyo_id"
+  fi
+}
+
+# Runs this script again on its own, so it outlives the game session that started it.
+detach() {
+  /usr/bin/perl -MPOSIX -e 'setsid; exec @ARGV' /bin/sh "$0" "$@" < /dev/null > /dev/null 2>&1 &
+}
+
+lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
+
+case "$1" in
+  apply)
+    find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; exit 1; }
+    apply ;;
+  later)
+    find_hoyoplay "$2" || exit 0
+    plan
+    [ -n "$gone$missing" ] || exit 0
+    kill -0 "$(cat "$lock" 2> /dev/null)" 2> /dev/null && exit 0
+    detach when-closed "$2" ;;
+  when-closed)
+    echo $$ > "$lock"
+    while pgrep -x steam_osx > /dev/null; do sleep 5; done
+    # Steam writes its shortcuts as it quits.
+    sleep 2
+    find_hoyoplay "$2" && apply
+    rm -f "$lock" ;;
+  now)
+    folder=$(dirname "$(dirname "$(dirname "$2")")")
+    find_hoyoplay "$folder" || exit 1
+    detach restart "$folder" "$2" ;;
+  restart)
+    osascript -e 'quit app "Steam"' > /dev/null 2>&1
+    i=0
+    while pgrep -x steam_osx > /dev/null; do
+      i=$((i + 1))
+      if [ "$i" -gt 60 ]; then
+        osascript -e 'display alert "NotHoyo" message "Steam didn'"'"'t close, so the game wasn'"'"'t added."' \
+          > /dev/null 2>&1
+        exit 1
+      fi
+      sleep 1
+    done
+    sleep 2
+    find_hoyoplay "$2" && apply
+    # Opening the game's shortcut starts Steam with it.
+    sh "$here/nothoyo-open" "$3" || open -a Steam ;;
+  *)
+    echo "usage: nothoyo-sync apply|later <HoYoPlay folder>, or now <game exe>" >&2
+    exit 2 ;;
+esac
