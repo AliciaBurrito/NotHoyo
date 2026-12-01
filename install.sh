@@ -122,7 +122,7 @@ fi
 
 # --- Optional: HoYoPlay as a Steam shortcut -----------------------------------------------
 
-helper="$files/nothoyo-steam"
+helper="$files/plugins/nothoyo/nothoyo-steam"
 
 # The Steam account that signed in last. Newer Steam leaves out MostRecent, so fall back to
 # the newest sign-in.
@@ -274,9 +274,9 @@ add_game() {
 gfx="CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1"
 add_game "$name" "$exe" "NOTPROTON_NOTHOYO=1 $gfx %command%" "$cover" "$hero" "$logo"
 
-# One shortcut per installed game. Each runs in its own prefix, first in its session, while its
-# files stay in HoYoPlay's. Star Rail goes through the patcher (the master row's launcher);
-# Genshin and Zenless prepare the prefix with the protect hook and start with no launcher.
+# One shortcut per installed game, each with its own prefix while its files stay in HoYoPlay's.
+# HoYoPlay's Start Game hands games to these. Star Rail goes through the patcher; Genshin and
+# Zenless start with nothing in front of them, through the protect row.
 games="$(dirname "$exe")/games"
 add_game_if() {
   _gexe="$games/$1/$2"

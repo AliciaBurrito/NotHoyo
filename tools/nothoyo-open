@@ -1,0 +1,14 @@
+#!/bin/sh
+# Starts a game from its own Steam shortcut, so it runs in its own prefix with its own name and
+# artwork. HoYoPlay's Start Game and Steam's launch picker come through here.
+#
+#   nothoyo-open <game exe>
+#
+# Exits 1 when no Steam user has a shortcut for that game.
+
+here=$(dirname "$0")
+
+for vdf in "$HOME/Library/Application Support/Steam/userdata"/*/config/shortcuts.vdf; do
+  id=$("$here/nothoyo-steam" game-id "$vdf" "$1" 2> /dev/null) && exec open "steam://rungameid/$id"
+done
+exit 1

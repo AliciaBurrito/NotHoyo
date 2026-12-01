@@ -7,7 +7,7 @@
 typedef LONG (WINAPI *unix_spawn_fn)(char *const argv[], int wait);
 typedef char *(CDECL *unix_name_fn)(const WCHAR *);
 
-BOOL unix_script(const wchar_t *dir, const wchar_t *script, const char *verb) {
+BOOL unix_script(const wchar_t *dir, const wchar_t *script, const char *verb, const wchar_t *arg_path) {
     unix_spawn_fn spawn = (unix_spawn_fn)(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"),
                                                                 "__wine_unix_spawnvp");
     unix_name_fn unix_name = (unix_name_fn)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),
@@ -26,9 +26,21 @@ BOOL unix_script(const wchar_t *dir, const wchar_t *script, const char *verb) {
         return FALSE;
     }
 
-    char *argv[] = { "/bin/sh", path, (char *)verb, NULL };
+    char *arg = arg_path ? unix_name(arg_path) : NULL;
+    if (arg_path && !arg) {
+        log_msg("couldn't find %ls", arg_path);
+        HeapFree(GetProcessHeap(), 0, path);
+        return FALSE;
+    }
+
+    char *argv[5] = { "/bin/sh", path };
+    int n = 2;
+    if (verb) argv[n++] = (char *)verb;
+    if (arg) argv[n++] = arg;
+    argv[n] = NULL;
     LONG status = spawn(argv, 1);
     HeapFree(GetProcessHeap(), 0, path);
-    log_msg("%ls %hs: %ld", script, verb, status);
+    HeapFree(GetProcessHeap(), 0, arg);
+    log_msg("%ls %hs: %ld", script, verb ? verb : "", status);
     return status == 0;
 }

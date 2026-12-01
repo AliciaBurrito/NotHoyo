@@ -1,14 +1,16 @@
 // Edits Steam's own files for the installer: the binary shortcuts.vdf and the compatibility
-// tool mapping in config.vdf. Steam rewrites both when it quits, so only run this while it's
-// closed.
+// tool mapping in config.vdf. Steam rewrites both when it quits, so only edit them while it's
+// closed. game-id only reads, for starting a shortcut while Steam runs.
 //
 //   nothoyo-steam shortcut-id <exe> <name>
 //   nothoyo-steam find-shortcut <shortcuts.vdf> <name>
+//   nothoyo-steam game-id <shortcuts.vdf> <exe>
 //   nothoyo-steam add-shortcut <shortcuts.vdf> <appid> <name> <exe> <start dir> <launch options>
 //   nothoyo-steam default-tool <config.vdf>
 //   nothoyo-steam set-tool <config.vdf> <appid> <tool>
 
 #include <ctype.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -122,9 +124,10 @@ static int shortcuts_map(const buf_t *b, size_t *first, size_t *end) {
     return 1;
 }
 
-// Calls fn with each shortcut's name and appid. Returns how many there are, -1 if the file's
-// not one this reads.
-static int each_shortcut(const buf_t *b, int (*fn)(const char *, uint32_t, void *), void *ctx) {
+// Calls fn with each shortcut's name, exe and appid. Returns how many there are, -1 if the
+// file's not one this reads.
+static int each_shortcut(const buf_t *b, int (*fn)(const char *, const char *, uint32_t, void *),
+                         void *ctx) {
     size_t at, end;
     if (!shortcuts_map(b, &at, &end)) return -1;
     int count = 0;
@@ -132,7 +135,7 @@ static int each_shortcut(const buf_t *b, int (*fn)(const char *, uint32_t, void 
         if (b->p[at++] != T_MAP) return -1;
         at += strlen((const char *)b->p + at) + 1;
         size_t stop = skip_map(b, at);
-        const char *name = "";
+        const char *name = "", *exe = "";
         uint32_t appid = 0;
         while (at < stop - 1) {
             unsigned char type = b->p[at++];
@@ -140,6 +143,7 @@ static int each_shortcut(const buf_t *b, int (*fn)(const char *, uint32_t, void 
             at += strlen(key) + 1;
             if (type == T_STR) {
                 if (!strcasecmp(key, "AppName")) name = (const char *)b->p + at;
+                if (!strcasecmp(key, "Exe")) exe = (const char *)b->p + at;
                 at += strlen((const char *)b->p + at) + 1;
             } else if (type == T_INT) {
                 if (!strcasecmp(key, "appid"))
@@ -153,12 +157,13 @@ static int each_shortcut(const buf_t *b, int (*fn)(const char *, uint32_t, void 
         }
         at = stop;
         count++;
-        if (fn && fn(name, appid, ctx)) break;
+        if (fn && fn(name, exe, appid, ctx)) break;
     }
     return count;
 }
 
-static int match_name(const char *name, uint32_t appid, void *ctx) {
+static int match_name(const char *name, const char *exe, uint32_t appid, void *ctx) {
+    (void)exe;
     const char **want = ctx;
     if (strcasecmp(name, want[0]) != 0) return 0;
     printf("%u\n", appid);
@@ -171,6 +176,30 @@ static int find_shortcut(const char *vdf, const char *name) {
     if (!read_file(vdf, &b)) return 1;
     const char *want[2] = { name, NULL };
     if (each_shortcut(&b, match_name, want) < 0) return fail("shortcuts.vdf isn't in a format this reads");
+    return want[1] ? 0 : 1;
+}
+
+// Whether two paths are the same file on disk, however they're spelled. Steam keeps the exe in quotes.
+static int match_exe(const char *name, const char *exe, uint32_t appid, void *ctx) {
+    (void)name;
+    const char **want = ctx;
+    char path[PATH_MAX], real[PATH_MAX];
+    size_t n = strlen(exe);
+    if (n >= 2 && exe[0] == '"' && exe[n - 1] == '"') snprintf(path, sizeof path, "%.*s", (int)n - 2, exe + 1);
+    else snprintf(path, sizeof path, "%s", exe);
+    if (!realpath(path, real) || strcmp(real, want[0]) != 0) return 0;
+    // Steam's id for a shortcut: the appid on top, then its type.
+    printf("%llu\n", (unsigned long long)appid << 32 | 0x02000000);
+    want[1] = "found";
+    return 1;
+}
+
+static int game_id(const char *vdf, const char *exe) {
+    char real[PATH_MAX];
+    buf_t b = {0};
+    if (!realpath(exe, real) || !read_file(vdf, &b)) return 1;
+    const char *want[2] = { real, NULL };
+    if (each_shortcut(&b, match_exe, want) < 0) return fail("shortcuts.vdf isn't in a format this reads");
     return want[1] ? 0 : 1;
 }
 
@@ -346,9 +375,10 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (!strcmp(cmd, "find-shortcut") && argc == 4) return find_shortcut(argv[2], argv[3]);
+    if (!strcmp(cmd, "game-id") && argc == 4) return game_id(argv[2], argv[3]);
     if (!strcmp(cmd, "add-shortcut") && argc == 8) return add_shortcut(argv + 2);
     if (!strcmp(cmd, "default-tool") && argc == 3) return default_tool(argv[2]);
     if (!strcmp(cmd, "set-tool") && argc == 5) return set_tool(argv[2], argv[3], argv[4]);
-    fprintf(stderr, "usage: nothoyo-steam shortcut-id|find-shortcut|add-shortcut|default-tool|set-tool ...\n");
+    fprintf(stderr, "usage: nothoyo-steam shortcut-id|find-shortcut|game-id|add-shortcut|default-tool|set-tool ...\n");
     return 2;
 }

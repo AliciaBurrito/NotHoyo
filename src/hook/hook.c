@@ -1,7 +1,7 @@
 // nothoyo_hook.dll, loaded into HoYoPlay's HYP.exe and nowhere else.
 //
-// Sends HoYoPlay's game launches through nothoyo.exe, so they're patched like a launch from
-// Steam. The hooks only swap pointers, never code, so they work in ARM64 prefixes too.
+// Sends HoYoPlay's game launches through nothoyo.exe, which hands each game to its own Steam
+// shortcut. The hooks only swap pointers, never code, so they work in ARM64 prefixes too.
 
 #include "cmdline.h"
 #include "games.h"
@@ -63,11 +63,9 @@ static wchar_t *reroute(LPCWSTR app, LPCWSTR cmd, LPCWSTR cwd, DWORD flags) {
     if (cwd && !wcschr(exe, L'\\')) _snwprintf(full, MAX_PATH, L"%ls\\%ls", cwd, exe);
     else GetFullPathNameW(exe, MAX_PATH, full, NULL);
 
-    // The command line starts with argv[0] either way.
-    const wchar_t *args = cmd ? cmdline_skip_arg(cmd) : L"";
-
+    // The game's own shortcut starts it, so HoYoPlay's arguments for it aren't needed.
     wchar_t *out = HeapAlloc(GetProcessHeap(), 0, CMDLINE_MAX * sizeof(wchar_t));
-    _snwprintf(out, CMDLINE_MAX, L"\"%ls\" \"%ls\" %ls", g_launcher, full, args);
+    _snwprintf(out, CMDLINE_MAX, L"\"%ls\" \"%ls\" --nothoyo-game=%ls", g_launcher, full, game->biz);
     out[CMDLINE_MAX - 1] = 0;
     log_msg("HoYoPlay is starting %ls, sending it through nothoyo.exe (flags 0x%lx)", game->name, flags);
     return out;

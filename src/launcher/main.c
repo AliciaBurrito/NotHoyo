@@ -1,7 +1,5 @@
-// nothoyo.exe <exe> [args...]
-//
-// Starts whatever Steam or HoYoPlay asked for, patched if it needs to be. Stays alive until
-// the game is gone, since NotProton closes the prefix as soon as this exits.
+// Starts whatever Steam asked for, patched if it needs to be, and stays until the game is gone, as
+// NotProton closes the prefix once this exits. A game picked in HoYoPlay goes to its own shortcut.
 
 #include "cmdline.h"
 #include "fps.h"
@@ -197,6 +195,23 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     return 0;
 }
 
+// Every game runs from its own shortcut, in its own prefix, so a game picked in HoYoPlay or in
+// Steam's launch picker is handed to Steam rather than started here.
+static int hand_off(const game_info *game, const wchar_t *exe) {
+    if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) {
+        log_msg("dry run, would have handed %ls to Steam", exe);
+        return 0;
+    }
+    if (!unix_script(g_self_dir, L"nothoyo-open", NULL, exe))
+        return fail(L"%ls isn't in your Steam library yet.\n\nRun the NotHoyo installer again to add it.",
+                    game->name);
+    log_msg("handed %ls to its own Steam shortcut", game->name);
+    // Steam's steam.exe only notices its program has gone if it's still running once steam.exe
+    // has settled in, so don't leave straight away.
+    Sleep(5000);
+    return 0;
+}
+
 static BOOL find_other_self(DWORD pid, const wchar_t *image, void *ctx) {
     if (pid == GetCurrentProcessId() || _wcsicmp(image, g_self_exe) != 0) return TRUE;
     *(BOOL *)ctx = TRUE;
@@ -209,7 +224,7 @@ static void offer_update(void) {
     BOOL nested = FALSE;
     if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) return;
     proc_each(find_other_self, &nested);
-    if (!nested) unix_script(g_self_dir, L"nothoyo-update", "offer");
+    if (!nested) unix_script(g_self_dir, L"nothoyo-update", "offer", NULL);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
@@ -229,8 +244,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     log_msg("asked to launch %ls", exe);
     offer_update();
 
-    // Steam's launch picker on a HoYoPlay shortcut adds --nothoyo-game=<biz> to say which
-    // installed game to start instead of the launcher.
+    // HoYoPlay's Start Game, and Steam's launch picker on a HoYoPlay shortcut, add
+    // --nothoyo-game=<biz> to say which installed game to start instead of the launcher.
     static const wchar_t PICK[] = L"--nothoyo-game=";
     wchar_t first[64];
     cmdline_first_arg(args, first, 64);
@@ -239,10 +254,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
         wchar_t root[MAX_PATH];
         if (!hoyoplay_root(exe, root, MAX_PATH))
             return fail(L"%ls isn't inside HoYoPlay, so there's no %ls to start.", exe, biz);
-        if (!game_find_installed(root, biz, exe, MAX_PATH))
-            return fail(L"Couldn't find %ls installed under %ls\\games.", biz, root);
-        args = cmdline_skip_arg(args);
-        log_msg("picked from Steam, launching %ls instead", exe);
+        const game_info *game = game_find_installed(root, biz, exe, MAX_PATH);
+        if (!game) return fail(L"Couldn't find %ls installed under %ls\\games.", biz, root);
+        return hand_off(game, exe);
     }
 
     const game_info *game = game_from_exe(exe);

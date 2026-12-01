@@ -17,7 +17,7 @@ $(BUILD)/nothoyo.exe: src/launcher/*.c src/common/*.c src/common/*.h | $(BUILD)
 $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -shared -o $@ src/hook/*.c $(COMMON) $(LDFLAGS)
 
-# The installer's Steam helper runs on the Mac, on either kind of chip.
+# The Steam helper runs on the Mac, on either kind of chip, for the installer and nothoyo-open.
 $(BUILD)/nothoyo-steam: src/steam/nothoyo-steam.c | $(BUILD)
 	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o $@ $<
 
@@ -31,11 +31,11 @@ DIST := $(BUILD)/dist/NotHoyo
 dist: all
 	rm -rf $(BUILD)/dist
 	mkdir -p "$(DIST)/plugins/nothoyo"
-	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll \
-	   tools/nothoyo-dev-wrap tools/nothoyo-hosts tools/nothoyo-update tools/nothoyo-protect \
-	   VERSION "$(DIST)/plugins/nothoyo/"
+	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam \
+	   tools/nothoyo-dev-wrap tools/nothoyo-hosts tools/nothoyo-open tools/nothoyo-protect \
+	   tools/nothoyo-update VERSION "$(DIST)/plugins/nothoyo/"
 	cp plugin/nothoyo.conf "$(DIST)/plugins/"
-	cp install.sh $(BUILD)/nothoyo-steam "$(DIST)/"
+	cp install.sh "$(DIST)/"
 	cd $(BUILD)/dist && ditto -c -k --norsrc --noextattr --keepParent NotHoyo NotHoyo.zip
 	cp install.sh $(BUILD)/dist/
 
