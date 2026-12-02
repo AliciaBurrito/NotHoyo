@@ -47,6 +47,15 @@ ask() {
   case "$answer" in [nN]*) return 1 ;; esac
 }
 
+# The same, for something that shouldn't happen unless asked for. Only an answered yes counts,
+# and --yes doesn't.
+ask_no() {
+  [ "$yes" = 1 ] && return 1
+  { printf '%s [y/N] ' "$1" > /dev/tty; } 2> /dev/null || return 1
+  read -r answer < /dev/tty || answer=""
+  case "$answer" in [yY]*) return 0 ;; *) return 1 ;; esac
+}
+
 if [ -t 1 ]; then
   cat <<'BANNER'
     _   __      __  __  __
@@ -200,14 +209,16 @@ fi
 
 # Same prefix every time, so an earlier setup's HoYoPlay may still be there. Without its prefix
 # HoYoPlay has lost its settings, so it counts as gone even if its files are elsewhere.
-if [ "$reinstall" = 0 ] && [ -d "$prefix/pfx" ] && find_launcher; then
-  if [ "$have_hoyoplay" = 0 ]; then
-    say ""
-    say "HoYoPlay is already installed from an earlier setup, so that install is used."
-    say "To install it fresh instead, run this again with --reinstall."
-  fi
-else
-  if [ "$have_hoyoplay" = 1 ] && [ "$reinstall" = 0 ]; then
+# Installing it again over itself can fix a broken install, so that's offered too.
+installed=0
+[ -d "$prefix/pfx" ] && find_launcher && installed=1
+if [ "$installed" = 1 ] && [ "$reinstall" = 0 ]; then
+  say ""
+  say "HoYoPlay is installed in $(dirname "$exe")."
+  ask_no "Reinstall HoYoPlay anyway? This can fix it if it's misbehaving." && reinstall=1
+fi
+if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
+  if [ "$installed" = 0 ] && [ "$have_hoyoplay" = 1 ]; then
     say ""
     say "Your $name shortcut is in Steam, but HoYoPlay itself isn't installed any more."
     ask "Install HoYoPlay again?" || exit 0
