@@ -30,7 +30,7 @@ BOOL hoyoplay_root(const wchar_t *path, wchar_t *out, size_t out_len);
 // The HoYoPlay install folder from HoYoPlay's own registry key, in its prefix.
 BOOL hoyoplay_installed_root(wchar_t *out, size_t out_len);
 
-// Finds the exe of an installed game by its biz name: where HoYoPlay's registry says it went,
-// or else under root\games\<any folder>\. root can be NULL.
+// Finds the exe of an installed game by its biz name, in the folder HoYoPlay's registry gives.
+// Only without HoYoPlay's registry does it look under root\games\<any folder>\. root can be NULL.
 const game_info *game_find_installed(const wchar_t *root, const wchar_t *biz, wchar_t *out,
                                      size_t out_len);

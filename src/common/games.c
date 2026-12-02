@@ -69,11 +69,15 @@ BOOL hoyoplay_installed_root(wchar_t *out, size_t out_len) {
     return FALSE;
 }
 
-// The folder HoYoPlay installed a game to, from its key for that game, e.g. hk4e_global.
-static const game_info *game_from_registry(const wchar_t *biz, wchar_t *out, size_t out_len) {
+// The folder HoYoPlay installed a game to, from its key for that game, e.g. hk4e_global. Sets
+// *known when HoYoPlay's registry is there at all, as then it's the say on what's installed.
+static const game_info *game_from_registry(const wchar_t *biz, wchar_t *out, size_t out_len,
+                                           BOOL *known) {
+    *known = FALSE;
     for (int k = 0; k < 2; k++) {
         HKEY h;
         if (RegOpenKeyExW(HKEY_CURRENT_USER, HYP_KEYS[k], 0, KEY_READ, &h) != ERROR_SUCCESS) continue;
+        *known = TRUE;
         wchar_t name[128], key[256], dir[MAX_PATH];
         size_t blen = wcslen(biz);
         for (DWORD i = 0, n = 128; RegEnumKeyExW(h, i, name, &n, NULL, NULL, NULL, NULL) == ERROR_SUCCESS;
@@ -97,8 +101,9 @@ static const game_info *game_from_registry(const wchar_t *biz, wchar_t *out, siz
 
 const game_info *game_find_installed(const wchar_t *root, const wchar_t *biz, wchar_t *out,
                                      size_t out_len) {
-    const game_info *found = game_from_registry(biz, out, out_len);
-    if (found || !root || !root[0]) return found;
+    BOOL known;
+    const game_info *found = game_from_registry(biz, out, out_len, &known);
+    if (found || known || !root || !root[0]) return found;
 
     // Folder names differ between regions and versions, so look in all of them.
     wchar_t pattern[MAX_PATH];

@@ -98,22 +98,38 @@ registry_dirs() {
   done
 }
 
-# Every installed game's exe: where the registry says, and in HoYoPlay's own games folder.
+# Whether HoYoPlay's registry is there to say which games it has, which it is once HoYoPlay
+# has been installed.
+have_registry() {
+  [ -n "$pfx" ] && grep -Eq '^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_0\]' "$pfx/user.reg" 2> /dev/null
+}
+
+# Every installed game's exe, counting only the ones HoYoPlay lists, even if other games' files
+# sit in its games folder. Without its registry, whatever is in the games folder.
 installed() {
-  { registry_dirs; for d in "$games"/*; do [ -d "$d" ] && printf '%s\n' "$d"; done; } \
+  { if have_registry; then registry_dirs; else for d in "$games"/*; do [ -d "$d" ] && printf '%s\n' "$d"; done; fi; } \
     | while IFS= read -r d; do
         for x in $exes; do [ -f "$d/$x" ] && printf '%s\n' "$d/$x"; done
       done
 }
 
 # What's out of step: shortcuts whose game is gone, and installed games without one. Only a
-# shortcut with NotHoyo turned on in its launch options counts as one of ours to remove.
+# shortcut with NotHoyo turned on in its launch options counts as one of ours to remove. One
+# for a game in HoYoPlay's prefix or games folder that HoYoPlay doesn't list goes too.
 plan() {
   list=$("$helper" shortcuts "$config/shortcuts.vdf")
+  listed=$(installed | while IFS= read -r f; do real "$f"; done)
   gone=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do
     case " $exes " in (*" ${exe##*/} "*) ;; (*) continue ;; esac
     case " $opts " in (*" NOTPROTON_NOTHOYO=1 "* | *" NOTPROTON_NOTHOYO_PROTECT=1 "*) ;; (*) continue ;; esac
-    [ -f "$exe" ] || echo "$id"
+    if [ ! -f "$exe" ]; then
+      echo "$id"
+    elif have_registry; then
+      case "$exe" in
+        ("$games"/* | "${pfx:-/nonexistent}"/*)
+          printf '%s\n' "$listed" | grep -Fxq "$(real "$exe")" || echo "$id" ;;
+      esac
+    fi
   done)
   have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do [ -f "$exe" ] && real "$exe"; done)
   missing=""
@@ -177,6 +193,7 @@ art() {
 }
 
 apply() {
+  mark_installed
   plan
   tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) \
     || tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
@@ -186,7 +203,7 @@ apply() {
     "$helper" remove-shortcut "$config/shortcuts.vdf" "$id" \
       && rm -f "$config/grid/${id}p.png" "$config/grid/${id}_hero.png" \
                "$config/grid/${id}_logo.png" "$config/grid/${id}.png" \
-      && echo "Removed a game from Steam that's no longer installed."
+      && echo "Removed a game from Steam that HoYoPlay no longer has."
   done
 
   printf '%s' "$missing" | while IFS= read -r exe; do
