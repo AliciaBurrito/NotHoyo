@@ -555,14 +555,10 @@ sync_detach() {
   detach "$sync_log" sync "$@"
 }
 
-# The processes running HoYoPlay's session for Steam, if it's open.
-hoyoplay_pids() {
-  ps -axo pid=,command= | grep -F "/run waitforexitandrun $hoyo_exe" | grep -v grep | awk '{ print $1 }'
-}
-
 # Ends HoYoPlay's session the way Steam's Stop does, since Steam won't quit while a game runs.
 stop_hoyoplay() {
-  pids=$(hoyoplay_pids)
+  pids=$(ps -axo pid=,command= | grep -F "/run waitforexitandrun $hoyo_exe" | grep -v grep \
+    | awk '{ print $1 }')
   [ -n "$pids" ] || return 0
   kill -TERM $pids 2> /dev/null
   i=0
@@ -587,18 +583,10 @@ sync_cmd() {
     later)
       find_hoyoplay "$2" || return 0
       mark_installed
-      sync_detach settle "$2" ;;
-    settle)
-      # Wine only writes the registry to disk now and then, so a game HoYoPlay has just installed
-      # can be missing until its session ends. Look again then.
-      find_hoyoplay "$2" || return 0
-      i=0
-      while [ -n "$(hoyoplay_pids)" ] && [ "$i" -lt 120 ]; do i=$((i + 1)); sleep 1; done
-      mark_installed
       plan
       [ -n "$gone$missing" ] || return 0
       kill -0 "$(cat "$lock" 2> /dev/null)" 2> /dev/null && return 0
-      sync_cmd when-closed "$2" ;;
+      sync_detach when-closed "$2" ;;
     when-closed)
       echo "$(date '+%F %T') waiting for Steam to quit"
       echo $$ > "$lock"
@@ -720,8 +708,9 @@ prelaunch() {
 postexit() {
   [ -n "$2" ] || { echo "nothoyo: no game path" >&2; return 2; }
   case "${2##*/}" in
-    # HoYoPlay's session, however it ended, even by Steam's Stop. Games installed or uninstalled
-    # meanwhile join the picker, and get their shortcuts once Steam next quits.
+    # HoYoPlay's session, however it ended, even by Steam's Stop. Its Wine session is over by now,
+    # so the registry is on disk. Games installed or uninstalled meanwhile join or leave the
+    # picker, and their shortcuts are sorted once Steam next quits.
     launcher.exe) sync_cmd later "$(dirname "$2")"; return 0 ;;
     # Star Rail shares HoYoPlay's row, and nothoyo.exe offers its updates.
     StarRail.exe) return 0 ;;
