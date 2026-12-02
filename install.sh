@@ -78,6 +78,9 @@ trap 'rm -rf "$tmp"' EXIT
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || echo .)
 if [ -f "$here/plugins/nothoyo.conf" ]; then
   files=$here
+  # A copy that came as a download is quarantined, and macOS won't run its Steam helper then.
+  # Running this script means trusting it, so its own files are let through.
+  xattr -dr com.apple.quarantine "$files" 2>/dev/null || true
 else
   say "Downloading NotHoyo..."
   curl -fsSL "${NOTHOYO_ZIP:-$release_zip}" -o "$tmp/NotHoyo.zip" || die "couldn't download NotHoyo"
