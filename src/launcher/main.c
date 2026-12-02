@@ -31,6 +31,8 @@ static int fail(const wchar_t *fmt, ...) {
     return 1;
 }
 
+static void update(const char *verb);
+
 static int wait_and_exit(HANDLE p) {
     DWORD code = 0;
     WaitForSingleObject(p, INFINITE);
@@ -126,6 +128,7 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
         return fail(L"The patcher couldn't start %ls (exit code %lu).", game->name, code);
 
     proc_wait_for_image(exe, 60000);
+    update("offer");
     return 0;
 }
 
@@ -193,6 +196,7 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     log_msg("HoYoPlay and its games are gone");
     // Games installed or uninstalled meanwhile get their shortcuts sorted once Steam next quits.
     unix_script(g_self_dir, L"nothoyo-sync", "later", root);
+    update("offer");
     return 0;
 }
 
@@ -238,13 +242,13 @@ static BOOL find_other_self(DWORD pid, const wchar_t *image, void *ctx) {
     return FALSE;
 }
 
-// Once a day at most. Skipped if another nothoyo.exe is running, since then HoYoPlay's Start
-// Game started this one mid-session.
-static void offer_update(void) {
+// A quiet look for a newer NotHoyo as a launch starts, and the question once it's over. Skipped
+// if another nothoyo.exe is running, since then HoYoPlay's Start Game started this one.
+static void update(const char *verb) {
     BOOL nested = FALSE;
     if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) return;
     proc_each(find_other_self, &nested);
-    if (!nested) unix_script(g_self_dir, L"nothoyo-update", "offer", NULL);
+    if (!nested) unix_script(g_self_dir, L"nothoyo-update", verb, NULL);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
@@ -262,7 +266,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     if (!raw[0]) return fail(L"Nothing to launch. nothoyo.exe expects a game exe.");
     if (!path_to_dos(raw, exe, MAX_PATH)) return fail(L"Couldn't make sense of the path %ls.", raw);
     log_msg("asked to launch %ls", exe);
-    offer_update();
+    update("check");
 
     // HoYoPlay's Start Game, and Steam's launch picker on a HoYoPlay shortcut, add
     // --nothoyo-game=<biz> to say which installed game to start instead of the launcher.

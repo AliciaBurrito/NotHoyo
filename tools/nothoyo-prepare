@@ -32,6 +32,8 @@ case "$base" in
 esac
 
 if [ "$verb" = prelaunch ]; then
+  # A quiet look for a newer NotHoyo, only offered once the game has closed.
+  sh "$here/nothoyo-update" check
   # The game looks for its driver in system32.
   sys32="$WINEPREFIX/drive_c/windows/system32"
   if [ -f "$dir/HoYoKProtect.sys" ] && [ -d "$sys32" ]; then
@@ -86,5 +88,6 @@ else
     [ -f "$data/$f.nothoyo-bak" ] && mv "$data/$f.nothoyo-bak" "$data/$f" \
       && echo "nothoyo-prepare: restored $f"
   done
+  sh "$here/nothoyo-update" offer
 fi
 exit 0
