@@ -39,6 +39,15 @@ game() {
 }
 exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe"
 
+# HoYoPlay's short name for a game, as Steam's launch picker passes it to nothoyo.exe.
+biz_of() {
+  case "$1" in
+    StarRail.exe) echo hkrpg ;;
+    GenshinImpact.exe|YuanShen.exe) echo hk4e ;;
+    ZenlessZoneZero.exe) echo nap ;;
+  esac
+}
+
 # The Steam user with HoYoPlay's shortcut, and that shortcut's id and exe as Steam has it.
 find_hoyoplay() {
   root=$(cd "$1" 2> /dev/null && pwd -P) || return 1
@@ -110,6 +119,21 @@ plan() {
 $r"
     missing="$missing$f
 "
+  done
+}
+
+# Steam's launch picker only offers a game while a file it names exists in HoYoPlay's folder,
+# and a game can be installed anywhere, so each installed game gets a marker there.
+mark_installed() {
+  marks="$(dirname "$hoyo_exe")/NotHoyo/installed"
+  mkdir -p "$marks" 2> /dev/null || return 0
+  have_biz=$(installed | while IFS= read -r f; do biz_of "${f##*/}"; done | sort -u)
+  for b in hkrpg hk4e nap; do
+    if printf '%s\n' "$have_biz" | grep -qx "$b"; then
+      [ -f "$marks/$b" ] || : > "$marks/$b"
+    else
+      rm -f "$marks/$b"
+    fi
   done
 }
 
@@ -207,13 +231,16 @@ case "$1" in
   apply)
     pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; exit 1; }
     find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; exit 1; }
+    mark_installed
     apply ;;
   check)
     find_hoyoplay "$2" || exit 1
+    mark_installed
     plan
     [ -z "$gone$missing" ] ;;
   later)
     find_hoyoplay "$2" || exit 0
+    mark_installed
     plan
     [ -n "$gone$missing" ] || exit 0
     kill -0 "$(cat "$lock" 2> /dev/null)" 2> /dev/null && exit 0
