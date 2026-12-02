@@ -24,11 +24,12 @@ BOOL hoyoplay_root(const wchar_t *path, wchar_t *out, size_t out_len) {
     wcsncpy(dir, path, MAX_PATH - 1);
     dir[MAX_PATH - 1] = 0;
 
-    // Walk up until we find a folder that has games\ and config.ini side by side.
+    // Walk up until we find a folder with launcher.exe and config.ini side by side. games\ is
+    // only there when a game was installed into it.
     while (path_strip_last(dir)) {
         wchar_t probe[MAX_PATH];
-        _snwprintf(probe, MAX_PATH, L"%ls\\games", dir);
-        if (!path_is_dir(probe)) continue;
+        _snwprintf(probe, MAX_PATH, L"%ls\\launcher.exe", dir);
+        if (!path_is_file(probe)) continue;
         _snwprintf(probe, MAX_PATH, L"%ls\\config.ini", dir);
         if (!path_is_file(probe)) continue;
 
@@ -47,8 +48,58 @@ BOOL is_hoyoplay_exe(const wchar_t *path) {
     return hoyoplay_root(path, root, MAX_PATH);
 }
 
+// HoYoPlay keeps its own folder and each game's in the registry: global under Cognosphere,
+// China under miHoYo.
+static const wchar_t *HYP_KEYS[] = { L"Software\\Cognosphere\\HYP\\1_0", L"Software\\miHoYo\\HYP\\1_0" };
+
+static BOOL reg_folder(const wchar_t *key, const wchar_t *value, wchar_t *out, size_t out_len) {
+    DWORD len = (DWORD)(out_len * sizeof(wchar_t));
+    if (RegGetValueW(HKEY_CURRENT_USER, key, value, RRF_RT_REG_SZ, NULL, out, &len) != ERROR_SUCCESS)
+        return FALSE;
+    for (wchar_t *p = out; *p; p++)
+        if (*p == L'/') *p = L'\\';
+    size_t n = wcslen(out);
+    while (n > 3 && out[n - 1] == L'\\') out[--n] = 0;
+    return n > 0 && path_is_dir(out);
+}
+
+BOOL hoyoplay_installed_root(wchar_t *out, size_t out_len) {
+    for (int k = 0; k < 2; k++)
+        if (reg_folder(HYP_KEYS[k], L"InstallPath", out, out_len)) return TRUE;
+    return FALSE;
+}
+
+// The folder HoYoPlay installed a game to, from its key for that game, e.g. hk4e_global.
+static const game_info *game_from_registry(const wchar_t *biz, wchar_t *out, size_t out_len) {
+    for (int k = 0; k < 2; k++) {
+        HKEY h;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, HYP_KEYS[k], 0, KEY_READ, &h) != ERROR_SUCCESS) continue;
+        wchar_t name[128], key[256], dir[MAX_PATH];
+        size_t blen = wcslen(biz);
+        for (DWORD i = 0, n = 128; RegEnumKeyExW(h, i, name, &n, NULL, NULL, NULL, NULL) == ERROR_SUCCESS;
+             i++, n = 128) {
+            if (_wcsnicmp(name, biz, blen) != 0 || name[blen] != L'_') continue;
+            _snwprintf(key, 256, L"%ls\\%ls", HYP_KEYS[k], name);
+            if (!reg_folder(key, L"GameInstallPath", dir, MAX_PATH)) continue;
+            for (size_t g = 0; g < sizeof(GAMES) / sizeof(GAMES[0]); g++) {
+                if (_wcsicmp(GAMES[g].biz, biz) != 0) continue;
+                _snwprintf(out, out_len, L"%ls\\%ls", dir, GAMES[g].exe);
+                if (path_is_file(out)) {
+                    RegCloseKey(h);
+                    return &GAMES[g];
+                }
+            }
+        }
+        RegCloseKey(h);
+    }
+    return NULL;
+}
+
 const game_info *game_find_installed(const wchar_t *root, const wchar_t *biz, wchar_t *out,
                                      size_t out_len) {
+    const game_info *found = game_from_registry(biz, out, out_len);
+    if (found || !root || !root[0]) return found;
+
     // Folder names differ between regions and versions, so look in all of them.
     wchar_t pattern[MAX_PATH];
     _snwprintf(pattern, MAX_PATH, L"%ls\\games\\*", root);
@@ -56,7 +107,6 @@ const game_info *game_find_installed(const wchar_t *root, const wchar_t *biz, wc
     HANDLE h = FindFirstFileW(pattern, &fd);
     if (h == INVALID_HANDLE_VALUE) return NULL;
 
-    const game_info *found = NULL;
     do {
         if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
         for (size_t i = 0; !found && i < sizeof(GAMES) / sizeof(GAMES[0]); i++) {

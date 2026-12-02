@@ -52,25 +52,78 @@ find_hoyoplay() {
     hoyo_id=${hit%%	*}
     hoyo_exe=${hit#*	}
     games="$(dirname "$hoyo_exe")/games"
+    case "$hoyo_exe" in (*/pfx/*) pfx="${hoyo_exe%%/pfx/*}/pfx" ;; (*) pfx="" ;; esac
     return 0
   done
   return 1
 }
 
-# What's out of step: shortcuts whose game is gone, and installed games without one.
+# A file's path with every link resolved, so two spellings of one path compare equal.
+real() {
+  d=$(cd "$(dirname "$1")" 2> /dev/null && pwd -P) && printf '%s/%s\n' "$d" "${1##*/}"
+}
+
+# Where HoYoPlay installed each game, from its own registry in its prefix, as Mac paths. C: is
+# the prefix's drive_c. Any other drive goes through Wine's dosdevices links.
+registry_dirs() {
+  [ -n "$pfx" ] && [ -f "$pfx/user.reg" ] || return 0
+  awk '
+    /^\[/ { hyp = ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_0\\\\[^]]+\]/); next }
+    hyp && /^"GameInstallPath"="/ {
+      v = $0; sub(/^"GameInstallPath"="/, "", v); sub(/"$/, "", v); gsub(/\\\\|\//, "/", v)
+      if (v ~ /^[A-Za-z]:/) print tolower(substr(v, 1, 1)) "\t" substr(v, 3)
+    }
+  ' "$pfx/user.reg" | while IFS='	' read -r drive rest; do
+    if [ "$drive" = c ]; then
+      printf '%s\n' "$pfx/drive_c$rest"
+    else
+      d=$(cd "$pfx/dosdevices/$drive:" 2> /dev/null && pwd -P) && printf '%s\n' "$d$rest"
+    fi
+  done
+}
+
+# Every installed game's exe: where the registry says, and in HoYoPlay's own games folder.
+installed() {
+  { registry_dirs; for d in "$games"/*; do [ -d "$d" ] && printf '%s\n' "$d"; done; } \
+    | while IFS= read -r d; do
+        for x in $exes; do [ -f "$d/$x" ] && printf '%s\n' "$d/$x"; done
+      done
+}
+
+# What's out of step: shortcuts whose game is gone, and installed games without one. A gone
+# game's shortcut is only removed if it was in HoYoPlay's prefix or games folder.
 plan() {
   list=$("$helper" shortcuts "$config/shortcuts.vdf")
   gone=$(printf '%s\n' "$list" | while IFS='	' read -r id exe; do
-    case "$exe" in ("$games"/*) [ -f "$exe" ] || echo "$id" ;; esac
+    case " $exes " in (*" ${exe##*/} "*) ;; (*) continue ;; esac
+    [ -f "$exe" ] && continue
+    case "$exe" in ("$games"/* | "${pfx:-/nonexistent}"/*) echo "$id" ;; esac
   done)
+  have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe; do [ -f "$exe" ] && real "$exe"; done)
   missing=""
-  for x in $exes; do
-    for f in "$games"/*/"$x"; do
-      [ -f "$f" ] || continue
-      printf '%s\n' "$list" | cut -f2 | grep -Fxq "$f" || missing="$missing$f
+  seen=""
+  for f in $(installed | tr ' ' '\001'); do
+    f=$(printf '%s' "$f" | tr '\001' ' ')
+    r=$(real "$f")
+    printf '%s\n' "$have$seen" | grep -Fxq "$r" && continue
+    seen="$seen
+$r"
+    missing="$missing$f
 "
+  done
+}
+
+# The HoYoPlay whose registry or games folder has this game, for finding it from the game.
+find_hoyoplay_for() {
+  r=$(real "$1") || return 1
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    for exe in $("$helper" shortcuts "$vdf" 2> /dev/null | cut -f2 | grep '/launcher\.exe$' | tr ' ' '\001'); do
+      exe=$(printf '%s' "$exe" | tr '\001' ' ')
+      find_hoyoplay "$(dirname "$exe")" || continue
+      installed | while IFS= read -r f; do real "$f"; done | grep -Fxq "$r" && return 0
     done
   done
+  return 1
 }
 
 # Artwork into Steam's grid folder; the wide cover is cut from the background. A download that
@@ -175,9 +228,8 @@ case "$1" in
     find_hoyoplay "$2" && apply
     rm -f "$lock" ;;
   now)
-    folder=$(dirname "$(dirname "$(dirname "$2")")")
-    find_hoyoplay "$folder" || exit 1
-    detach restart "$folder" "$2" ;;
+    find_hoyoplay_for "$2" || exit 1
+    detach restart "$(dirname "$hoyo_exe")" "$2" ;;
   restart)
     echo "$(date '+%F %T') restarting Steam for ${3##*/}"
     echo $$ > "$lock"

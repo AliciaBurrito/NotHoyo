@@ -129,7 +129,7 @@ config="$steam/userdata/$user/config"
 # When HoYoPlay is already a shortcut, skip its setup but still add shortcuts for any games
 # installed since.
 have_hoyoplay=0
-if "$helper" find-shortcut "$config/shortcuts.vdf" "$name" > /dev/null; then
+if hoyo_id=$("$helper" find-shortcut "$config/shortcuts.vdf" "$name"); then
   have_hoyoplay=1
   say "You already have a $name shortcut, so it's left as it is; checking for new games."
 else
@@ -157,10 +157,20 @@ appid=$("$helper" shortcut-id "$exe" "$name")
 prefix="$compatdata/$appid"
 exe="$prefix/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 
+# HoYoPlay's launcher.exe in the prefix: where it installs by default, or next to the version
+# folder holding its HYP.exe, wherever it was installed.
+find_launcher() {
+  [ -f "$exe" ] && return 0
+  found=$(find "$prefix/pfx/drive_c" -maxdepth 6 -path '*/HYP.exe' 2>/dev/null | head -n 1 || true)
+  [ -n "$found" ] && [ -f "$(dirname "$(dirname "$found")")/launcher.exe" ] || return 1
+  exe="$(dirname "$(dirname "$found")")/launcher.exe"
+}
+
 # Same prefix every time, so an earlier setup's HoYoPlay may still be there.
 if [ "$have_hoyoplay" = 1 ]; then
-  : # already set up; the shortcut exists, just (re)check games below
-elif [ -f "$exe" ]; then
+  # Wherever the existing shortcut points.
+  exe=$("$helper" shortcuts "$config/shortcuts.vdf" | awk -F '\t' -v id="$hoyo_id" '$1 == id { print $2; exit }')
+elif find_launcher; then
   say ""
   say "HoYoPlay is already installed from an earlier setup, so that install is used."
   say "To install it fresh instead, delete this folder and run this again:"
@@ -193,13 +203,7 @@ else
     sleep 1
   done
   wait "$setup" 2> /dev/null || true
-  if [ ! -f "$exe" ]; then
-    # Installed somewhere else: find HoYoPlay by its own HYP.exe.
-    found=$(find "$prefix/pfx/drive_c" -maxdepth 6 -path '*/HYP.exe' 2>/dev/null | head -n 1 || true)
-    [ -n "$found" ] && [ -f "$(dirname "$(dirname "$found")")/launcher.exe" ] \
-      && exe="$(dirname "$(dirname "$found")")/launcher.exe" \
-      || die "HoYoPlay didn't finish installing. Run this again to retry."
-  fi
+  find_launcher || die "HoYoPlay didn't finish installing. Run this again to retry."
   say "HoYoPlay is installed."
 fi
 

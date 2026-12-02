@@ -226,7 +226,7 @@ static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *ro
         return 0;
     }
     log_msg("handed %ls to its own Steam shortcut", game->name);
-    proc_each(close_visit, (void *)root);
+    if (root[0]) proc_each(close_visit, (void *)root);
     // Steam's steam.exe only notices its program has gone if it's still running once steam.exe
     // has settled in, so don't leave straight away.
     Sleep(5000);
@@ -272,11 +272,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     cmdline_first_arg(args, first, 64);
     if (_wcsnicmp(first, PICK, wcslen(PICK)) == 0) {
         const wchar_t *biz = first + wcslen(PICK);
-        wchar_t root[MAX_PATH];
-        if (!hoyoplay_root(exe, root, MAX_PATH))
-            return fail(L"%ls isn't inside HoYoPlay, so there's no %ls to start.", exe, biz);
-        const game_info *game = game_find_installed(root, biz, exe, MAX_PATH);
-        if (!game) return fail(L"Couldn't find %ls installed under %ls\\games.", biz, root);
+        wchar_t root[MAX_PATH] = L"";
+        if (!hoyoplay_installed_root(root, MAX_PATH)) hoyoplay_root(exe, root, MAX_PATH);
+        // Start Game names the game's exe, which can be anywhere. The picker names HoYoPlay's.
+        const game_info *game = game_from_exe(exe);
+        if (!game || _wcsicmp(game->biz, biz) != 0 || !path_is_file(exe))
+            game = game_find_installed(root, biz, exe, MAX_PATH);
+        if (!game) return fail(L"Couldn't find %ls installed.", biz);
         return hand_off(game, exe, root);
     }
 

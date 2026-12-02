@@ -24,9 +24,13 @@ const game_info *game_from_exe(const wchar_t *path);
 // HoYoPlay's own launcher, either the launcher.exe stub or HYP.exe in a version folder.
 BOOL is_hoyoplay_exe(const wchar_t *path);
 
-// The HoYoPlay install folder (the one with games\ in it) for a path inside it.
+// The HoYoPlay install folder (the one with launcher.exe in it) for a path inside it.
 BOOL hoyoplay_root(const wchar_t *path, wchar_t *out, size_t out_len);
 
-// Finds the exe of an installed game under root\games\<any folder>\, by its biz name.
+// The HoYoPlay install folder from HoYoPlay's own registry key, in its prefix.
+BOOL hoyoplay_installed_root(wchar_t *out, size_t out_len);
+
+// Finds the exe of an installed game by its biz name: where HoYoPlay's registry says it went,
+// or else under root\games\<any folder>\. root can be NULL.
 const game_info *game_find_installed(const wchar_t *root, const wchar_t *biz, wchar_t *out,
                                      size_t out_len);
