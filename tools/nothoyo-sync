@@ -71,7 +71,10 @@ find_hoyoplay() {
 
 # A file's path with every link resolved, so two spellings of one path compare equal.
 real() {
-  d=$(cd "$(dirname "$1")" 2> /dev/null && pwd -P) && printf '%s/%s\n' "$d" "${1##*/}"
+  d=$(cd "$(dirname "$1")" 2> /dev/null && pwd -P) || return 1
+  # The shell keeps a leading // as it came, though it's the same as /.
+  case "$d" in (//*) d="/${d#"${d%%[!/]*}"}" ;; esac
+  printf '%s/%s\n' "${d%/}" "${1##*/}"
 }
 
 # Where HoYoPlay installed each game, from its own registry in its prefix, as Mac paths. C: is
@@ -88,7 +91,7 @@ registry_dirs() {
     if [ "$drive" = c ]; then
       printf '%s\n' "$pfx/drive_c$rest"
     else
-      d=$(cd "$pfx/dosdevices/$drive:" 2> /dev/null && pwd -P) && printf '%s\n' "$d$rest"
+      d=$(cd "$pfx/dosdevices/$drive:" 2> /dev/null && pwd -P) && printf '%s\n' "${d%/}$rest"
     fi
   done
 }
