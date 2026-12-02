@@ -27,7 +27,7 @@ static int fail(const wchar_t *fmt, ...) {
     msg[1023] = 0;
 
     log_msg("refusing to launch: %ls", msg);
-    MessageBoxW(NULL, msg, L"NotHoyo", MB_OK | MB_ICONERROR);
+    unix_dialog(msg, "stop", NULL);
     return 1;
 }
 
@@ -102,11 +102,10 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
     }
 
     if (!hosts_blocked(g_self_dir)) {
-        int answer = MessageBoxW(NULL, L"A few HoYoverse analytics servers need to be blocked before "
-                                       L"the game can run safely.\n\nNotHoyo can block them for you. "
-                                       L"macOS will ask for your password.",
-                                 L"NotHoyo", MB_OKCANCEL | MB_ICONINFORMATION);
-        if (answer != IDOK)
+        BOOL block = unix_dialog(L"A few HoYoverse analytics servers need to be blocked before "
+                                 L"the game can run safely.\n\nNotHoyo can block them for you. "
+                                 L"macOS will ask for your password.", "note", "Block Them");
+        if (!block)
             return fail(L"The analytics servers weren't blocked, so %ls wasn't started.", game->name);
         if (!hosts_block(g_self_dir))
             return fail(L"The analytics servers couldn't be blocked, so %ls wasn't started.", game->name);
@@ -219,7 +218,7 @@ static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *ro
         wchar_t msg[512];
         _snwprintf(msg, 512, L"%ls isn't in your Steam library yet.\n\nNotHoyo can add it now: Steam "
                              L"restarts, then the game starts.", game->name);
-        if (MessageBoxW(NULL, msg, L"NotHoyo", MB_OKCANCEL | MB_ICONINFORMATION) != IDOK) return 1;
+        if (!unix_dialog(msg, "note", "Add and Restart Steam")) return 1;
         if (!unix_script(g_self_dir, L"nothoyo-sync", "now", exe))
             return fail(L"%ls couldn't be added to Steam.", game->name);
         log_msg("adding %ls to Steam, which restarts it", game->name);
