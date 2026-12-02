@@ -194,8 +194,6 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     }
     CloseHandle(p);
     log_msg("HoYoPlay and its games are gone");
-    // Games installed or uninstalled meanwhile get their shortcuts sorted once Steam next quits.
-    unix_nothoyo(g_self_dir, "sync", "later", root);
     update("offer");
     return 0;
 }

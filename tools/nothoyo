@@ -2,7 +2,7 @@
 # NotHoyo's Mac side: everything it does outside Wine.
 #
 #   nothoyo prelaunch <game exe>               NotProton's hook before Genshin or Zenless starts
-#   nothoyo postexit <status> <game exe>       and after it exits
+#   nothoyo postexit <status> <game exe>       and after it, or HoYoPlay, exits
 #   nothoyo sync apply|check|later|repair <HoYoPlay folder>
 #   nothoyo sync now|add <game exe>            game shortcuts, kept in step with HoYoPlay
 #   nothoyo open <game exe>                    starts a game from its own Steam shortcut
@@ -641,8 +641,8 @@ sync_cmd() {
 #
 # NotProton's hooks for Genshin Impact and Zenless Zone Zero. They put the game's own
 # HoYoKProtect.sys in system32 and hide a few files while the game runs. For Genshin they can
-# also turn on the game's own HDR mode and start the frame rate helper. WINEPREFIX, WINELOADER
-# and WINESERVER are in the environment.
+# also turn on the game's own HDR mode and start the frame rate helper. After HoYoPlay, postexit
+# syncs its games. WINEPREFIX, WINELOADER and WINESERVER are in the environment.
 
 # The game's folders, and the files hidden while it runs, under its *_Data folder.
 game_files() {
@@ -715,6 +715,13 @@ prelaunch() {
 
 postexit() {
   [ -n "$2" ] || { echo "nothoyo: no game path" >&2; return 2; }
+  case "${2##*/}" in
+    # HoYoPlay's session, however it ended, even by Steam's Stop. Games installed or uninstalled
+    # meanwhile join the picker, and get their shortcuts once Steam next quits.
+    launcher.exe) sync_cmd later "$(dirname "$2")"; return 0 ;;
+    # Star Rail shares HoYoPlay's row, and nothoyo.exe offers its updates.
+    StarRail.exe) return 0 ;;
+  esac
   game_files "$2"
   for f in $hidden; do
     [ -f "$data/$f.nothoyo-bak" ] && mv "$data/$f.nothoyo-bak" "$data/$f" \
