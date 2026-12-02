@@ -4,7 +4,7 @@
 //
 //   nothoyo-steam shortcut-id <exe> <name>
 //   nothoyo-steam find-shortcut <shortcuts.vdf> <name>
-//   nothoyo-steam shortcuts <shortcuts.vdf>              one "appid<tab>exe" line each
+//   nothoyo-steam shortcuts <shortcuts.vdf>              one "appid<tab>exe<tab>options" line each
 //   nothoyo-steam game-id <shortcuts.vdf> <exe>
 //   nothoyo-steam add-shortcut <shortcuts.vdf> <appid> <name> <exe> <start dir> <launch options>
 //   nothoyo-steam remove-shortcut <shortcuts.vdf> <appid>
@@ -127,7 +127,7 @@ static int shortcuts_map(const buf_t *b, size_t *first, size_t *end) {
     return 1;
 }
 
-typedef struct { const char *name, *exe; uint32_t appid; size_t body, stop; } entry_t;
+typedef struct { const char *name, *exe, *options; uint32_t appid; size_t body, stop; } entry_t;
 
 // One entry starting at its map byte: the fields this cares about, where its contents start
 // and where the next entry starts. 0 if it doesn't parse.
@@ -136,7 +136,7 @@ static int read_entry(const buf_t *b, size_t at, entry_t *e) {
     at += strlen((const char *)b->p + at) + 1;
     size_t stop = skip_map(b, at);
     if (!stop) return 0;
-    *e = (entry_t){ "", "", 0, at, stop };
+    *e = (entry_t){ "", "", "", 0, at, stop };
     while (at < stop - 1) {
         unsigned char type = b->p[at++];
         const char *key = (const char *)b->p + at;
@@ -144,6 +144,7 @@ static int read_entry(const buf_t *b, size_t at, entry_t *e) {
         if (type == T_STR) {
             if (!strcasecmp(key, "AppName")) e->name = (const char *)b->p + at;
             if (!strcasecmp(key, "Exe")) e->exe = (const char *)b->p + at;
+            if (!strcasecmp(key, "LaunchOptions")) e->options = (const char *)b->p + at;
             at += strlen((const char *)b->p + at) + 1;
         } else if (type == T_INT) {
             if (!strcasecmp(key, "appid"))
@@ -220,18 +221,21 @@ static int game_id(const char *vdf, const char *exe) {
     return want[1] ? 0 : 1;
 }
 
-static int print_shortcut(const char *name, const char *exe, uint32_t appid, void *ctx) {
-    (void)name; (void)ctx;
-    char path[PATH_MAX];
-    unquoted(exe, path, sizeof path);
-    printf("%u\t%s\n", appid, path);
-    return 0;
-}
-
+// Tabs and line breaks in launch options would break the columns, so they print as spaces.
 static int list_shortcuts(const char *vdf) {
     buf_t b = {0};
+    size_t at, end;
     if (!read_file(vdf, &b)) return 1;
-    if (each_shortcut(&b, print_shortcut, NULL) < 0) return fail("shortcuts.vdf isn't in a format this reads");
+    if (!shortcuts_map(&b, &at, &end)) return fail("shortcuts.vdf isn't in a format this reads");
+    entry_t e;
+    for (; at < end; at = e.stop) {
+        if (!read_entry(&b, at, &e)) return fail("shortcuts.vdf isn't in a format this reads");
+        char path[PATH_MAX];
+        unquoted(e.exe, path, sizeof path);
+        printf("%u\t%s\t", e.appid, path);
+        for (const char *o = e.options; *o; o++) putchar(*o == '\t' || *o == '\n' || *o == '\r' ? ' ' : *o);
+        putchar('\n');
+    }
     return 0;
 }
 

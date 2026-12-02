@@ -52,7 +52,7 @@ biz_of() {
 find_hoyoplay() {
   root=$(cd "$1" 2> /dev/null && pwd -P) || return 1
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
-    hit=$("$helper" shortcuts "$vdf" 2> /dev/null | while IFS='	' read -r id exe; do
+    hit=$("$helper" shortcuts "$vdf" 2> /dev/null | while IFS='	' read -r id exe opts; do
       [ "${exe##*/}" = launcher.exe ] || continue
       [ "$(cd "$(dirname "$exe")" 2> /dev/null && pwd -P)" = "$root" ] && printf '%s\t%s\n' "$id" "$exe"
     done | head -n 1)
@@ -104,16 +104,16 @@ installed() {
       done
 }
 
-# What's out of step: shortcuts whose game is gone, and installed games without one. A gone
-# game's shortcut is only removed if it was in HoYoPlay's prefix or games folder.
+# What's out of step: shortcuts whose game is gone, and installed games without one. Only a
+# shortcut with NotHoyo turned on in its launch options counts as one of ours to remove.
 plan() {
   list=$("$helper" shortcuts "$config/shortcuts.vdf")
-  gone=$(printf '%s\n' "$list" | while IFS='	' read -r id exe; do
+  gone=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do
     case " $exes " in (*" ${exe##*/} "*) ;; (*) continue ;; esac
-    [ -f "$exe" ] && continue
-    case "$exe" in ("$games"/* | "${pfx:-/nonexistent}"/*) echo "$id" ;; esac
+    case " $opts " in (*" NOTPROTON_NOTHOYO=1 "* | *" NOTPROTON_NOTHOYO_PROTECT=1 "*) ;; (*) continue ;; esac
+    [ -f "$exe" ] || echo "$id"
   done)
-  have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe; do [ -f "$exe" ] && real "$exe"; done)
+  have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do [ -f "$exe" ] && real "$exe"; done)
   missing=""
   seen=""
   for f in $(installed | tr ' ' '\001'); do
