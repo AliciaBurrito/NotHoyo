@@ -8,7 +8,7 @@
 typedef LONG (WINAPI *unix_spawn_fn)(char *const argv[], int wait);
 typedef char *(CDECL *unix_name_fn)(const WCHAR *);
 
-BOOL unix_script(const wchar_t *dir, const wchar_t *script, const char *verb, const wchar_t *arg_path) {
+BOOL unix_nothoyo(const wchar_t *dir, const char *cmd, const char *verb, const wchar_t *arg_path) {
     unix_spawn_fn spawn = (unix_spawn_fn)(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"),
                                                                 "__wine_unix_spawnvp");
     unix_name_fn unix_name = (unix_name_fn)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),
@@ -19,7 +19,7 @@ BOOL unix_script(const wchar_t *dir, const wchar_t *script, const char *verb, co
     }
 
     wchar_t file[MAX_PATH];
-    _snwprintf(file, MAX_PATH, L"%ls\\%ls", dir, script);
+    _snwprintf(file, MAX_PATH, L"%ls\\nothoyo", dir);
     file[MAX_PATH - 1] = 0;
     char *path = unix_name(file);
     if (!path) {
@@ -34,15 +34,15 @@ BOOL unix_script(const wchar_t *dir, const wchar_t *script, const char *verb, co
         return FALSE;
     }
 
-    char *argv[5] = { "/bin/sh", path };
-    int n = 2;
+    char *argv[6] = { "/bin/sh", path, (char *)cmd };
+    int n = 3;
     if (verb) argv[n++] = (char *)verb;
     if (arg) argv[n++] = arg;
     argv[n] = NULL;
     LONG status = spawn(argv, 1);
     HeapFree(GetProcessHeap(), 0, path);
     HeapFree(GetProcessHeap(), 0, arg);
-    log_msg("%ls %hs: %ld", script, verb ? verb : "", status);
+    log_msg("nothoyo %hs %hs: %ld", cmd, verb ? verb : "", status);
     return status == 0;
 }
 
@@ -53,7 +53,7 @@ int unix_dialog(const wchar_t *dir, const wchar_t *message, const char *kind, co
     unix_name_fn unix_name = (unix_name_fn)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),
                                                                   "wine_get_unix_file_name");
     wchar_t file[MAX_PATH];
-    _snwprintf(file, MAX_PATH, L"%ls\\nothoyo-dialog", dir);
+    _snwprintf(file, MAX_PATH, L"%ls\\nothoyo", dir);
     file[MAX_PATH - 1] = 0;
     char *path = spawn && unix_name ? unix_name(file) : NULL;
     int len = WideCharToMultiByte(CP_UTF8, 0, message, -1, NULL, 0, NULL, NULL);
@@ -67,8 +67,8 @@ int unix_dialog(const wchar_t *dir, const wchar_t *message, const char *kind, co
     }
     WideCharToMultiByte(CP_UTF8, 0, message, -1, text, len, NULL, NULL);
 
-    char *argv[8] = { "/bin/sh", path, text, (char *)kind };
-    int n = 4;
+    char *argv[9] = { "/bin/sh", path, "dialog", text, (char *)kind };
+    int n = 5;
     if (b1) argv[n++] = (char *)b1;
     if (b2) argv[n++] = (char *)b2;
     if (b3) argv[n++] = (char *)b3;

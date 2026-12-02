@@ -1,0 +1,709 @@
+#!/bin/sh
+# NotHoyo's Mac side: everything it does outside Wine.
+#
+#   nothoyo prelaunch <game exe>               NotProton's hook before Genshin or Zenless starts
+#   nothoyo postexit <status> <game exe>       and after it exits
+#   nothoyo sync apply|check|later|repair <HoYoPlay folder>
+#   nothoyo sync now|add <game exe>            game shortcuts, kept in step with HoYoPlay
+#   nothoyo open <game exe>                    starts a game from its own Steam shortcut
+#   nothoyo update check|offer                 newer NotHoyo releases
+#   nothoyo hosts check|block|unblock          the analytics servers in /etc/hosts
+#   nothoyo dialog <message> <stop|caution|note> [button ...]
+#
+# Paths are Mac ones. Each section has its own notes.
+
+here=$(cd "$(dirname "$0")" && pwd)
+helper="$here/nothoyo-steam"
+steam="$HOME/Library/Application Support/Steam"
+
+# Runs this script again on its own, so it outlives the game session, without Wine's open files or
+# Steam's environment (a Steam started with it thinks it's set up and quits). Output goes to $1.
+detach() {
+  out=$1
+  shift
+  /usr/bin/env -i HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" TMPDIR="${TMPDIR:-/tmp}" \
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+    NOTHOYO_RELEASES="${NOTHOYO_RELEASES-}" NOTHOYO_RELEASES_API="${NOTHOYO_RELEASES_API-}" \
+    NOTHOYO_UPDATE_STATE="${NOTHOYO_UPDATE_STATE-}" NOTHOYO_UPDATE_ANSWER="${NOTHOYO_UPDATE_ANSWER-}" \
+    /usr/bin/perl -MPOSIX -e 'setsid; chdir "/"; POSIX::close($_) for 3..255; exec @ARGV' \
+    /bin/sh "$0" "$@" < /dev/null >> "$out" 2>&1 &
+}
+
+
+# --- dialog -------------------------------------------------------------------------------
+#
+# A macOS dialog, with NotProton's icon when NotProton.app is where it's usually installed. It
+# only looks for the icon file, so NotProton itself is never opened. Buttons go left to right,
+# the last is the default, and one named Cancel cancels. With none there's just OK. Prints the
+# button picked and returns 10 plus its place, so 11 for the first, or 1 when cancelled.
+
+dialog() {
+  msg=$1
+  kind=$2
+  shift 2
+  [ $# -gt 0 ] || set -- OK
+
+  icon=""
+  for app in /Applications/NotProton.app "$HOME/Applications/NotProton.app"; do
+    if [ -f "$app/Contents/Resources/NotProton.icns" ]; then
+      icon="$app/Contents/Resources/NotProton.icns"
+      break
+    fi
+  done
+
+  picked=$(/usr/bin/osascript - "$msg" "$kind" "$icon" "$@" 2> /dev/null <<'EOF'
+on run argv
+  set msg to item 1 of argv
+  set kind to item 2 of argv
+  set iconPath to item 3 of argv
+  set btns to items 4 thru -1 of argv
+  if iconPath is not "" then
+    set ic to (POSIX file iconPath) as alias
+  else if kind is "stop" then
+    set ic to 0
+  else if kind is "caution" then
+    set ic to 2
+  else
+    set ic to 1
+  end if
+  if btns contains "Cancel" then
+    set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
+      cancel button "Cancel" with icon ic
+  else
+    set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
+      with icon ic
+  end if
+  return button returned of r
+end run
+EOF
+  ) || return 1
+
+  printf '%s\n' "$picked"
+  place=11
+  for b in "$@"; do
+    [ "$b" = "$picked" ] && return "$place"
+    place=$((place + 1))
+  done
+  return 1
+}
+
+
+# --- hosts --------------------------------------------------------------------------------
+#
+# HoYoverse's analytics servers stay out of reach in /etc/hosts, for every game. Wine resolves
+# through macOS and ignores the prefix's own hosts file, hence /etc/hosts.
+#   check    returns 0 only when every host is blocked over IPv4 and IPv6
+#   block    asks for an admin password and (re)writes our block
+#   unblock  asks for an admin password and removes our block
+
+hosts_file=${NOTHOYO_HOSTS_FILE:-/etc/hosts}
+
+# Analytics servers, global then China. Blocking Star Rail's dispatch server stops it crashing
+# at launch in Rosetta prefixes, and logging in still works.
+servers="log-upload-os.hoyoverse.com
+sg-public-data-api.hoyoverse.com
+overseauspider.yuanshen.com
+log-upload.mihoyo.com
+public-data-api.mihoyo.com
+uspider.yuanshen.com
+globaldp-prod-os01.starrails.com"
+
+# Whether a host has a line sending it nowhere, for one address family.
+blocked_over() {
+  awk -v host="$1" -v family="$2" '
+    { sub(/#.*/, "") }
+    family == 4 && $1 != "0.0.0.0" && $1 != "127.0.0.1" { next }
+    family == 6 && $1 != "::" && $1 != "::1" { next }
+    { for (i = 2; i <= NF; i++) if (tolower($i) == host) found = 1 }
+    END { exit found ? 0 : 1 }
+  ' "$hosts_file" 2>/dev/null
+}
+
+all_blocked() {
+  for host in $servers; do
+    blocked_over "$host" 4 && blocked_over "$host" 6 || return 1
+  done
+}
+
+as_admin() {
+  # Tests run the line as themselves, against a copy.
+  if [ "${NOTHOYO_HOSTS_AS-}" = sh ]; then
+    /bin/sh -c "$(printf '%s' "$1" | sed 's/\\"/"/g')" >/dev/null 2>&1
+    return
+  fi
+  /usr/bin/osascript -e "do shell script \"$1\" with prompt \"$2\" with administrator privileges" \
+    >/dev/null 2>&1
+}
+
+hosts_cmd() {
+  remove_ours="/usr/bin/sed -i '' '/^# NotHoyo begin\$/,/^# NotHoyo end\$/d' $hosts_file"
+  flush="/usr/bin/dscacheutil -flushcache; /usr/bin/killall -HUP mDNSResponder"
+  case "$1" in
+    check)
+      all_blocked ;;
+    block)
+      lines="echo '# NotHoyo begin';"
+      for host in $servers; do
+        lines="$lines echo '0.0.0.0 $host'; echo ':: $host';"
+      done
+      lines="$lines echo '# NotHoyo end';"
+      # A file without a final newline would join our first line onto its last.
+      as_admin "$remove_ours && { test -z \\\"\$(/usr/bin/tail -c 1 $hosts_file)\\\" || echo; $lines } >> $hosts_file; $flush" \
+        "NotHoyo needs to block a few HoYoverse analytics servers so its games can run safely."
+      all_blocked ;;
+    unblock)
+      as_admin "$remove_ours; $flush" \
+        "NotHoyo wants to stop blocking HoYoverse's analytics servers."
+      ! grep -q '^# NotHoyo begin$' "$hosts_file" ;;
+    *)
+      echo "usage: nothoyo hosts check|block|unblock" >&2
+      return 2 ;;
+  esac
+}
+
+
+# --- open ---------------------------------------------------------------------------------
+# Starts a game from its own Steam shortcut, for HoYoPlay's Start Game and Steam's launch picker.
+# Returns 1 when no Steam user has a shortcut for it.
+
+open_game() {
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    id=$("$helper" game-id "$vdf" "$1" 2> /dev/null) || continue
+    pgrep -x steam_osx > /dev/null && { open "steam://rungameid/$id"; return; }
+    # Just after Steam quits, macOS can still think it's open and hand a link to a Steam that's
+    # gone, so start a fresh one with the game.
+    open -n -a Steam --args "steam://rungameid/$id"
+    return
+  done
+  return 1
+}
+
+
+# --- update -------------------------------------------------------------------------------
+# Looks for a newer NotHoyo quietly as a game starts, at most once a day, and only asks once it has
+# closed. Updating runs that release's installer with --plugin-only.
+
+releases=${NOTHOYO_RELEASES:-https://github.com/AliciaBurrito/NotHoyo/releases}
+api=${NOTHOYO_RELEASES_API:-https://api.github.com/repos/AliciaBurrito/NotHoyo/releases/latest}
+state=${NOTHOYO_UPDATE_STATE:-$HOME/Library/Caches/NotHoyo}
+
+newer() {
+  [ "$1" != "$2" ] || return 1
+  [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]
+}
+
+# The latest release's tag on the first line, then the first two lines of its notes.
+latest() {
+  json=$(mktemp)
+  curl -fsL --max-time 5 -H 'Accept: application/vnd.github+json' "$api" -o "$json" 2>/dev/null \
+    && /usr/bin/osascript -l JavaScript -e '
+      function run(argv) {
+        var r = JSON.parse($.NSString.stringWithContentsOfFileEncodingError(argv[0], 4, null).js);
+        var notes = (r.body || "").split(/\r?\n/).filter(function (l) {
+          return !/^\s*#/.test(l);
+        }).map(function (l) {
+          return l.replace(/^[>*\-\s]+/, "").trim();
+        }).filter(function (l) { return l; }).slice(0, 2).join(" ");
+        return r.tag_name + "\n" + notes.slice(0, 240);
+      }' "$json" 2>/dev/null
+  rm -f "$json"
+}
+
+# Asks with the version and notes, and prints the button picked. Tests answer for themselves.
+update_ask() {
+  if [ -n "${NOTHOYO_UPDATE_ANSWER-}" ]; then
+    echo "$NOTHOYO_UPDATE_ANSWER"
+    return
+  fi
+  msg="NotHoyo $1 is available. You have $2."
+  [ -z "$3" ] || msg="$msg
+
+$3"
+  dialog "$msg" note "Skip This Version" "Later" "Update"
+}
+
+update_cmd() {
+  [ "${NOTPROTON_NOTHOYO_NO_UPDATES-}" = 1 ] && return 0
+  current=$(cat "$here/VERSION" 2>/dev/null)
+  [ -n "$current" ] || return 0
+  mkdir -p "$state"
+  case "$1" in
+    check)
+      [ -z "$(find "$state/last-check" -mtime -1 2>/dev/null)" ] || return 0
+      touch "$state/last-check"
+      # Asking GitHub takes a moment, so the launch goes on without waiting for it.
+      (
+        info=$(latest) || exit 0
+        tag=$(printf '%s\n' "$info" | head -n 1)
+        [ -n "$tag" ] && newer "${tag#v}" "$current" || { rm -f "$state/available"; exit 0; }
+        printf '%s\n' "$info" > "$state/available"
+      ) < /dev/null > /dev/null 2>&1 8>&- 9>&- &
+      ;;
+    offer)
+      # The question waits on its own, so the game's session can end meanwhile.
+      [ -f "$state/available" ] && detach /dev/null update ask-now
+      ;;
+    ask-now)
+      tag=$(head -n 1 "$state/available" 2>/dev/null)
+      notes=$(sed -n 2p "$state/available" 2>/dev/null)
+      version=${tag#v}
+      [ -n "$tag" ] && newer "$version" "$current" || { rm -f "$state/available"; return 0; }
+      [ "$(cat "$state/skipped" 2>/dev/null)" = "$version" ] && return 0
+      [ "$(cat "$state/later-until" 2>/dev/null || echo 0)" -gt "$(date +%s)" ] && return 0
+
+      case "$(update_ask "$version" "$current" "$notes")" in
+        Update)
+          tmp=$(mktemp -d)
+          if curl -fsSL --max-time 30 "$releases/download/$tag/install.sh" -o "$tmp/install.sh" \
+             && NOTHOYO_ZIP="$releases/download/$tag/NotHoyo.zip" sh "$tmp/install.sh" --plugin-only \
+                  > "$tmp/install.log" 2>&1; then
+            rm -f "$state/available"
+            /usr/bin/osascript -e "display notification \"Updated to $version.\" with title \"NotHoyo\"" > /dev/null 2>&1
+          else
+            dialog "NotHoyo couldn't update, so it's still $current. Try again later, or run the installer again." caution > /dev/null
+          fi
+          rm -rf "$tmp"
+          ;;
+        "Skip This Version")
+          printf '%s\n' "$version" > "$state/skipped"
+          ;;
+        *)
+          # Later, or the dialog closed some other way.
+          echo $(( $(date +%s) + 3 * 86400 )) > "$state/later-until"
+          ;;
+      esac
+      ;;
+    *)
+      echo "usage: nothoyo update check|offer" >&2
+      return 2 ;;
+  esac
+}
+
+
+# --- sync ---------------------------------------------------------------------------------
+#
+# Keeps Steam's game shortcuts in step with what's installed in HoYoPlay: one per game, with
+# its artwork, and none for a game that's gone. Steam rewrites its shortcuts when it quits, so
+# they're only changed while it's closed.
+#   apply <HoYoPlay folder>   Steam has to be closed
+#   check <HoYoPlay folder>   returns 0 when nothing needs changing
+#   later <HoYoPlay folder>   does it once Steam next quits, if anything changed
+#   repair <HoYoPlay folder>  resets NotHoyo's shortcuts to their defaults, Steam closed
+#   now <game exe>            restarts Steam to do it, then starts the game
+#   add <game exe>            restarts Steam to do it, and leaves the game for later
+# HoYoPlay's folder is the one with launcher.exe.
+
+# HoYoPlay can't draw on Automatic in ARM64 prefixes. The overlay option only matters on ARM64,
+# but stays set in case the prefix is switched.
+gfx="CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1"
+cdn="https://cdn2.steamgriddb.com"
+exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe"
+lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
+sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
+
+# Name, plugin row and SteamGridDB artwork (cover, background, logo) for each game's exe.
+game() {
+  case "$1" in
+    StarRail.exe)
+      set -- "Honkai: Star Rail" NOTPROTON_NOTHOYO grid/14219e4acfc4c50d323a47c2a6994299 \
+        hero/6f61e7cf378ca73c9e07a049dbde7ba3 logo/804bfd285116c91c935176b2b199894d ;;
+    GenshinImpact.exe|YuanShen.exe)
+      set -- "Genshin Impact" NOTPROTON_NOTHOYO_PROTECT grid/128c4e5468edba9fb15b643d4c71dca2 \
+        hero/226982ab9123047f22996f01ae642335 logo/944eefd22dfe99fe7631b8ecc732c7cf ;;
+    ZenlessZoneZero.exe)
+      set -- "Zenless Zone Zero" NOTPROTON_NOTHOYO_PROTECT grid/0f3712da4b0a7219366accad1294c2b7 \
+        hero/d2e61fdefe27476fdf3d1fb5a4431f07 logo/6636876050dcade8ec8e3023b1afe9bc ;;
+    launcher.exe)
+      set -- "HoYoPlay" NOTPROTON_NOTHOYO grid/a9fc8e69fb59a5e3edda06e56129b1e6 \
+        hero/21ad4f972f2471315fb7099e2ab30a53 logo/69857e4ffd74f3f24ee2966e851720bf ;;
+    *) return 1 ;;
+  esac
+  name=$1 row=$2 cover="$cdn/$3.png" hero="$cdn/$4.png" logo="$cdn/$5.png"
+}
+
+# HoYoPlay's short name for a game, as Steam's launch picker passes it to nothoyo.exe.
+biz_of() {
+  case "$1" in
+    StarRail.exe) echo hkrpg ;;
+    GenshinImpact.exe|YuanShen.exe) echo hk4e ;;
+    ZenlessZoneZero.exe) echo nap ;;
+  esac
+}
+
+# The Steam user with HoYoPlay's shortcut, and that shortcut's id and exe as Steam has it.
+find_hoyoplay() {
+  root=$(cd "$1" 2> /dev/null && pwd -P) || return 1
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    hit=$("$helper" shortcuts "$vdf" 2> /dev/null | while IFS='	' read -r id exe opts; do
+      [ "${exe##*/}" = launcher.exe ] || continue
+      [ "$(cd "$(dirname "$exe")" 2> /dev/null && pwd -P)" = "$root" ] && printf '%s\t%s\n' "$id" "$exe"
+    done | head -n 1)
+    [ -n "$hit" ] || continue
+    config=$(dirname "$vdf")
+    hoyo_id=${hit%%	*}
+    hoyo_exe=${hit#*	}
+    games="$(dirname "$hoyo_exe")/games"
+    # Steam keeps a shortcut's prefix under its id, wherever HoYoPlay itself was installed.
+    pfx="$steam/steamapps/compatdata/$hoyo_id/pfx"
+    [ -d "$pfx" ] || case "$hoyo_exe" in (*/pfx/*) pfx="${hoyo_exe%%/pfx/*}/pfx" ;; (*) pfx="" ;; esac
+    return 0
+  done
+  return 1
+}
+
+# A file's path with every link resolved, so two spellings of one path compare equal.
+real() {
+  d=$(cd "$(dirname "$1")" 2> /dev/null && pwd -P) || return 1
+  # The shell keeps a leading // as it came, though it's the same as /.
+  case "$d" in (//*) d="/${d#"${d%%[!/]*}"}" ;; esac
+  printf '%s/%s\n' "${d%/}" "${1##*/}"
+}
+
+# Where HoYoPlay installed each game, from its own registry in its prefix, as Mac paths. C: is
+# the prefix's drive_c. Any other drive goes through Wine's dosdevices links.
+registry_dirs() {
+  [ -n "$pfx" ] && [ -f "$pfx/user.reg" ] || return 0
+  awk '
+    /^\[/ { hyp = ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_0\\\\[^]]+\]/); next }
+    hyp && /^"GameInstallPath"="/ {
+      v = $0; sub(/^"GameInstallPath"="/, "", v); sub(/"$/, "", v); gsub(/\\\\|\//, "/", v)
+      if (v ~ /^[A-Za-z]:/) print tolower(substr(v, 1, 1)) "\t" substr(v, 3)
+    }
+  ' "$pfx/user.reg" | while IFS='	' read -r drive rest; do
+    if [ "$drive" = c ]; then
+      printf '%s\n' "$pfx/drive_c$rest"
+    else
+      d=$(cd "$pfx/dosdevices/$drive:" 2> /dev/null && pwd -P) && printf '%s\n' "${d%/}$rest"
+    fi
+  done
+}
+
+# Whether HoYoPlay's registry is there to say which games it has.
+have_registry() {
+  [ -n "$pfx" ] && grep -Eq '^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_0\]' "$pfx/user.reg" 2> /dev/null
+}
+
+# Every installed game's exe, counting only the ones HoYoPlay lists, even if other games' files
+# sit in its games folder. Without its registry, whatever is in the games folder.
+installed() {
+  { if have_registry; then registry_dirs; else for d in "$games"/*; do [ -d "$d" ] && printf '%s\n' "$d"; done; fi; } \
+    | while IFS= read -r d; do
+        for x in $exes; do [ -f "$d/$x" ] && printf '%s\n' "$d/$x"; done
+      done
+}
+
+# What's out of step: shortcuts whose game is gone, and installed games without one. Only a
+# shortcut with NotHoyo turned on in its launch options counts as one of ours to remove. One
+# for a game in HoYoPlay's prefix or games folder that HoYoPlay doesn't list goes too.
+plan() {
+  list=$("$helper" shortcuts "$config/shortcuts.vdf")
+  listed=$(installed | while IFS= read -r f; do real "$f"; done)
+  gone=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do
+    case " $exes " in (*" ${exe##*/} "*) ;; (*) continue ;; esac
+    case " $opts " in (*" NOTPROTON_NOTHOYO=1 "* | *" NOTPROTON_NOTHOYO_PROTECT=1 "*) ;; (*) continue ;; esac
+    if [ ! -f "$exe" ]; then
+      echo "$id"
+    elif have_registry; then
+      case "$exe" in
+        ("$games"/* | "${pfx:-/nonexistent}"/*)
+          printf '%s\n' "$listed" | grep -Fxq "$(real "$exe")" || echo "$id" ;;
+      esac
+    fi
+  done)
+  have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do [ -f "$exe" ] && real "$exe"; done)
+  missing=""
+  seen=""
+  for f in $(installed | tr ' ' '\001'); do
+    f=$(printf '%s' "$f" | tr '\001' ' ')
+    r=$(real "$f")
+    printf '%s\n' "$have$seen" | grep -Fxq "$r" && continue
+    seen="$seen
+$r"
+    missing="$missing$f
+"
+  done
+}
+
+# Steam's launch picker only offers a game while a file it names exists in HoYoPlay's folder,
+# and a game can be installed anywhere, so each installed game gets a marker there.
+mark_installed() {
+  marks="$(dirname "$hoyo_exe")/NotHoyo/installed"
+  mkdir -p "$marks" 2> /dev/null || return 0
+  have_biz=$(installed | while IFS= read -r f; do biz_of "${f##*/}"; done | sort -u)
+  for b in hkrpg hk4e nap; do
+    if printf '%s\n' "$have_biz" | grep -qx "$b"; then
+      [ -f "$marks/$b" ] || : > "$marks/$b"
+    else
+      rm -f "$marks/$b"
+    fi
+  done
+}
+
+# The HoYoPlay whose registry or games folder has this game, for finding it from the game.
+find_hoyoplay_for() {
+  r=$(real "$1") || return 1
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    for exe in $("$helper" shortcuts "$vdf" 2> /dev/null | cut -f2 | grep '/launcher\.exe$' | tr ' ' '\001'); do
+      exe=$(printf '%s' "$exe" | tr '\001' ' ')
+      find_hoyoplay "$(dirname "$exe")" || continue
+      installed | while IFS= read -r f; do real "$f"; done | grep -Fxq "$r" && return 0
+    done
+  done
+  return 1
+}
+
+# Artwork into Steam's grid folder; the wide cover is cut from the background. A download that
+# fails leaves Steam's default look.
+art() {
+  grid="$config/grid" tmp=$(mktemp -d)
+  mkdir -p "$grid"
+  if curl -fsSL "$cover" -o "$tmp/c.png" && curl -fsSL "$hero" -o "$tmp/h.png" \
+     && curl -fsSL "$logo" -o "$tmp/l.png"; then
+    cp "$tmp/c.png" "$grid/${1}p.png"
+    cp "$tmp/h.png" "$grid/${1}_hero.png"
+    cp "$tmp/l.png" "$grid/${1}_logo.png"
+    sips --resampleHeight 430 "$tmp/h.png" --out "$tmp/w.png" > /dev/null \
+      && sips --cropToHeightWidth 430 920 "$tmp/w.png" > /dev/null \
+      && cp "$tmp/w.png" "$grid/${1}.png"
+  else
+    echo "Couldn't download the artwork, so $name has Steam's default look."
+  fi
+  rm -rf "$tmp"
+}
+
+apply() {
+  mark_installed
+  plan
+  tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) \
+    || tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
+  [ -n "$gone$missing" ] && cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
+
+  for id in $gone; do
+    "$helper" remove-shortcut "$config/shortcuts.vdf" "$id" \
+      && rm -f "$config/grid/${id}p.png" "$config/grid/${id}_hero.png" \
+               "$config/grid/${id}_logo.png" "$config/grid/${id}.png" \
+      && echo "Removed a game from Steam that HoYoPlay no longer has."
+  done
+
+  printf '%s' "$missing" | while IFS= read -r exe; do
+    game "${exe##*/}" || continue
+    id=$("$helper" shortcut-id "$exe" "$name")
+    "$helper" add-shortcut "$config/shortcuts.vdf" "$id" "$name" "$exe" "$(dirname "$exe")" \
+      "$row=1 $gfx %command%" || { echo "Couldn't add $name to Steam." >&2; continue; }
+    [ -z "$tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$tool" \
+      || echo "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
+    art "$id"
+    echo "$name is in your Steam library, with NotHoyo turned on."
+  done
+
+  if [ ! -f "$config/grid/${hoyo_id}p.png" ] && game launcher.exe; then
+    art "$hoyo_id"
+  fi
+}
+
+# Puts HoYoPlay's shortcut and each game's back to NotHoyo's launch options, tool and artwork,
+# dropping any options set since. Only shortcuts with NotHoyo turned on are touched.
+repair() {
+  tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) \
+    || tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
+  cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
+  "$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r id exe opts; do
+    if [ "$id" = "$hoyo_id" ]; then
+      game launcher.exe
+    else
+      case " $opts " in (*" NOTPROTON_NOTHOYO=1 "* | *" NOTPROTON_NOTHOYO_PROTECT=1 "*) ;; (*) continue ;; esac
+      game "${exe##*/}" || continue
+    fi
+    "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$row=1 $gfx %command%" \
+      || { echo "Couldn't reset $name." >&2; continue; }
+    [ -z "$tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$tool" > /dev/null 2>&1
+    art "$id"
+    echo "$name is back to NotHoyo's defaults."
+  done
+}
+
+# The sync's detached runs log what they did, keeping only the recent ones.
+sync_detach() {
+  mkdir -p "$(dirname "$sync_log")"
+  if [ "$(wc -l < "$sync_log" 2> /dev/null || echo 0)" -gt 500 ]; then
+    tail -n 300 "$sync_log" > "$sync_log.tmp" && mv "$sync_log.tmp" "$sync_log"
+  fi
+  detach "$sync_log" sync "$@"
+}
+
+# Ends HoYoPlay's session the way Steam's Stop does, since Steam won't quit while a game runs.
+stop_hoyoplay() {
+  pids=$(ps -axo pid=,command= | grep -F "/run waitforexitandrun $hoyo_exe" | grep -v grep \
+    | awk '{ print $1 }')
+  [ -n "$pids" ] || return 0
+  kill -TERM $pids 2> /dev/null
+  i=0
+  while kill -0 $pids 2> /dev/null && [ "$i" -lt 30 ]; do i=$((i + 1)); sleep 1; done
+}
+
+sync_cmd() {
+  case "$1" in
+    apply)
+      pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; return 1; }
+      find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; return 1; }
+      apply ;;
+    repair)
+      pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; return 1; }
+      find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; return 1; }
+      repair ;;
+    check)
+      find_hoyoplay "$2" || return 1
+      mark_installed
+      plan
+      [ -z "$gone$missing" ] ;;
+    later)
+      find_hoyoplay "$2" || return 0
+      mark_installed
+      plan
+      [ -n "$gone$missing" ] || return 0
+      kill -0 "$(cat "$lock" 2> /dev/null)" 2> /dev/null && return 0
+      sync_detach when-closed "$2" ;;
+    when-closed)
+      echo "$(date '+%F %T') waiting for Steam to quit"
+      echo $$ > "$lock"
+      # Steam writes its shortcuts as it quits, and a new Steam takes a few seconds to read them
+      # again, so change them the moment this one is gone, even if it's restarting.
+      steam_pid=$(pgrep -x steam_osx | head -n 1)
+      while [ -n "$steam_pid" ] && kill -0 "$steam_pid" 2> /dev/null; do sleep 0.5; done
+      find_hoyoplay "$2" && apply
+      rm -f "$lock" ;;
+    now | add)
+      find_hoyoplay_for "$2" || return 1
+      sync_detach restart "$(dirname "$hoyo_exe")" "$2" "$1" ;;
+    restart)
+      echo "$(date '+%F %T') restarting Steam for ${3##*/}"
+      echo $$ > "$lock"
+      find_hoyoplay "$2" && stop_hoyoplay
+      i=0
+      while pgrep -x steam_osx > /dev/null; do
+        # Steam turns a quit down while it still counts HoYoPlay as running, so keep asking.
+        [ $((i % 5)) = 0 ] && osascript -e 'quit app "Steam"' > /dev/null 2>&1
+        i=$((i + 1))
+        if [ "$i" -gt 60 ]; then
+          dialog "Steam didn't close, so the game wasn't added." caution > /dev/null
+          rm -f "$lock"
+          return 1
+        fi
+        sleep 1
+      done
+      find_hoyoplay "$2" && apply
+      rm -f "$lock"
+      # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
+      if [ "$4" != now ] || ! open_game "$3"; then
+        open -n -a Steam
+      fi
+      echo "$(date '+%F %T') started Steam" ;;
+    *)
+      echo "usage: nothoyo sync apply|check|later|repair <HoYoPlay folder>, or now|add <game exe>" >&2
+      return 2 ;;
+  esac
+}
+
+
+# --- prelaunch and postexit ---------------------------------------------------------------
+#
+# NotProton's hooks for Genshin Impact and Zenless Zone Zero. They put the game's own
+# HoYoKProtect.sys in system32 and hide a few files while the game runs. For Genshin they can
+# also turn on the game's own HDR mode and start the frame rate helper. WINEPREFIX, WINELOADER
+# and WINESERVER are in the environment.
+
+# The game's folders, and the files hidden while it runs, under its *_Data folder.
+game_files() {
+  dir=$(dirname "$1")
+  base=$(basename "$1")
+  data="$dir/${base%.exe}_Data"
+  case "$base" in
+    GenshinImpact.exe|YuanShen.exe)
+      hidden="upload_crash.exe Plugins/crashreport.exe Plugins/vulkan-1.dll" ;;
+    ZenlessZoneZero.exe)
+      hidden="Plugins/x86_64/vulkan-1.dll" ;;
+    *) hidden="" ;;
+  esac
+}
+
+prelaunch() {
+  [ -n "$1" ] || { echo "nothoyo: no game path" >&2; return 2; }
+  game_files "$1"
+  update_cmd check
+  sys32="$WINEPREFIX/drive_c/windows/system32"
+  if [ -f "$dir/HoYoKProtect.sys" ] && [ -d "$sys32" ]; then
+    cp -f "$dir/HoYoKProtect.sys" "$sys32/HoYoKProtect.sys" \
+      && echo "nothoyo: copied HoYoKProtect.sys into system32"
+  fi
+  for f in $hidden; do
+    [ -f "$data/$f" ] && mv "$data/$f" "$data/$f.nothoyo-bak" \
+      && echo "nothoyo: hid $f"
+  done
+  # Genshin only reads its HDR switch as it starts, so it's set each time, before the game
+  # exists. The Wine server this starts is stopped again so the game starts as it would.
+  if [ "${NOTPROTON_NOTHOYO_GI_HDR-}" = 1 ] && [ -n "${WINELOADER-}" ] && [ -n "${WINESERVER-}" ]; then
+    case "$base" in
+      GenshinImpact.exe) key='HKCU\Software\miHoYo\Genshin Impact' ;;
+      YuanShen.exe) key='HKCU\Software\miHoYo\原神' ;;
+      *) key="" ;;
+    esac
+    if [ -n "$key" ]; then
+      "$WINELOADER" reg add "$key" /v WINDOWS_HDR_ON_h3132281285 /t REG_DWORD /d 1 /f \
+        > /dev/null 2>&1 && echo "nothoyo: turned on HDR"
+      "$WINESERVER" -k > /dev/null 2>&1
+      "$WINESERVER" -w > /dev/null 2>&1
+    fi
+  fi
+  # The frame rate helper runs beside the game, never in front of it. Genshin looks at what else
+  # runs in its session as it starts, so the helper only starts once the game's own log reaches
+  # the login screen. The wait keeps none of NotProton's lock files open.
+  fps="${NOTPROTON_NOTHOYO_GI_FPS-}"
+  case "$base" in GenshinImpact.exe|YuanShen.exe) ;; *) fps="" ;; esac
+  if [ -n "$fps" ] && [ -n "${WINELOADER-}" ] && [ -f "$here/nothoyo-gi-fps.exe" ]; then
+    since=$(mktemp)
+    (
+      i=0
+      while [ "$i" -lt 300 ]; do
+        for glog in "$WINEPREFIX"/drive_c/users/*/AppData/LocalLow/miHoYo/*/output_log.txt; do
+          if [ -n "$(find "$glog" -newer "$since" 2> /dev/null)" ] \
+             && grep -q "LoginMainPageContext" "$glog" 2> /dev/null; then
+            rm -f "$since"
+            exec "$WINELOADER" "$here/nothoyo-gi-fps.exe" "$fps"
+          fi
+        done
+        i=$((i + 1))
+        sleep 1
+      done
+      rm -f "$since"
+    ) < /dev/null > /dev/null 2>&1 8>&- 9>&- &
+    echo "nothoyo: the frame rate helper starts at the login screen, for $fps FPS"
+  fi
+  return 0
+}
+
+postexit() {
+  [ -n "$2" ] || { echo "nothoyo: no game path" >&2; return 2; }
+  game_files "$2"
+  for f in $hidden; do
+    [ -f "$data/$f.nothoyo-bak" ] && mv "$data/$f.nothoyo-bak" "$data/$f" \
+      && echo "nothoyo: restored $f"
+  done
+  update_cmd offer
+  return 0
+}
+
+
+cmd=$1
+[ $# -gt 0 ] && shift
+case "$cmd" in
+  prelaunch) prelaunch "$@" ;;
+  postexit) postexit "$@" ;;
+  sync) sync_cmd "$@" ;;
+  open) open_game "$1" ;;
+  update) update_cmd "$@" ;;
+  hosts) hosts_cmd "$@" ;;
+  dialog) dialog "$@" ;;
+  *)
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|dialog ..." >&2
+    exit 2 ;;
+esac

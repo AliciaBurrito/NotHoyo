@@ -113,13 +113,13 @@ mv "$plugins/nothoyo.new" "$plugins/nothoyo"
 cp "$files/plugins/nothoyo.conf" "$plugins/nothoyo.conf"
 say "NotHoyo is installed."
 
-hosts="$plugins/nothoyo/nothoyo-hosts"
-if ! sh "$hosts" check; then
+nothoyo="$plugins/nothoyo/nothoyo"
+if ! sh "$nothoyo" hosts check; then
   say ""
   say "Some HoYoverse games need certain analytics servers blocked before they'll start."
   say "You will be asked for your password to proceed."
   if ask "Block them now?"; then
-    sh "$hosts" block && say "Blocked." || say "Not blocked. The respective game(s) will ask again upon launch."
+    sh "$nothoyo" hosts block && say "Blocked." || say "Not blocked. The respective game(s) will ask again upon launch."
   fi
 fi
 
@@ -262,7 +262,7 @@ fi
 
 # Nothing to add, remove, move or reset, so Steam can stay open.
 if [ "$have_hoyoplay" = 1 ] && [ "$exe" = "$shortcut_exe" ] && [ "$repair" = 0 ] \
-   && sh "$plugins/nothoyo/nothoyo-sync" check "$(dirname "$exe")"; then
+   && sh "$nothoyo" sync check "$(dirname "$exe")"; then
   say "Your games are already in Steam, so nothing needs changing."
   exit 0
 fi
@@ -297,11 +297,11 @@ elif [ "$exe" != "$shortcut_exe" ]; then
     && say "Your $name shortcut now points to $(dirname "$exe")."
 fi
 if [ "$repair" = 1 ]; then
-  sh "$plugins/nothoyo/nothoyo-sync" repair "$(dirname "$exe")" || say "Couldn't reset the shortcuts."
+  sh "$nothoyo" sync repair "$(dirname "$exe")" || say "Couldn't reset the shortcuts."
 fi
 
 # One shortcut per installed game, each with its own prefix while its files stay in HoYoPlay's,
 # and HoYoPlay's artwork. NotHoyo keeps them in step from then on.
-sh "$plugins/nothoyo/nothoyo-sync" apply "$(dirname "$exe")" || say "Couldn't add the games to Steam."
+sh "$nothoyo" sync apply "$(dirname "$exe")" || say "Couldn't add the games to Steam."
 # A fresh Steam, since just after quitting macOS can still hand the old one the request.
 [ "$was_running" = 0 ] || open -n -a Steam

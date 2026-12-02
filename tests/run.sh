@@ -28,7 +28,7 @@ cp "$here/build/fake_hoyo.exe" "$root/games/Star Rail Games/StarRail.exe"
 inst="$pfx/drive_c/nothoyo-test"
 rm -rf "$inst"
 mkdir -p "$inst/patch"
-cp "$here/build/nothoyo.exe" "$here/build/nothoyo_hook.dll" "$inst/"
+cp "$here/build/nothoyo.exe" "$here/build/nothoyo_hook.dll" "$here/tools/nothoyo" "$inst/"
 touch "$inst/patch/jadeite.exe" "$inst/patch/launcher_payload.dll" "$inst/patch/game_payload.dll"
 
 rm -f "$pfx"/drive_c/users/*/AppData/Local/NotHoyo/*.log

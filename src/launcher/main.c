@@ -195,7 +195,7 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     CloseHandle(p);
     log_msg("HoYoPlay and its games are gone");
     // Games installed or uninstalled meanwhile get their shortcuts sorted once Steam next quits.
-    unix_script(g_self_dir, L"nothoyo-sync", "later", root);
+    unix_nothoyo(g_self_dir, "sync", "later", root);
     update("offer");
     return 0;
 }
@@ -217,14 +217,14 @@ static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *ro
         log_msg("dry run, would have handed %ls to Steam", exe);
         return 0;
     }
-    if (!unix_script(g_self_dir, L"nothoyo-open", NULL, exe)) {
+    if (!unix_nothoyo(g_self_dir, "open", NULL, exe)) {
         // Installed since NotHoyo last added shortcuts. Steam only takes new ones while closed.
         wchar_t msg[512];
         _snwprintf(msg, 512, L"%ls isn't in your Steam library yet.\n\nNotHoyo can add it now, which "
                              L"restarts Steam, and then start it or leave it for later.", game->name);
         int pick = unix_dialog(g_self_dir, msg, "note", "Cancel", "Add to Steam", "Add and Play");
         if (pick < 2) return 1;
-        if (!unix_script(g_self_dir, L"nothoyo-sync", pick == 3 ? "now" : "add", exe))
+        if (!unix_nothoyo(g_self_dir, "sync", pick == 3 ? "now" : "add", exe))
             return fail(L"%ls couldn't be added to Steam.", game->name);
         log_msg("adding %ls to Steam, which restarts it", game->name);
         return 0;
@@ -249,7 +249,7 @@ static void update(const char *verb) {
     BOOL nested = FALSE;
     if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) return;
     proc_each(find_other_self, &nested);
-    if (!nested) unix_script(g_self_dir, L"nothoyo-update", verb, NULL);
+    if (!nested) unix_nothoyo(g_self_dir, "update", verb, NULL);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
