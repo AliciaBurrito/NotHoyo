@@ -16,7 +16,7 @@ typedef struct {
 } fps_setting;
 
 static const fps_setting SETTINGS[] = {
-    { GAME_HSR, L"NOTPROTON_NOTHOYO_HSR_FPS",
+    { GAME_HSR, L"NOTPROTON_NOTHOYO_STARRAIL_FPS",
       { L"Software\\Cognosphere\\Star Rail", L"Software\\miHoYo\\崩坏：星穹铁道" },
       L"GraphicsSettings_Model_h2986158309" },
 };
