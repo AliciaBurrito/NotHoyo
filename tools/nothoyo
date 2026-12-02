@@ -531,10 +531,14 @@ sync_detach() {
   detach "$sync_log" sync "$@"
 }
 
+# The processes running HoYoPlay's session for Steam, if it's open.
+hoyoplay_pids() {
+  ps -axo pid=,command= | grep -F "/run waitforexitandrun $hoyo_exe" | grep -v grep | awk '{ print $1 }'
+}
+
 # Ends HoYoPlay's session the way Steam's Stop does, since Steam won't quit while a game runs.
 stop_hoyoplay() {
-  pids=$(ps -axo pid=,command= | grep -F "/run waitforexitandrun $hoyo_exe" | grep -v grep \
-    | awk '{ print $1 }')
+  pids=$(hoyoplay_pids)
   [ -n "$pids" ] || return 0
   kill -TERM $pids 2> /dev/null
   i=0
@@ -559,10 +563,18 @@ sync_cmd() {
     later)
       find_hoyoplay "$2" || return 0
       mark_installed
+      sync_detach settle "$2" ;;
+    settle)
+      # Wine only writes the registry to disk now and then, so a game HoYoPlay has just installed
+      # can be missing until its session ends. Look again then.
+      find_hoyoplay "$2" || return 0
+      i=0
+      while [ -n "$(hoyoplay_pids)" ] && [ "$i" -lt 120 ]; do i=$((i + 1)); sleep 1; done
+      mark_installed
       plan
       [ -n "$gone$missing" ] || return 0
       kill -0 "$(cat "$lock" 2> /dev/null)" 2> /dev/null && return 0
-      sync_detach when-closed "$2" ;;
+      sync_cmd when-closed "$2" ;;
     when-closed)
       echo "$(date '+%F %T') waiting for Steam to quit"
       echo $$ > "$lock"
