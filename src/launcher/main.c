@@ -27,7 +27,7 @@ static int fail(const wchar_t *fmt, ...) {
     msg[1023] = 0;
 
     log_msg("refusing to launch: %ls", msg);
-    unix_dialog(msg, "stop", NULL);
+    unix_dialog(g_self_dir, msg, "stop", NULL, NULL, NULL);
     return 1;
 }
 
@@ -104,10 +104,10 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
     }
 
     if (!hosts_blocked(g_self_dir)) {
-        BOOL block = unix_dialog(L"A few HoYoverse analytics servers need to be blocked before "
-                                 L"the game can run safely.\n\nNotHoyo can block them for you. "
-                                 L"macOS will ask for your password.", "note", "Block Them");
-        if (!block)
+        int block = unix_dialog(g_self_dir, L"A few HoYoverse analytics servers need to be blocked "
+                                L"before the game can run safely.\n\nNotHoyo can block them for you. "
+                                L"macOS will ask for your password.", "note", "Cancel", "Block Them", NULL);
+        if (block != 2)
             return fail(L"The analytics servers weren't blocked, so %ls wasn't started.", game->name);
         if (!hosts_block(g_self_dir))
             return fail(L"The analytics servers couldn't be blocked, so %ls wasn't started.", game->name);
@@ -220,10 +220,11 @@ static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *ro
     if (!unix_script(g_self_dir, L"nothoyo-open", NULL, exe)) {
         // Installed since NotHoyo last added shortcuts. Steam only takes new ones while closed.
         wchar_t msg[512];
-        _snwprintf(msg, 512, L"%ls isn't in your Steam library yet.\n\nNotHoyo can add it now: Steam "
-                             L"restarts, then the game starts.", game->name);
-        if (!unix_dialog(msg, "note", "Add and Restart Steam")) return 1;
-        if (!unix_script(g_self_dir, L"nothoyo-sync", "now", exe))
+        _snwprintf(msg, 512, L"%ls isn't in your Steam library yet.\n\nNotHoyo can add it now, which "
+                             L"restarts Steam, and then start it or leave it for later.", game->name);
+        int pick = unix_dialog(g_self_dir, msg, "note", "Cancel", "Add to Steam", "Add and Play");
+        if (pick < 2) return 1;
+        if (!unix_script(g_self_dir, L"nothoyo-sync", pick == 3 ? "now" : "add", exe))
             return fail(L"%ls couldn't be added to Steam.", game->name);
         log_msg("adding %ls to Steam, which restarts it", game->name);
         return 0;

@@ -56,12 +56,11 @@ ask() {
     echo "$NOTHOYO_UPDATE_ANSWER"
     return
   fi
-  /usr/bin/osascript -e 'on run argv
-      set msg to "NotHoyo " & item 1 of argv & " is available. You have " & item 2 of argv & "."
-      if item 3 of argv is not "" then set msg to msg & return & return & item 3 of argv
-      button returned of (display dialog msg with title "NotHoyo" ¬
-        buttons {"Skip This Version", "Later", "Update"} default button "Update" with icon note)
-    end run' "$1" "$2" "$3" 2>/dev/null
+  msg="NotHoyo $1 is available. You have $2."
+  [ -z "$3" ] || msg="$msg
+
+$3"
+  sh "$here/nothoyo-dialog" "$msg" note "Skip This Version" "Later" "Update"
 }
 
 mkdir -p "$state"
@@ -99,11 +98,7 @@ case "$1" in
           rm -f "$state/available"
           /usr/bin/osascript -e "display notification \"Updated to $version.\" with title \"NotHoyo\"" > /dev/null 2>&1
         else
-          /usr/bin/osascript -e 'on run argv
-              display dialog "NotHoyo couldn'"'"'t update, so it'"'"'s still " & item 1 of argv & ¬
-                ". Try again later, or run the installer again." with title "NotHoyo" ¬
-                buttons {"OK"} default button 1 with icon caution
-            end run' "$installed" > /dev/null 2>&1
+          sh "$here/nothoyo-dialog" "NotHoyo couldn't update, so it's still $installed. Try again later, or run the installer again." caution > /dev/null
         fi
         ;;
       "Skip This Version")

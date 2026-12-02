@@ -1,0 +1,57 @@
+#!/bin/sh
+# Shows a NotHoyo dialog as a macOS one, with NotProton's icon when NotProton.app is where it's
+# usually installed. It only looks for the icon file, so NotProton itself is never opened.
+#
+#   nothoyo-dialog <message> <stop|caution|note> [button ...]
+#
+# Buttons go left to right, the last is the default, and one named Cancel cancels. With none
+# there's just OK. Prints the button picked and exits 10 plus its place, so 11 for the first;
+# exits 1 when cancelled or closed.
+
+msg=$1
+kind=$2
+shift 2
+[ $# -gt 0 ] || set -- OK
+
+icon=""
+for app in /Applications/NotProton.app "$HOME/Applications/NotProton.app"; do
+  if [ -f "$app/Contents/Resources/NotProton.icns" ]; then
+    icon="$app/Contents/Resources/NotProton.icns"
+    break
+  fi
+done
+
+picked=$(/usr/bin/osascript - "$msg" "$kind" "$icon" "$@" 2> /dev/null <<'EOF'
+on run argv
+  set msg to item 1 of argv
+  set kind to item 2 of argv
+  set iconPath to item 3 of argv
+  set btns to items 4 thru -1 of argv
+  if iconPath is not "" then
+    set ic to (POSIX file iconPath) as alias
+  else if kind is "stop" then
+    set ic to 0
+  else if kind is "caution" then
+    set ic to 2
+  else
+    set ic to 1
+  end if
+  if btns contains "Cancel" then
+    set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
+      cancel button "Cancel" with icon ic
+  else
+    set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
+      with icon ic
+  end if
+  return button returned of r
+end run
+EOF
+) || exit 1
+
+printf '%s\n' "$picked"
+i=11
+for b in "$@"; do
+  [ "$b" = "$picked" ] && exit "$i"
+  i=$((i + 1))
+done
+exit 1

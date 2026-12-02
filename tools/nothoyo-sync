@@ -8,6 +8,7 @@
 #   nothoyo-sync later <HoYoPlay folder>   does it once Steam next quits, if anything changed
 #   nothoyo-sync repair <HoYoPlay folder>  resets NotHoyo's shortcuts to their defaults, Steam closed
 #   nothoyo-sync now <game exe>            restarts Steam to do it, then starts the game
+#   nothoyo-sync add <game exe>            restarts Steam to do it, and leaves the game for later
 #
 # Paths are Mac ones. HoYoPlay's folder is the one with launcher.exe; games sit in its games/.
 
@@ -285,9 +286,9 @@ case "$1" in
     while [ -n "$steam_pid" ] && kill -0 "$steam_pid" 2> /dev/null; do sleep 0.5; done
     find_hoyoplay "$2" && apply
     rm -f "$lock" ;;
-  now)
+  now | add)
     find_hoyoplay_for "$2" || exit 1
-    detach restart "$(dirname "$hoyo_exe")" "$2" ;;
+    detach restart "$(dirname "$hoyo_exe")" "$2" "$1" ;;
   restart)
     echo "$(date '+%F %T') restarting Steam for ${3##*/}"
     echo $$ > "$lock"
@@ -298,8 +299,7 @@ case "$1" in
       [ $((i % 5)) = 0 ] && osascript -e 'quit app "Steam"' > /dev/null 2>&1
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        osascript -e 'display alert "NotHoyo" message "Steam didn'"'"'t close, so the game wasn'"'"'t added."' \
-          > /dev/null 2>&1
+        sh "$here/nothoyo-dialog" "Steam didn't close, so the game wasn't added." caution > /dev/null
         rm -f "$lock"
         exit 1
       fi
@@ -307,9 +307,12 @@ case "$1" in
     done
     find_hoyoplay "$2" && apply
     rm -f "$lock"
-    sh "$here/nothoyo-open" "$3" || open -n -a Steam
+    # Opening the game's shortcut starts Steam with it; otherwise Steam starts on its own.
+    if [ "$4" != now ] || ! sh "$here/nothoyo-open" "$3"; then
+      open -n -a Steam
+    fi
     echo "$(date '+%F %T') started Steam" ;;
   *)
-    echo "usage: nothoyo-sync apply|check|later|repair <HoYoPlay folder>, or now <game exe>" >&2
+    echo "usage: nothoyo-sync apply|check|later|repair <HoYoPlay folder>, or now|add <game exe>" >&2
     exit 2 ;;
 esac
