@@ -54,14 +54,14 @@ dialog() {
   picked=$(/usr/bin/osascript - "$msg" "$kind" "$icon" "$@" 2> /dev/null <<'EOF'
 on run argv
   set msg to item 1 of argv
-  set kind to item 2 of argv
+  set dialogKind to item 2 of argv
   set iconPath to item 3 of argv
   set btns to items 4 thru -1 of argv
   if iconPath is not "" then
     set ic to (POSIX file iconPath) as alias
-  else if kind is "stop" then
+  else if dialogKind is "stop" then
     set ic to 0
-  else if kind is "caution" then
+  else if dialogKind is "caution" then
     set ic to 2
   else
     set ic to 1
