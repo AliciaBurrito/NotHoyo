@@ -61,7 +61,9 @@ find_hoyoplay() {
     hoyo_id=${hit%%	*}
     hoyo_exe=${hit#*	}
     games="$(dirname "$hoyo_exe")/games"
-    case "$hoyo_exe" in (*/pfx/*) pfx="${hoyo_exe%%/pfx/*}/pfx" ;; (*) pfx="" ;; esac
+    # Steam keeps a shortcut's prefix under its id, wherever HoYoPlay itself was installed.
+    pfx="$steam/steamapps/compatdata/$hoyo_id/pfx"
+    [ -d "$pfx" ] || case "$hoyo_exe" in (*/pfx/*) pfx="${hoyo_exe%%/pfx/*}/pfx" ;; (*) pfx="" ;; esac
     return 0
   done
   return 1

@@ -157,10 +157,27 @@ appid=$("$helper" shortcut-id "$exe" "$name")
 prefix="$compatdata/$appid"
 exe="$prefix/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 
-# HoYoPlay's launcher.exe in the prefix: where it installs by default, or next to the version
-# folder holding its HYP.exe, wherever it was installed.
+# HoYoPlay's launcher.exe: where it installs by default, where its registry says it went (anywhere,
+# as Z: is the Mac's /), or next to the version folder holding HYP.exe.
 find_launcher() {
   [ -f "$exe" ] && return 0
+  dir=$(awk '
+    /^\[/ { hyp = ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_0\]/); next }
+    hyp && /^"InstallPath"="/ {
+      v = $0; sub(/^"InstallPath"="/, "", v); sub(/"$/, "", v); gsub(/\\\\|\//, "/", v)
+      if (v ~ /^[A-Za-z]:/) { print tolower(substr(v, 1, 1)) "\t" substr(v, 3); exit }
+    }
+  ' "$prefix/pfx/user.reg" 2>/dev/null | while IFS='	' read -r drive rest; do
+    if [ "$drive" = c ]; then
+      printf '%s\n' "$prefix/pfx/drive_c$rest"
+    else
+      d=$(cd "$prefix/pfx/dosdevices/$drive:" 2>/dev/null && pwd -P) && printf '%s\n' "${d%/}$rest"
+    fi
+  done)
+  if [ -n "$dir" ] && [ -f "$dir/launcher.exe" ]; then
+    exe="$dir/launcher.exe"
+    return 0
+  fi
   found=$(find "$prefix/pfx/drive_c" -maxdepth 6 -path '*/HYP.exe' 2>/dev/null | head -n 1 || true)
   [ -n "$found" ] && [ -f "$(dirname "$(dirname "$found")")/launcher.exe" ] || return 1
   exe="$(dirname "$(dirname "$found")")/launcher.exe"
