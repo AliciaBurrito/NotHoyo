@@ -471,6 +471,26 @@ art() {
   rm -rf "$tmp"
 }
 
+# Runs one change to Steam's shortcuts at a time, so two syncs that wake as Steam quits can't
+# both add the same game. A lock left by a sync that was killed is cleared.
+shortcuts_lock="${TMPDIR:-/tmp}/nothoyo-shortcuts.lock"
+locked() {
+  until mkdir "$shortcuts_lock" 2> /dev/null; do
+    holder=$(cat "$shortcuts_lock/pid" 2> /dev/null)
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2> /dev/null; then
+      rm -rf "$shortcuts_lock"
+    elif [ -z "$holder" ] && [ -n "$(find "$shortcuts_lock" -maxdepth 0 -mmin +1 2> /dev/null)" ]; then
+      rm -rf "$shortcuts_lock"
+    fi
+    sleep 0.2
+  done
+  echo $$ > "$shortcuts_lock/pid"
+  "$@"
+  status=$?
+  rm -rf "$shortcuts_lock"
+  return "$status"
+}
+
 apply() {
   mark_installed
   plan
@@ -550,11 +570,11 @@ sync_cmd() {
     apply)
       pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; return 1; }
       find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; return 1; }
-      apply ;;
+      locked apply ;;
     repair)
       pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; return 1; }
       find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; return 1; }
-      repair ;;
+      locked repair ;;
     check)
       find_hoyoplay "$2" || return 1
       mark_installed
@@ -582,7 +602,7 @@ sync_cmd() {
       # again, so change them the moment this one is gone, even if it's restarting.
       steam_pid=$(pgrep -x steam_osx | head -n 1)
       while [ -n "$steam_pid" ] && kill -0 "$steam_pid" 2> /dev/null; do sleep 0.5; done
-      find_hoyoplay "$2" && apply
+      find_hoyoplay "$2" && locked apply
       rm -f "$lock" ;;
     now | add)
       find_hoyoplay_for "$2" || return 1
@@ -603,7 +623,7 @@ sync_cmd() {
         fi
         sleep 1
       done
-      find_hoyoplay "$2" && apply
+      find_hoyoplay "$2" && locked apply
       rm -f "$lock"
       # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
       if [ "$4" != now ] || ! open_game "$3"; then
