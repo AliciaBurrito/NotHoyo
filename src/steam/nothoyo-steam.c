@@ -8,6 +8,7 @@
 //   nothoyo-steam game-id <shortcuts.vdf> <exe>
 //   nothoyo-steam add-shortcut <shortcuts.vdf> <appid> <name> <exe> <start dir> <launch options>
 //   nothoyo-steam remove-shortcut <shortcuts.vdf> <appid>
+//   nothoyo-steam set-shortcut <shortcuts.vdf> <appid> <field> <value>   one text field, e.g. LaunchOptions
 //   nothoyo-steam default-tool <config.vdf>
 //   nothoyo-steam tool-of <config.vdf> <appid>
 //   nothoyo-steam set-tool <config.vdf> <appid> <tool>
@@ -269,6 +270,52 @@ static int remove_shortcut(const char *vdf, const char *appid_s) {
     return 0;
 }
 
+// Rewrites one text field of appid's shortcut, keeping its other fields and every other entry.
+static int set_shortcut(const char *vdf, const char *appid_s, const char *field, const char *value) {
+    uint32_t appid = (uint32_t)strtoul(appid_s, NULL, 10);
+    buf_t b = {0};
+    size_t at, end;
+    if (!read_file(vdf, &b)) return fail("couldn't read shortcuts.vdf");
+    if (!shortcuts_map(&b, &at, &end)) return fail("shortcuts.vdf isn't in a format this reads");
+
+    buf_t out = {0};
+    put(&out, b.p, at);
+    int found = 0;
+    entry_t e;
+    for (; at < end; at = e.stop) {
+        if (!read_entry(&b, at, &e)) return fail("shortcuts.vdf isn't in a format this reads");
+        if (e.appid != appid) {
+            put(&out, b.p + at, e.stop - at);
+            continue;
+        }
+        found = 1;
+        put(&out, b.p + at, e.body - at);
+        int done = 0;
+        for (size_t pos = e.body; pos < e.stop - 1;) {
+            unsigned char type = b.p[pos];
+            const char *key = (const char *)b.p + pos + 1;
+            size_t v = pos + 1 + strlen(key) + 1, next;
+            if (type == T_STR) next = v + strlen((const char *)b.p + v) + 1;
+            else if (type == T_MAP) next = skip_map(&b, v);
+            else next = v + (type == T_U64 || type == T_I64 ? 8 : 4);
+            if (!next || next > e.stop) return fail("shortcuts.vdf isn't in a format this reads");
+            if (type == T_STR && !strcasecmp(key, field)) {
+                put_str(&out, key, value);
+                done = 1;
+            } else {
+                put(&out, b.p + pos, next - pos);
+            }
+            pos = next;
+        }
+        if (!done) put_str(&out, field, value);
+        put(&out, &(unsigned char){T_END}, 1);
+    }
+    put(&out, b.p + end, b.len - end);
+    if (!found) return 1;
+    if (!write_file(vdf, out.p, out.len)) return fail("couldn't write shortcuts.vdf");
+    return 0;
+}
+
 static int add_shortcut(char **a) {
     const char *vdf = a[0], *name = a[2], *exe = a[3], *dir = a[4], *options = a[5];
     uint32_t appid = (uint32_t)strtoul(a[1], NULL, 10);
@@ -454,9 +501,10 @@ int main(int argc, char **argv) {
     if (!strcmp(cmd, "game-id") && argc == 4) return game_id(argv[2], argv[3]);
     if (!strcmp(cmd, "add-shortcut") && argc == 8) return add_shortcut(argv + 2);
     if (!strcmp(cmd, "remove-shortcut") && argc == 4) return remove_shortcut(argv[2], argv[3]);
+    if (!strcmp(cmd, "set-shortcut") && argc == 6) return set_shortcut(argv[2], argv[3], argv[4], argv[5]);
     if (!strcmp(cmd, "default-tool") && argc == 3) return default_tool(argv[2]);
     if (!strcmp(cmd, "tool-of") && argc == 4) return tool_of(argv[2], argv[3]);
     if (!strcmp(cmd, "set-tool") && argc == 5) return set_tool(argv[2], argv[3], argv[4]);
-    fprintf(stderr, "usage: nothoyo-steam shortcut-id|find-shortcut|shortcuts|game-id|add-shortcut|remove-shortcut|default-tool|tool-of|set-tool ...\n");
+    fprintf(stderr, "usage: nothoyo-steam shortcut-id|find-shortcut|shortcuts|game-id|add-shortcut|remove-shortcut|set-shortcut|default-tool|tool-of|set-tool ...\n");
     return 2;
 }

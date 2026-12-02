@@ -6,6 +6,7 @@
 #   nothoyo-sync apply <HoYoPlay folder>   Steam has to be closed
 #   nothoyo-sync check <HoYoPlay folder>   exits 0 when nothing needs changing
 #   nothoyo-sync later <HoYoPlay folder>   does it once Steam next quits, if anything changed
+#   nothoyo-sync repair <HoYoPlay folder>  resets NotHoyo's shortcuts to their defaults, Steam closed
 #   nothoyo-sync now <game exe>            restarts Steam to do it, then starts the game
 #
 # Paths are Mac ones. HoYoPlay's folder is the one with launcher.exe; games sit in its games/.
@@ -204,6 +205,27 @@ apply() {
   fi
 }
 
+# Puts HoYoPlay's shortcut and each game's back to NotHoyo's launch options, tool and artwork,
+# dropping any options set since. Only shortcuts with NotHoyo turned on are touched.
+repair() {
+  tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) \
+    || tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
+  cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
+  "$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r id exe opts; do
+    if [ "$id" = "$hoyo_id" ]; then
+      game launcher.exe
+    else
+      case " $opts " in (*" NOTPROTON_NOTHOYO=1 "* | *" NOTPROTON_NOTHOYO_PROTECT=1 "*) ;; (*) continue ;; esac
+      game "${exe##*/}" || continue
+    fi
+    "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$row=1 $gfx %command%" \
+      || { echo "Couldn't reset $name." >&2; continue; }
+    [ -z "$tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$tool" > /dev/null 2>&1
+    art "$id"
+    echo "$name is back to NotHoyo's defaults."
+  done
+}
+
 # Runs this script again on its own, so it outlives the game session that started it, without
 # the files it had open from Wine or Steam's environment. Steam started with that environment
 # thinks it's already set up and quits. Its output goes to a log.
@@ -238,6 +260,10 @@ case "$1" in
     find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; exit 1; }
     mark_installed
     apply ;;
+  repair)
+    pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; exit 1; }
+    find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; exit 1; }
+    repair ;;
   check)
     find_hoyoplay "$2" || exit 1
     mark_installed
@@ -284,6 +310,6 @@ case "$1" in
     sh "$here/nothoyo-open" "$3" || open -n -a Steam
     echo "$(date '+%F %T') started Steam" ;;
   *)
-    echo "usage: nothoyo-sync apply|check|later <HoYoPlay folder>, or now <game exe>" >&2
+    echo "usage: nothoyo-sync apply|check|later|repair <HoYoPlay folder>, or now <game exe>" >&2
     exit 2 ;;
 esac

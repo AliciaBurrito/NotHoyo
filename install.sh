@@ -4,6 +4,8 @@
 #   install.sh                 install the plugin, then ask about the rest
 #   install.sh --plugin-only   install the plugin and stop there
 #   install.sh --yes           say yes to every question
+#   install.sh --reinstall     install HoYoPlay again, into the prefix its shortcut already has
+#   install.sh --repair        put NotHoyo's Steam shortcuts back to their default options
 #
 # Run it again to update NotHoyo, or to put it back after NotProton reinstalls itself.
 
@@ -22,11 +24,15 @@ name="HoYoPlay"
 
 plugin_only=0
 yes=0
+reinstall=0
+repair=0
 for arg in "$@"; do
   case "$arg" in
     --plugin-only) plugin_only=1 ;;
     --yes) yes=1 ;;
-    *) echo "usage: install.sh [--plugin-only] [--yes]" >&2; exit 2 ;;
+    --reinstall) reinstall=1 ;;
+    --repair) repair=1 ;;
+    *) echo "usage: install.sh [--plugin-only] [--yes] [--reinstall] [--repair]" >&2; exit 2 ;;
   esac
 done
 
@@ -131,7 +137,7 @@ config="$steam/userdata/$user/config"
 have_hoyoplay=0
 if hoyo_id=$("$helper" find-shortcut "$config/shortcuts.vdf" "$name"); then
   have_hoyoplay=1
-  say "You already have a $name shortcut, so it's left as it is. Checking for new games..."
+  say "You already have a $name shortcut, so it's kept. Checking HoYoPlay and your games..."
 else
   say ""
   say "NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on"
@@ -154,6 +160,8 @@ fi
 compatdata="$steam/steamapps/compatdata"
 exe="$compatdata/APPID/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 appid=$("$helper" shortcut-id "$exe" "$name")
+# An existing shortcut keeps its own id, and with it its prefix.
+[ "$have_hoyoplay" = 0 ] || appid=$hoyo_id
 prefix="$compatdata/$appid"
 exe="$prefix/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 
@@ -183,16 +191,27 @@ find_launcher() {
   exe="$(dirname "$(dirname "$found")")/launcher.exe"
 }
 
-# Same prefix every time, so an earlier setup's HoYoPlay may still be there.
+# An existing shortcut starts from where it points, a new one from HoYoPlay's default folder.
+shortcut_exe=""
 if [ "$have_hoyoplay" = 1 ]; then
-  # Wherever the existing shortcut points.
-  exe=$("$helper" shortcuts "$config/shortcuts.vdf" | awk -F '\t' -v id="$hoyo_id" '$1 == id { print $2; exit }')
-elif find_launcher; then
-  say ""
-  say "HoYoPlay is already installed from an earlier setup, so that install is used."
-  say "To install it fresh instead, delete this folder and run this again:"
-  say "  $prefix"
+  shortcut_exe=$("$helper" shortcuts "$config/shortcuts.vdf" | awk -F '\t' -v id="$hoyo_id" '$1 == id { print $2; exit }')
+  exe=$shortcut_exe
+fi
+
+# Same prefix every time, so an earlier setup's HoYoPlay may still be there. Without its prefix
+# HoYoPlay has lost its settings, so it counts as gone even if its files are elsewhere.
+if [ "$reinstall" = 0 ] && [ -d "$prefix/pfx" ] && find_launcher; then
+  if [ "$have_hoyoplay" = 0 ]; then
+    say ""
+    say "HoYoPlay is already installed from an earlier setup, so that install is used."
+    say "To install it fresh instead, run this again with --reinstall."
+  fi
 else
+  if [ "$have_hoyoplay" = 1 ] && [ "$reinstall" = 0 ]; then
+    say ""
+    say "Your $name shortcut is in Steam, but HoYoPlay itself isn't installed any more."
+    ask "Install HoYoPlay again?" || exit 0
+  fi
   say ""
   say "Downloading HoYoPlay..."
   curl -fsSL "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" || die "couldn't download HoYoPlay"
@@ -201,6 +220,8 @@ else
   say "When it opens, proceed with installation. Once it's done,"
   say "HoYoPlay will close by itself. You'll now launch it from Steam from now on."
   mkdir -p "$prefix"
+  started="$tmp/started"
+  : > "$started"
   (
     cd "$tmp"
     exec env STEAM_COMPAT_DATA_PATH="$prefix" \
@@ -209,10 +230,11 @@ else
       "$tools/$tool/run" waitforexitandrun "$tmp/HoYoPlaySetup.exe" > /dev/null 2>&1
   ) &
   setup=$!
-  # HoYoPlay opens by itself once installed. Stopping the run once it's up closes it.
+  # HoYoPlay opens by itself once installed, and writes its log. Stopping the run once it's up
+  # closes it. An earlier install's log doesn't count.
   while kill -0 "$setup" 2> /dev/null; do
-    if ls "$prefix"/pfx/drive_c/users/*/AppData/Roaming/Cognosphere/HYP/1_0/logs/launcher.log \
-         > /dev/null 2>&1; then
+    if [ -n "$(find "$prefix"/pfx/drive_c/users/*/AppData/Roaming/Cognosphere/HYP/1_0/logs \
+                 -name launcher.log -newer "$started" 2> /dev/null)" ]; then
       sleep 3
       kill "$setup" 2> /dev/null || true
       break
@@ -224,8 +246,9 @@ else
   say "HoYoPlay is installed."
 fi
 
-# Nothing to add or remove, so Steam can stay open.
-if [ "$have_hoyoplay" = 1 ] && sh "$plugins/nothoyo/nothoyo-sync" check "$(dirname "$exe")"; then
+# Nothing to add, remove, move or reset, so Steam can stay open.
+if [ "$have_hoyoplay" = 1 ] && [ "$exe" = "$shortcut_exe" ] && [ "$repair" = 0 ] \
+   && sh "$plugins/nothoyo/nothoyo-sync" check "$(dirname "$exe")"; then
   say "Your games are already in Steam, so nothing needs changing."
   exit 0
 fi
@@ -234,7 +257,7 @@ fi
 was_running=0
 if pgrep -x steam_osx > /dev/null; then
   was_running=1
-  ask "Steam needs to close to add $name. Close it now?" || die "Steam is still open. Run this again when it's closed."
+  ask "Steam needs to close to update your library. Close it now?" || die "Steam is still open. Run this again when it's closed."
   osascript -e 'quit app "Steam"' > /dev/null 2>&1 || true
   i=0
   while pgrep -x steam_osx > /dev/null; do
@@ -254,6 +277,13 @@ if [ "$have_hoyoplay" = 0 ]; then
   "$helper" set-tool "$steam/config/config.vdf" "$appid" "$tool" \
     || say "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
   say "$name is in your Steam library, with NotHoyo turned on."
+elif [ "$exe" != "$shortcut_exe" ]; then
+  "$helper" set-shortcut "$config/shortcuts.vdf" "$appid" Exe "\"$exe\"" \
+    && "$helper" set-shortcut "$config/shortcuts.vdf" "$appid" StartDir "\"$(dirname "$exe")\"" \
+    && say "Your $name shortcut now points to $(dirname "$exe")."
+fi
+if [ "$repair" = 1 ]; then
+  sh "$plugins/nothoyo/nothoyo-sync" repair "$(dirname "$exe")" || say "Couldn't reset the shortcuts."
 fi
 
 # One shortcut per installed game, each with its own prefix while its files stay in HoYoPlay's,
