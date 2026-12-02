@@ -98,10 +98,10 @@ say "NotHoyo is installed."
 hosts="$plugins/nothoyo/nothoyo-hosts"
 if ! sh "$hosts" check; then
   say ""
-  say "HoYoverse's games need a few analytics servers blocked before they'll start."
-  say "This asks for your Mac's password once. Star Rail also asks the first time it starts."
+  say "Some HoYoverse games need certain analytics servers blocked before they'll start."
+  say "You will be asked for your password to proceed."
   if ask "Block them now?"; then
-    sh "$hosts" block && say "Blocked." || say "Not blocked. Star Rail will ask again when it starts."
+    sh "$hosts" block && say "Blocked." || say "Not blocked. The respective game(s) will ask again upon launch."
   fi
 fi
 
@@ -131,11 +131,11 @@ config="$steam/userdata/$user/config"
 have_hoyoplay=0
 if hoyo_id=$("$helper" find-shortcut "$config/shortcuts.vdf" "$name"); then
   have_hoyoplay=1
-  say "You already have a $name shortcut, so it's left as it is; checking for new games."
+  say "You already have a $name shortcut, so it's left as it is. Checking for new games..."
 else
   say ""
   say "NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on"
-  say "and artwork in your library. Skip this if you'd rather set it up yourself."
+  say "and library artwork added. Skip this if you'd rather set it up yourself."
   ask "Set up $name in Steam?" || exit 0
 fi
 
@@ -181,8 +181,8 @@ else
   curl -fsSL "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" || die "couldn't download HoYoPlay"
   say "Starting HoYoPlay's installer. Its window can take a minute or two to appear while"
   say "everything is set up, so leave this running."
-  say "When it opens, keep its install location as it is and click Install. Once it's done,"
-  say "HoYoPlay closes by itself. You'll start it from Steam from now on."
+  say "When it opens, proceed with installation. Once it's done,"
+  say "HoYoPlay will close by itself. You'll now launch it from Steam from now on."
   mkdir -p "$prefix"
   (
     cd "$tmp"
