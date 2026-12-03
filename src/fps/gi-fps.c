@@ -14,6 +14,9 @@
 
 static const wchar_t *EXES[] = { L"GenshinImpact.exe", L"YuanShen.exe" };
 
+// How long the game's own limit has to stay the same before it's replaced.
+#define SETTLE_SECONDS 5
+
 // The limits the game sets itself. Anything else there means it isn't the limit.
 static BOOL game_limit(int v) {
     return v == 30 || v == 45 || v == 60;
@@ -153,14 +156,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     }
     log_msg("found %ls's frame rate limit, raising it to %d", exe, target);
 
-    // The game sets its limit again when its settings change, so put ours back each time.
+    // The game sets its limit again when its settings change, so put ours back each time. Writing
+    // while it's still applying them can crash it, so wait until the limit has stayed put a while.
+    int last = 0, steady = 0;
     do {
         int value = 0;
         if (!read_at(p, limit, &value, 4)) break;
-        if (value != target && game_limit(value)) {
+        steady = value == last ? steady + 1 : 0;
+        last = value;
+        if (value != target && game_limit(value) && steady >= SETTLE_SECONDS) {
             SIZE_T put = 0;
             if (!WriteProcessMemory(p, limit, &target, 4, &put) || put != 4) break;
             log_msg("limit was %d, now %d", value, target);
+            last = target;
         }
     } while (WaitForSingleObject(p, 1000) == WAIT_TIMEOUT);
 
