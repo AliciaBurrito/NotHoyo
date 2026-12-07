@@ -126,6 +126,11 @@ static void be_hyp(void) {
     if (ShellExecuteExW(&sei) && sei.hProcess) wait_child(sei.hProcess);
     else say("  failed %lu", GetLastError());
 
+    game_path(L"Genshin Impact Game\\GenshinImpact.exe", other);
+    start_with(CreateProcessW, other, "Genshin", L"");
+    game_path(L"YuanShen Game\\YuanShen.exe", other);
+    start_with(CreateProcessW, other, "Genshin CN", L"");
+
     // ZZZ, with Launch with DX12 ticked and then not.
     game_path(L"ZenlessZoneZero Game\\ZenlessZoneZero.exe", other);
     start_with(CreateProcessW, other, "DX12 ticked", L"-use-d3d12");

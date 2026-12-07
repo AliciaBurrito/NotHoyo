@@ -20,11 +20,13 @@ check "the shared helpers" "$wine" "$pfx" "$root/build/unit.exe"
 
 hyp="$pfx/drive_c/Program Files/FakeHoYoPlay"
 rm -rf "$hyp"
-mkdir -p "$hyp/1.0.0" "$hyp/games/Star Rail Games" "$hyp/games/ZenlessZoneZero Game" \
-  "$hyp/games/Honkai Impact 3rd Game" "$hyp/games/Petit Planet Game"
+mkdir -p "$hyp/1.0.0" "$hyp/games/Star Rail Games" "$hyp/games/Genshin Impact Game" \
+  "$hyp/games/YuanShen Game" "$hyp/games/ZenlessZoneZero Game" "$hyp/games/Honkai Impact 3rd Game" \
+  "$hyp/games/Petit Planet Game"
 printf '[hyp]\nprimary_game=hkrpg_global\n' > "$hyp/config.ini"
 printf '[General]\ngame_version=4.7.0\n' > "$hyp/games/Star Rail Games/config.ini"
 for f in launcher.exe 1.0.0/HYP.exe 1.0.0/HYPWorker.exe "games/Star Rail Games/StarRail.exe" \
+         "games/Genshin Impact Game/GenshinImpact.exe" "games/YuanShen Game/YuanShen.exe" \
          "games/ZenlessZoneZero Game/ZenlessZoneZero.exe" "games/Honkai Impact 3rd Game/BH3.exe" \
          "games/Petit Planet Game/PetitPlanet.exe"; do
   cp "$root/build/fake_hoyo.exe" "$hyp/$f"
@@ -71,6 +73,8 @@ check "the DX12 check is answered" has "$log" "answered HoYoPlay's DX12 check"
 check "HoYoPlay's worker says DX12 works" has "$fake" '"name":"NVIDIA GeForce RTX 4090"'
 same "Star Rail goes to Steam, each way HoYoPlay starts it, and from the picker" 4 \
   "$(count "$log" "$(handed 'Star Rail Games\StarRail.exe')")"
+check "Genshin goes to Steam" has "$log" "$(handed 'Genshin Impact Game\GenshinImpact.exe')"
+check "and its CN version" has "$log" "$(handed 'YuanShen Game\YuanShen.exe')"
 check "ZZZ with DX12 ticked" has "$log" "dry run, DX12 on"
 check "and unticked" has "$log" "dry run, DX12 off"
 same "ZZZ goes to Steam both times" 2 "$(count "$log" "$(handed 'ZenlessZoneZero Game\ZenlessZoneZero.exe')")"

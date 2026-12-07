@@ -536,6 +536,17 @@ game() {
   return 0
 }
 
+# HI3's region, from the file HoYoPlay puts in its folder. Each region is its own install.
+region() {
+  case "$(cat "$(dirname "$1")/pkg_area_name" 2> /dev/null)" in
+    glb_official) echo "Europe & Americas" ;;
+    overseas_official) echo "Southeast Asia" ;;
+    jp_official) echo Japan ;;
+    kr_official) echo Korea ;;
+    asia_official) echo "TW/HK/MO" ;;
+  esac
+}
+
 # The tool for this game's shortcut, from HoYoPlay's tool $1: its Rosetta 2 version for games
 # that need it.
 game_tool() {
@@ -782,8 +793,13 @@ apply() {
       && echo "Removed a game from Steam that HoYoPlay no longer has."
   done
 
+  regions=$(installed | grep -c '/BH3\.exe$')
   printf '%s' "$missing" | while IFS= read -r exe; do
     game "${exe##*/}" || continue
+    if [ "$biz" = bh3 ] && [ "$regions" -gt 1 ]; then
+      area=$(region "$exe")
+      [ -z "$area" ] || name="$name ($area)"
+    fi
     id=$("$helper" shortcut-id "$exe" "$name")
     "$helper" add-shortcut "$config/shortcuts.vdf" "$id" "$name" "$exe" "$(dirname "$exe")" \
       "$on $game_gfx %command%" || { echo "Couldn't add $name to Steam." >&2; continue; }

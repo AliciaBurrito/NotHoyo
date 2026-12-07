@@ -70,6 +70,8 @@ registry() {
       case "$g" in
         sr) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\hkrpg_global] 1\n"GameInstallPath"="C:\\\\Program Files\\\\HoYoPlay\\\\games\\\\Star Rail Games"\n\n' ;;
         zzz) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\nap_global] 1\n"GameInstallPath"="D:/Games/ZZZ"\n\n' ;;
+        hi3g) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\bh3_globalglb_official] 1\n"GameInstallPath"="C:\\\\Program Files\\\\HoYoPlay\\\\games\\\\HI3 Global"\n\n' ;;
+        hi3s) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\bh3_globaloverseas_official] 1\n"GameInstallPath"="C:\\\\Program Files\\\\HoYoPlay\\\\games\\\\HI3 SEA"\n\n' ;;
         pp) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\hyg_global] 1\n"GameInstallPath"="E:/PP"\n\n' ;;
       esac
     done
@@ -160,6 +162,19 @@ nothoyo sync apply "$hyp" > /dev/null
 registry zzz pp
 nothoyo sync apply "$hyp" > /dev/null
 same "a game installed again gets its shortcut back" "$pp_id" "$(id_of "$pp")"
+
+# Two regions of HI3 get a shortcut each, named for its region.
+for r in "Global glb_official" "SEA overseas_official"; do
+  mkdir -p "$hyp/games/HI3 ${r% *}"
+  touch "$hyp/games/HI3 ${r% *}/BH3.exe"
+  printf '%s' "${r#* }" > "$hyp/games/HI3 ${r% *}/pkg_area_name"
+done
+registry zzz pp hi3g hi3s
+nothoyo sync apply "$hyp" > /dev/null
+check "both HI3 regions are added" test -n "$(id_of "$hyp/games/HI3 Global/BH3.exe")" -a \
+  -n "$(id_of "$hyp/games/HI3 SEA/BH3.exe")"
+check "one named for Europe & Americas" grep -aq "Honkai Impact 3rd (Europe & Americas)" "$vdf"
+check "and one for Southeast Asia" grep -aq "Honkai Impact 3rd (Southeast Asia)" "$vdf"
 
 # The logs zip, with Finder's reveal stubbed out.
 mkdir -p "$work/fakebin" "$HOME/Desktop" "$(dirname "$pfx")/pfx/drive_c/users/me/AppData/Local/NotHoyo" \
