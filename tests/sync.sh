@@ -225,6 +225,21 @@ check "says why" grep -q "can't be read" "$work/broken.log"
 check "and keeps the backup" cmp -s "$vdf.before-nothoyo-sync" "$work/backup.vdf"
 cp "$work/good.vdf" "$vdf"
 
+# NotHoyo notes its shortcuts, so their prefixes can be named once a shortcut is gone. A prefix
+# that once started with a NotHoyo row counts too.
+check "HoYoPlay's shortcut is noted" grep -q "^3000000001	" "$HOME/Library/Application Support/NotHoyo/prefixes"
+hi3s_id=$(id_of "$hyp/games/HI3 SEA/BH3.exe")
+mkdir -p "$steam/steamapps/compatdata/$hi3s_id"
+"$helper" remove-shortcut "$vdf" "$hi3s_id"
+mkdir -p "$steam/steamapps/compatdata/3999999999"
+printf '=== launching (waitforexitandrun): /wine /Games/GI/GenshinImpact.exe ===\n=== NOTPROTON_NOTHOYO_GENSHIN runs nothoyo before the game ===\n' \
+  > "$steam/steamapps/compatdata/3999999999/notproton-run.log"
+nothoyo prefixes > "$work/prefixes.txt"
+check "lists HoYoPlay's prefix, in Steam" grep -q "3000000001  HoYoPlay .*in Steam" "$work/prefixes.txt"
+check "a removed shortcut's prefix, by its game" grep -q "$hi3s_id  Honkai Impact 3rd .*no shortcut uses it any more" "$work/prefixes.txt"
+check "and one found by its log" grep -q "3999999999  Genshin Impact .*no shortcut uses it any more" "$work/prefixes.txt"
+check "and says where to delete them" grep -q "Prefixes page in NotProton" "$work/prefixes.txt"
+
 # The logs zip, with Finder's reveal stubbed out.
 mkdir -p "$work/fakebin" "$HOME/Desktop" "$(dirname "$pfx")/pfx/drive_c/users/me/AppData/Local/NotHoyo" \
   "$HOME/Library/Logs/NotHoyo"

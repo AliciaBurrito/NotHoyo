@@ -8,6 +8,7 @@
 #   install.sh --repair        put NotHoyo's Steam shortcuts back to their default options, and
 #                              add back games you removed from Steam
 #   install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a bug report
+#   install.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are unused
 #   install.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and offering to
 #                              remove its Steam shortcuts
 #
@@ -31,6 +32,7 @@ yes=0
 reinstall=0
 repair=0
 logs=0
+prefixes=0
 uninstall=0
 for arg in "$@"; do
   case "$arg" in
@@ -39,8 +41,9 @@ for arg in "$@"; do
     --reinstall) reinstall=1 ;;
     --repair) repair=1 ;;
     --logs) logs=1 ;;
+    --prefixes) prefixes=1 ;;
     --uninstall) uninstall=1 ;;
-    *) echo "usage: install.sh [--plugin-only] [--yes] [--reinstall] [--repair] [--logs] [--uninstall]" >&2; exit 2 ;;
+    *) echo "usage: install.sh [--plugin-only] [--yes] [--reinstall] [--repair] [--logs] [--prefixes] [--uninstall]" >&2; exit 2 ;;
   esac
 done
 
@@ -86,6 +89,11 @@ if [ "$logs" = 1 ]; then
   exec sh "$plugins/nothoyo/nothoyo" logs
 fi
 
+if [ "$prefixes" = 1 ]; then
+  [ -f "$plugins/nothoyo/nothoyo" ] || die "NotHoyo isn't installed."
+  exec sh "$plugins/nothoyo/nothoyo" prefixes
+fi
+
 if [ "$uninstall" = 1 ]; then
   [ -d "$plugins/nothoyo" ] || [ -f "$plugins/nothoyo.conf" ] || die "NotHoyo isn't installed."
   if [ -f "$plugins/nothoyo/nothoyo" ] && grep -q '^# NotHoyo begin$' /etc/hosts 2> /dev/null; then
@@ -118,6 +126,8 @@ if [ "$uninstall" = 1 ]; then
       done < "$tmp/ours"
     fi
   fi
+  # The prefixes are kept, so list them now, while NotHoyo can still tell which are its own.
+  [ ! -f "$plugins/nothoyo/nothoyo" ] || sh "$plugins/nothoyo/nothoyo" prefixes > "$tmp/prefixes" 2> /dev/null || true
   # The conf goes first, so NotProton never sees it without its files.
   rm -f "$plugins/nothoyo.conf"
   rm -rf "$plugins/nothoyo" "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo"
@@ -128,6 +138,10 @@ if [ "$uninstall" = 1 ]; then
       && say "Star Rail won't start properly without NotHoyo, so remove its shortcut or install NotHoyo again."
   else
     say "NotHoyo is uninstalled. Your games and their prefixes are kept."
+  fi
+  if grep -q '^  [0-9]' "$tmp/prefixes" 2> /dev/null; then
+    say ""
+    cat "$tmp/prefixes"
   fi
   exit 0
 fi

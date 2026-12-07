@@ -11,6 +11,7 @@
 #   nothoyo dialog <message> <stop|caution|note> [button ...]
 #   nothoyo dx12 on|off|get|dx11|ready|untick  Zenless Zone Zero's DX12 choice
 #   nothoyo logs                               every NotHoyo log in a zip on the Desktop
+#   nothoyo prefixes                           NotHoyo's prefixes, and which are unused
 #
 # Paths are Mac ones. Each section has its own notes.
 
@@ -361,6 +362,65 @@ logs_cmd() {
   echo "Saved $zip"
   open -R "$zip" 2> /dev/null
   return 0
+}
+
+
+# --- prefixes -----------------------------------------------------------------------------
+# Lists NotHoyo's prefixes with their size, last use, and whether a shortcut still uses them. Deleting
+# is left to NotProton's Prefixes page.
+
+prefixes_cmd() {
+  compat="$steam/steamapps/compatdata"
+  readable=1
+  shortcuts=""
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    [ -f "$vdf" ] || continue
+    list=$("$helper" shortcuts "$vdf" 2> /dev/null) || readable=0
+    shortcuts="$shortcuts$list
+"
+  done
+  ids=$({
+    cut -f1 "$data_dir/prefixes" 2> /dev/null
+    grep -l 'NOTPROTON_NOTHOYO_' "$compat"/*/notproton-run.log 2> /dev/null | while IFS= read -r f; do
+      basename "$(dirname "$f")"
+    done
+  } | grep -E '^[0-9]+$' | sort -u)
+  found=0
+  for id in $ids; do
+    [ -d "$compat/$id" ] || continue
+    # The exe: from the shortcut, else from NotHoyo's note, else from the last launch.
+    exe=$(printf '%s\n' "$shortcuts" | awk -F '\t' -v id="$id" '$1 == id { print $2; exit }')
+    in_steam=1
+    if [ -z "$exe" ]; then
+      in_steam=0
+      exe=$(awk -F '\t' -v id="$id" '$1 == id { print $2; exit }' "$data_dir/prefixes" 2> /dev/null)
+      [ -n "$exe" ] || exe=$(sed -n 's/^=== launching ([^)]*): .* \(\/.*\.exe\) ===$/\1/p' "$compat/$id/notproton-run.log" 2> /dev/null | tail -n 1)
+    fi
+    game "${exe##*/}" 2> /dev/null || name="Unknown game"
+    size=$(du -sh "$compat/$id" 2> /dev/null | cut -f1)
+    used=$(stat -f %Sm -t %Y-%m-%d "$compat/$id/notproton-run.log" 2> /dev/null || echo never)
+    [ "$found" = 1 ] || echo "NotHoyo's prefixes, in $compat:"
+    found=1
+    if [ "$in_steam" = 1 ]; then
+      status="in Steam"
+    elif [ "$readable" = 1 ]; then
+      status="no shortcut uses it any more"
+    else
+      status="Steam's shortcuts couldn't be read"
+    fi
+    printf '  %s  %-20s %6s  last used %s, %s\n' "$id" "$name" "$size" "$used" "$status"
+    case "$exe" in
+      "$compat/$id/"*)
+        [ "${exe##*/}" = launcher.exe ] && [ -d "$(dirname "$exe")/games" ] \
+          && echo "              It holds the games HoYoPlay installed ($(du -sh "$(dirname "$exe")/games" 2> /dev/null | cut -f1))." ;;
+    esac
+  done
+  if [ "$found" = 0 ]; then
+    echo "NotHoyo has no prefixes."
+    return 0
+  fi
+  echo "To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also deletes the"
+  echo "games installed inside it."
 }
 
 
@@ -788,6 +848,28 @@ remember_added() {
   mv "$file.tmp" "$file"
 }
 
+# Notes every shortcut NotHoyo looks after, by id and exe, so its prefix can still be named once
+# the shortcut is gone. An entry stays until its prefix is gone too.
+remember_prefixes() {
+  mkdir -p "$data_dir" || return 0
+  file="$data_dir/prefixes"
+  now=$("$helper" shortcuts "$config/shortcuts.vdf" 2> /dev/null | while IFS='	' read -r id exe opts; do
+    if [ "$id" = "$hoyo_id" ]; then
+      printf '%s\t%s\n' "$id" "$exe"
+    elif game "${exe##*/}"; then
+      case " $opts " in (*" $row=1 "*) printf '%s\t%s\n' "$id" "$exe" ;; esac
+    fi
+  done)
+  {
+    printf '%s\n' "$now"
+    cat "$file" 2> /dev/null | while IFS='	' read -r id exe; do
+      printf '%s\n' "$now" | grep -q "^$id	" && continue
+      [ -d "$steam/steamapps/compatdata/$id" ] && printf '%s\t%s\n' "$id" "$exe"
+    done
+  } | grep . > "$file.tmp"
+  mv "$file.tmp" "$file"
+}
+
 # Lets a game the player removed from Steam be added again, when they ask for it.
 forget_added() {
   file=$(added_file)
@@ -913,6 +995,7 @@ apply() {
   done
 
   plan && remember_added
+  remember_prefixes
 
   if [ ! -f "$config/grid/${hoyo_id}p.png" ] && game launcher.exe; then
     art "$hoyo_id"
@@ -1127,7 +1210,8 @@ case "$cmd" in
   dialog) dialog "$@" ;;
   dx12) dx12_cmd "$@" ;;
   logs) logs_cmd ;;
+  prefixes) prefixes_cmd ;;
   *)
-    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|dialog|dx12|logs ..." >&2
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|dialog|dx12|logs|prefixes ..." >&2
     exit 2 ;;
 esac

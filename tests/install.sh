@@ -86,6 +86,7 @@ check "set up with a renamed HoYoPlay shortcut" installer --yes
 check "finds it" grep -q "You already have a HoYoPlay shortcut" "$work/out"
 check "and leaves Steam's shortcuts alone" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
 
+check "--prefixes" installer --prefixes
 check "--logs" installer --logs
 check "makes a zip on the Desktop" sh -c 'ls "$1"/*.zip > /dev/null 2>&1' - "$home/Desktop"
 
@@ -101,5 +102,6 @@ check "and what NotHoyo remembered" test ! -e "$support/NotHoyo"
 check "but keeps the shortcuts" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
 fails_ok "--uninstall again" installer --uninstall
 fails_ok "--logs with nothing installed" installer --logs
+fails_ok "--prefixes with nothing installed" installer --prefixes
 
 finish
