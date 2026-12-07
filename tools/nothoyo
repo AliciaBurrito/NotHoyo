@@ -428,11 +428,13 @@ update_cmd() {
 # but stays set in case the prefix is switched.
 gfx="CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1"
 cdn="https://cdn2.steamgriddb.com"
+steam_cdn="https://shared.steamstatic.com/store_item_assets/steam/apps"
 exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe BH3.exe"
 lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
 sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 
-# Name, plugin row and SteamGridDB artwork (cover, background, logo) for each game's exe.
+# Name, plugin row and artwork (cover, background, logo, and for games on Steam its header for
+# the wide cover) for each game's exe: Steam's own for games on Steam, else SteamGridDB's.
 game() {
   case "$1" in
     StarRail.exe)
@@ -442,17 +444,23 @@ game() {
       set -- "Genshin Impact" NOTPROTON_NOTHOYO_GENSHIN grid/128c4e5468edba9fb15b643d4c71dca2.png \
         hero/226982ab9123047f22996f01ae642335.png logo/944eefd22dfe99fe7631b8ecc732c7cf.png ;;
     ZenlessZoneZero.exe)
-      set -- "Zenless Zone Zero" NOTPROTON_NOTHOYO_ZENLESS grid/01c16f1d68af52699c25abdd7e9e0525.jpg \
-        hero/03ae3f7beb92d13bcffd6ac399f2f9c4.jpg logo/f2cb85720f731fd958a8b1064ff996c6.png ;;
+      a="$steam_cdn/4162040"
+      set -- "Zenless Zone Zero" NOTPROTON_NOTHOYO_ZENLESS \
+        "$a/bae92fe95e33651e06bf6fdaa877bcf44ac11918/library_capsule_2x.jpg" \
+        "$a/c1b97d591e5c5ccc4e6dccba52bd2119db0d21ac/library_hero_2x.jpg" \
+        "$a/3c36d08a02d5f822dba9f2da44b06e0e98a3fa4d/logo_2x.png" \
+        "$a/be0ca488708c4eda6668b031a99880dfd250de92/header_2x.jpg" ;;
     BH3.exe)
-      set -- "Honkai Impact 3rd" NOTPROTON_NOTHOYO_HONKAI3 grid/a1fde6b743bdfa3c9798536192b9143d.png \
-        hero/84e06f3c71f657723173b3ddfe08fd8c.png logo/8a42fb391ac55add6aac8811ffaea5f5.png ;;
+      a="$steam_cdn/1671200"
+      set -- "Honkai Impact 3rd" NOTPROTON_NOTHOYO_HONKAI3 "$a/library_600x900_2x.jpg" \
+        "$a/library_hero_2x.jpg" "$a/logo_2x.png" "$a/header.jpg" ;;
     launcher.exe)
       set -- "HoYoPlay" NOTPROTON_NOTHOYO_HOYOPLAY grid/a9fc8e69fb59a5e3edda06e56129b1e6.png \
         hero/21ad4f972f2471315fb7099e2ab30a53.png logo/69857e4ffd74f3f24ee2966e851720bf.png ;;
     *) return 1 ;;
   esac
-  name=$1 row=$2 cover="$cdn/$3" hero="$cdn/$4" logo="$cdn/$5"
+  name=$1 row=$2 cover=$3 hero=$4 logo=$5 wide=${6-}
+  case "$cover" in (https://*) ;; (*) cover="$cdn/$3" hero="$cdn/$4" logo="$cdn/$5" ;; esac
   # Rows that start on along with NotHoyo.
   on="$row=1"
   [ "$row" != NOTPROTON_NOTHOYO_STARRAIL ] || on="$on ${row}_CUTSCENES=1"
@@ -606,8 +614,9 @@ find_hoyoplay_for() {
   return 1
 }
 
-# Artwork into Steam's grid folder, as PNG whatever SteamGridDB has it as; the wide cover is cut
-# from the background. A download that fails leaves Steam's default look.
+# Artwork into Steam's grid folder, as PNG whatever it came as. The wide cover is the game's
+# Steam header at Steam's 920x430, or else cut from the background. A download that fails
+# leaves Steam's default look.
 art() {
   grid="$config/grid" tmp=$(mktemp -d)
   mkdir -p "$grid"
@@ -619,9 +628,13 @@ art() {
     cp "$tmp/c.png" "$grid/${1}p.png"
     cp "$tmp/h.png" "$grid/${1}_hero.png"
     cp "$tmp/l.png" "$grid/${1}_logo.png"
-    sips --resampleHeight 430 "$tmp/h.png" --out "$tmp/w.png" > /dev/null \
-      && sips --cropToHeightWidth 430 920 "$tmp/w.png" > /dev/null \
-      && cp "$tmp/w.png" "$grid/${1}.png"
+    if [ -n "$wide" ]; then
+      curl -fsSL "$wide" -o "$tmp/w" \
+        && sips -s format png -z 430 920 "$tmp/w" --out "$tmp/w.png" > /dev/null
+    else
+      sips --resampleHeight 430 "$tmp/h.png" --out "$tmp/w.png" > /dev/null \
+        && sips --cropToHeightWidth 430 920 "$tmp/w.png" > /dev/null
+    fi && cp "$tmp/w.png" "$grid/${1}.png"
   else
     echo "Couldn't download the artwork, so $name has Steam's default look."
   fi
