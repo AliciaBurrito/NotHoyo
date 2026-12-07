@@ -21,6 +21,13 @@ const game_info *game_from_exe(const wchar_t *path) {
     return NULL;
 }
 
+const game_info *game_from_biz(const wchar_t *biz) {
+    for (size_t i = 0; i < sizeof(GAMES) / sizeof(GAMES[0]); i++) {
+        if (_wcsicmp(biz, GAMES[i].biz) == 0) return &GAMES[i];
+    }
+    return NULL;
+}
+
 BOOL hoyoplay_root(const wchar_t *path, wchar_t *out, size_t out_len) {
     wchar_t dir[MAX_PATH];
     wcsncpy(dir, path, MAX_PATH - 1);

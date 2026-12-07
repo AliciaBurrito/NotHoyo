@@ -123,29 +123,32 @@ static int run_zzz(const wchar_t *exe, const wchar_t *args) {
     return run_plain(exe, dx12);
 }
 
-static BOOL version_ok(const game_info *game, const wchar_t *exe) {
-    if (!game->min_version) return TRUE;
-
+static BOOL game_version(const wchar_t *exe, char *version, int len) {
     wchar_t ini[MAX_PATH];
     game_dir_of(exe, ini);
     wcscat(ini, L"\\config.ini");
 
-    char version[64] = "";
     wchar_t wide[64];
     GetPrivateProfileStringW(L"General", L"game_version", L"", wide, 64, ini);
-    WideCharToMultiByte(CP_UTF8, 0, wide, -1, version, sizeof(version), NULL, NULL);
-
-    log_msg("%ls version is '%s', need %s or newer", game->name, version, game->min_version);
-    return version[0] && version_compare(version, game->min_version) >= 0;
+    version[0] = 0;
+    WideCharToMultiByte(CP_UTF8, 0, wide, -1, version, len, NULL, NULL);
+    return version[0] != 0;
 }
 
 static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t *args) {
     static wchar_t cmd[CMDLINE_MAX];
     wchar_t patcher[MAX_PATH], dir[MAX_PATH];
 
-    if (!version_ok(game, exe))
-        return fail(L"This %ls version hasn't been checked against the patcher (needs %hs or newer), "
-                    L"so it wasn't started.", game->name, game->min_version);
+    char version[64];
+    if (game->min_version) {
+        if (!game_version(exe, version, sizeof(version)))
+            return fail(L"Couldn't tell which version of %ls is installed, so it wasn't started.\n\n"
+                        L"Open HoYoPlay and check the game is fully installed and up to date.", game->name);
+        log_msg("%ls version is %s, need %s or newer", game->name, version, game->min_version);
+        if (version_compare(version, game->min_version) < 0)
+            return fail(L"%ls %hs is older than NotHoyo supports (%hs or newer), so it wasn't started.\n\n"
+                        L"Update it in HoYoPlay.", game->name, version, game->min_version);
+    }
 
     _snwprintf(patcher, MAX_PATH, L"%ls\\patch\\jadeite.exe", g_self_dir);
     _snwprintf(dir, MAX_PATH, L"%ls\\patch", g_self_dir);
@@ -154,7 +157,8 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
         wchar_t f[MAX_PATH];
         _snwprintf(f, MAX_PATH, L"%ls\\%ls", dir, needed[i]);
         if (!path_is_file(f))
-            return fail(L"%ls is missing, so %ls wasn't started.\n\nReinstall NotHoyo.", f, game->name);
+            return fail(L"%ls is missing, so %ls wasn't started.\n\nRun NotHoyo's installer again to fix this.",
+                        f, game->name);
     }
 
     // The patcher takes [game] [launcher or --] [game args...]
@@ -171,8 +175,11 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
         int block = unix_dialog(g_self_dir, L"A few HoYoverse analytics servers need to be blocked "
                                 L"before the game can run safely.\n\nNotHoyo can block them for you. "
                                 L"macOS will ask for your password.", "note", "Cancel", "Block Them", NULL);
-        if (block != 2)
-            return fail(L"The analytics servers weren't blocked, so %ls wasn't started.", game->name);
+        // Cancel was the player's choice, so there's nothing more to tell them.
+        if (block != 2) {
+            log_msg("the analytics servers weren't blocked, so %ls wasn't started", game->name);
+            return 1;
+        }
         if (!unix_nothoyo(g_self_dir, "hosts", "block", NULL))
             return fail(L"The analytics servers couldn't be blocked, so %ls wasn't started.", game->name);
     }
@@ -223,7 +230,8 @@ static void check_hook(watch_ctx *w, DWORD pid) {
     if (w->hyp[i].hooked) return;
     if (proc_has_module(pid, L"nothoyo_hook.dll")) {
         w->hyp[i].hooked = TRUE;
-        log_msg("the hook is in HoYoPlay (%lu)", pid);
+        log_msg("the hook is in HoYoPlay (%lu), %lu ms after it was first seen", pid,
+                GetTickCount() - w->hyp[i].seen);
     } else if (GetTickCount() - w->hyp[i].seen > HOOK_WAIT_MS) {
         log_msg("HoYoPlay (%lu) is running without the hook", pid);
         w->unhooked = TRUE;
@@ -262,7 +270,7 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     _snwprintf(dll, MAX_PATH, L"%ls\\nothoyo_hook.dll", g_self_dir);
     // Without the hook, Start Game would launch the game unpatched. Don't let that happen.
     if (!path_is_file(dll))
-        return fail(L"%ls is missing, so HoYoPlay wasn't started.\n\nReinstall NotHoyo.", dll);
+        return fail(L"%ls is missing, so HoYoPlay wasn't started.\n\nRun NotHoyo's installer again to fix this.", dll);
 
     log_msg("HoYoPlay at %ls", root);
     // The hook in HoYoPlay sends games back through us, so tell it where we are.
@@ -282,8 +290,8 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
             proc_each(close_visit, (void *)root);
             CloseHandle(p);
             return fail(L"HoYoPlay started without NotHoyo's hook, so NotHoyo closed it. Without the hook, "
-                        L"Start Game would launch games unpatched.\n\nCheck that Enable NotHoyo is on "
-                        L"for this shortcut and that NotProton is up to date.");
+                        L"Start Game would launch games unpatched.\n\nUpdate NotProton, then run NotHoyo's "
+                        L"installer again.");
         }
         BOOL launcher_done = WaitForSingleObject(p, 0) == WAIT_OBJECT_0;
         idle = (w.alive == 0 && launcher_done) ? idle + 1 : 0;
@@ -364,7 +372,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
         const game_info *game = game_from_exe(exe);
         if (!game || _wcsicmp(game->biz, biz) != 0 || !path_is_file(exe))
             game = game_find_installed(root, biz, exe, MAX_PATH);
-        if (!game) return fail(L"Couldn't find %ls installed.", biz);
+        if (!game) {
+            const game_info *known = game_from_biz(biz);
+            return fail(L"Couldn't find %ls installed.\n\nOpen HoYoPlay and check it's installed there.",
+                        known ? known->name : biz);
+        }
 
         // Start Game on ZZZ says whether HoYoPlay's Launch with DX12 is ticked.
         static const wchar_t DX12[] = L"--nothoyo-dx12=";

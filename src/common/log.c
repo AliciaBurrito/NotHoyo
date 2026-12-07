@@ -15,6 +15,15 @@ void log_init(const char *tag) {
     wcscat(dir, L"\\NotHoyo");
     CreateDirectoryW(dir, NULL);
     _snwprintf(g_path, MAX_PATH, L"%ls\\nothoyo.log", dir);
+
+    // Past a megabyte it starts again, keeping the last one as nothoyo.old.log.
+    WIN32_FILE_ATTRIBUTE_DATA info;
+    if (GetFileAttributesExW(g_path, GetFileExInfoStandard, &info)
+        && (info.nFileSizeHigh || info.nFileSizeLow > 1024 * 1024)) {
+        wchar_t old[MAX_PATH];
+        _snwprintf(old, MAX_PATH, L"%ls\\nothoyo.old.log", dir);
+        MoveFileExW(g_path, old, MOVEFILE_REPLACE_EXISTING);
+    }
 }
 
 void log_msg(const char *fmt, ...) {

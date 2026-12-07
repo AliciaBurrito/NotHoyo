@@ -28,6 +28,9 @@ typedef struct {
 // Matches on the file name of a path, case-insensitive. NULL if it isn't one of ours.
 const game_info *game_from_exe(const wchar_t *path);
 
+// The game HoYoPlay knows by this short name, e.g. hkrpg. NULL if it isn't one of ours.
+const game_info *game_from_biz(const wchar_t *biz);
+
 // HoYoPlay's own launcher, either the launcher.exe stub or HYP.exe in a version folder.
 BOOL is_hoyoplay_exe(const wchar_t *path);
 
