@@ -33,4 +33,22 @@ check "blocked by lines of the player's own" nothoyo hosts check
 sed -i '' 's/^127.0.0.1 log-upload.mihoyo.com/10.0.0.9 log-upload.mihoyo.com/' "$hosts"
 fails_ok "a host sent somewhere real isn't blocked" nothoyo hosts check
 
+# With our end line edited away, only our own lines go, and nothing after them.
+printf '127.0.0.1 localhost\n' > "$hosts"
+nothoyo hosts block
+sed -i '' '/^# NotHoyo end$/d' "$hosts"
+printf '0.0.0.0 mine.example\n10.0.0.2 nas\n' >> "$hosts"
+check "unblock without our end line" nothoyo hosts unblock
+same "keeps the player's lines after it" "127.0.0.1 localhost
+0.0.0.0 mine.example
+10.0.0.2 nas" "$(cat "$hosts")"
+
+# A hosts file that's a link stays one.
+printf '127.0.0.1 localhost\n' > "$work/real-hosts"
+rm -f "$hosts"
+ln -s "$work/real-hosts" "$hosts"
+nothoyo hosts block
+nothoyo hosts unblock
+check "a linked hosts file stays a link" test -L "$hosts"
+
 finish

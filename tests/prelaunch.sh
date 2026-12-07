@@ -34,6 +34,13 @@ for f in upload_crash.exe Plugins/crashreport.exe Plugins/vulkan-1.dll; do
   check "puts $f back" test -f "$data/$f" -a ! -f "$data/$f.nothoyo-bak"
 done
 
+# A file an update brought back while it was hidden stays, as the newer copy.
+nothoyo prelaunch "$gi/GenshinImpact.exe" > /dev/null
+echo new > "$data/Plugins/crashreport.exe"
+nothoyo postexit 0 "$gi/GenshinImpact.exe" > /dev/null
+same "an updated file isn't swapped for the hidden one" new "$(cat "$data/Plugins/crashreport.exe")"
+check "and the hidden copy is gone" test ! -e "$data/Plugins/crashreport.exe.nothoyo-bak"
+
 # HDR goes in through the prefix's Wine, which is stood in for here.
 printf '#!/bin/sh\necho "$@" >> "%s"\n' "$work/wine.log" > "$work/wine"
 chmod +x "$work/wine"

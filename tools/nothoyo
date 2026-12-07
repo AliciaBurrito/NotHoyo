@@ -280,7 +280,17 @@ as_admin() {
 }
 
 hosts_cmd() {
-  remove_ours="/usr/bin/sed -i '' '/^# NotHoyo begin\$/,/^# NotHoyo end\$/d' $hosts_file"
+  # Drops our block. If its end line was edited away, only our own lines go, not the rest of the
+  # file. Written back in place, so a hosts file that's a link stays one.
+  ours=" $(printf '%s ' $servers)"
+  # One line, as it goes through AppleScript.
+  prog="\$0 == \\\"# NotHoyo begin\\\" { open = 1; n = 0; next }"
+  prog="$prog open && \$0 == \\\"# NotHoyo end\\\" { open = 0; next }"
+  prog="$prog open { kept[++n] = \$0; next } { print }"
+  prog="$prog END { for (i = 1; i <= n; i++) { split(kept[i], f, \\\" \\\");"
+  prog="$prog if (!((f[1] == \\\"0.0.0.0\\\" || f[1] == \\\"::\\\") && index(ours, \\\" \\\" f[2] \\\" \\\"))) print kept[i] } }"
+  remove_ours="/usr/bin/awk -v ours='$ours' '$prog' $hosts_file > $hosts_file.nothoyo-tmp"
+  remove_ours="$remove_ours && /bin/cat $hosts_file.nothoyo-tmp > $hosts_file; /bin/rm -f $hosts_file.nothoyo-tmp"
   flush="/usr/bin/dscacheutil -flushcache; /usr/bin/killall -HUP mDNSResponder"
   case "$1" in
     check)
@@ -329,6 +339,21 @@ logs_cmd() {
     for log in "$data"/pfx/drive_c/users/*/AppData/Local/NotHoyo/*.log; do
       [ -f "$log" ] && cp "$log" "$out/$label $(basename "$log")"
     done
+  done
+  # Zips like this get posted in public bug reports, so the Mac account's name and the Steam
+  # accounts' numbers are swapped for placeholders.
+  ids=""
+  for d in "$steam"/userdata/*/; do
+    d=$(basename "$d")
+    # Real ones are long, and a short one would match ordinary numbers.
+    case "$d" in (*[!0-9]* | "" | ? | ?? | ??? | ????) continue ;; esac
+    ids="$ids $d $((d + 76561197960265728))"
+  done
+  for f in "$out"/*; do
+    [ -f "$f" ] && ME=$(basename "$HOME") IDS="$ids" /usr/bin/perl -pi -e '
+      s{\Q$ENV{HOME}\E(?=/|$)}{~}g;
+      s{([/\\]Users[/\\])\Q$ENV{ME}\E(?=[/\\]|$)}{${1}you}gi;
+      for my $i (split " ", $ENV{IDS}) { s{(?<![0-9])\Q$i\E(?![0-9])}{steam-user}g }' "$f"
   done
   zip="$HOME/Desktop/NotHoyo logs $(date '+%Y-%m-%d %H.%M').zip"
   (cd "$tmp" && ditto -c -k --norsrc --noextattr --keepParent "NotHoyo logs" "$zip") || { rm -rf "$tmp"; return 1; }
@@ -584,6 +609,15 @@ base_tool() {
     done | sort -k1,1Vr -k2,2 | head -n 1 | cut -d' ' -f2)
 }
 
+# Why HoYoPlay's shortcut wasn't found: a shortcuts file that can't be read, or no shortcut.
+no_hoyoplay() {
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    [ -f "$vdf" ] && ! "$helper" shortcuts "$vdf" > /dev/null 2>&1 \
+      && { echo "Steam's shortcuts file in $(dirname "$vdf") can't be read, so nothing was changed." >&2; return; }
+  done
+  echo "HoYoPlay isn't in Steam yet." >&2
+}
+
 # The Steam user with HoYoPlay's shortcut, and that shortcut's id and exe as Steam has it.
 find_hoyoplay() {
   root=$(cd "$1" 2> /dev/null && pwd -P) || return 1
@@ -668,11 +702,16 @@ added_file() {
 # a game left in HoYoPlay's prefix or games folder that HoYoPlay no longer lists. A game on a
 # drive that isn't plugged in keeps its shortcut.
 plan() {
-  list=$("$helper" shortcuts "$config/shortcuts.vdf")
+  # A shortcuts file that can't be read would look like one with no games in it.
+  if ! list=$("$helper" shortcuts "$config/shortcuts.vdf" 2> /dev/null); then
+    echo "Steam's shortcuts file can't be read, so nothing was changed." >&2
+    return 1
+  fi
   listed=$(installed | while IFS= read -r f; do real "$f"; done)
   added=$(cat "$(added_file)" 2> /dev/null)
   ours=""
   gone=""
+  gone_list=""
   stale=""
   # A here-document, since a pipe would run the loop in a subshell and lose what it found.
   while IFS='	' read -r id exe opts; do
@@ -680,8 +719,9 @@ plan() {
     game "${exe##*/}"
     case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     if [ ! -f "$exe" ]; then
-      unplugged "$exe" || gone="$gone$id
-"
+      unplugged "$exe" || { gone="$gone$id
+"; gone_list="$gone_list$id	$exe
+"; }
       continue
     fi
     r=$(real "$exe")
@@ -693,8 +733,9 @@ plan() {
     if have_registry; then
       case "$exe" in
         ("$games"/* | "${pfx:-/nonexistent}"/*)
-          printf '%s\n' "$listed" | grep -Fxq "$r" || gone="$gone$id
-" ;;
+          printf '%s\n' "$listed" | grep -Fxq "$r" || { gone="$gone$id
+"; gone_list="$gone_list$id	$exe
+"; } ;;
       esac
     fi
   done <<EOF
@@ -716,6 +757,23 @@ $r"
     missing="$missing$f
 "
   done
+}
+
+# A game HoYoPlay moved to another folder or drive keeps its shortcut, and with it its prefix and
+# settings, when it's the only one of its kind that moved. Returns 1 if any did.
+follow_moves() {
+  moved=""
+  for x in $exes; do
+    old=$(printf '%s' "$gone_list" | awk -F '\t' -v x="/$x" 'substr($2, length($2) - length(x) + 1) == x')
+    new=$(printf '%s' "$missing" | awk -v x="/$x" 'substr($0, length($0) - length(x) + 1) == x')
+    [ "$(printf '%s\n' "$old" | grep -c .)" = 1 ] && [ "$(printf '%s\n' "$new" | grep -c .)" = 1 ] || continue
+    id=${old%%	*}
+    game "$x"
+    "$helper" set-shortcut "$config/shortcuts.vdf" "$id" Exe "\"$new\"" \
+      && "$helper" set-shortcut "$config/shortcuts.vdf" "$id" StartDir "\"$(dirname "$new")\"" \
+      && echo "$name moved to $(dirname "$new"), and its shortcut followed." && moved=1
+  done
+  [ -z "$moved" ]
 }
 
 # Notes which games have NotHoyo's shortcuts, so one uninstalled and installed again gets its shortcut
@@ -817,9 +875,10 @@ locked() {
 
 apply() {
   mark_installed
-  plan
+  plan || return 1
   base_tool
   [ -n "$gone$missing$stale" ] && cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
+  follow_moves || plan
 
   for id in $gone; do
     "$helper" remove-shortcut "$config/shortcuts.vdf" "$id" \
@@ -853,8 +912,7 @@ apply() {
       && echo "$name's tool isn't installed anymore, so it now uses $t."
   done
 
-  plan
-  remember_added
+  plan && remember_added
 
   if [ ! -f "$config/grid/${hoyo_id}p.png" ] && game launcher.exe; then
     art "$hoyo_id"
@@ -906,21 +964,21 @@ sync_cmd() {
   case "$1" in
     apply)
       steam_running && { echo "Steam is open, so nothing was changed." >&2; return 1; }
-      find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; return 1; }
+      find_hoyoplay "$2" || { no_hoyoplay; return 1; }
       locked apply ;;
     repair)
       steam_running && { echo "Steam is open, so nothing was changed." >&2; return 1; }
-      find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; return 1; }
+      find_hoyoplay "$2" || { no_hoyoplay; return 1; }
       locked repair ;;
     check)
       find_hoyoplay "$2" || return 1
       mark_installed
-      plan
+      plan || return 0
       [ -z "$gone$missing$stale" ] ;;
     later)
       find_hoyoplay "$2" || return 0
       mark_installed
-      plan
+      plan || return 0
       [ -n "$gone$missing$stale" ] || return 0
       kill -0 "$(cat "$lock" 2> /dev/null)" 2> /dev/null && return 0
       sync_detach when-closed "$2" ;;
@@ -1044,8 +1102,13 @@ postexit() {
   fi
   game_files "$2"
   for f in $hidden; do
-    [ -f "$data/$f.nothoyo-bak" ] && mv "$data/$f.nothoyo-bak" "$data/$f" \
-      && echo "nothoyo: restored $f"
+    [ -f "$data/$f.nothoyo-bak" ] || continue
+    # An update or repair since it was hidden brought it back, and that copy is the newer one.
+    if [ -e "$data/$f" ]; then
+      rm -f "$data/$f.nothoyo-bak" && echo "nothoyo: $f came back meanwhile, so the hidden copy was dropped"
+    else
+      mv "$data/$f.nothoyo-bak" "$data/$f" && echo "nothoyo: restored $f"
+    fi
   done
   update_cmd offer
   return 0

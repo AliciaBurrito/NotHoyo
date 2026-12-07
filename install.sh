@@ -8,7 +8,8 @@
 #   install.sh --repair        put NotHoyo's Steam shortcuts back to their default options, and
 #                              add back games you removed from Steam
 #   install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a bug report
-#   install.sh --uninstall     remove NotHoyo, keeping your games, prefixes and Steam shortcuts
+#   install.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and offering to
+#                              remove its Steam shortcuts
 #
 # Run it again to update NotHoyo, or to put it back after NotProton reinstalls itself.
 
@@ -91,11 +92,43 @@ if [ "$uninstall" = 1 ]; then
     ask_no "Stop blocking HoYoverse's analytics servers too? You'll be asked for your password." \
       && { sh "$plugins/nothoyo/nothoyo" hosts unblock || say "They're still blocked."; }
   fi
+  # Shortcuts with a NotHoyo row on, for every Steam account, read before the Steam helper is removed.
+  helper="$plugins/nothoyo/nothoyo-steam"
+  : > "$tmp/ours"
+  if [ -x "$helper" ]; then
+    for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+      [ -f "$vdf" ] || continue
+      "$helper" shortcuts "$vdf" 2> /dev/null | awk -F '\t' -v vdf="$vdf" \
+        '(" " $3 " ") ~ / NOTPROTON_NOTHOYO_[A-Z0-9_]+=1 / { print vdf "\t" $1 "\t" $3 }'
+    done > "$tmp/ours"
+  fi
+  kept=0
+  if [ -s "$tmp/ours" ]; then
+    say "$(grep -c . "$tmp/ours") of your Steam shortcuts use NotHoyo."
+    if ! ask_no "Remove them from Steam too? Their games and prefixes stay."; then
+      kept=1
+    elif pgrep -x steam_osx > /dev/null; then
+      say "Steam is open, so they were kept. Close Steam, then run this again to remove them."
+      exit 1
+    else
+      while IFS='	' read -r vdf id opts; do
+        grid="$(dirname "$vdf")/grid"
+        "$helper" remove-shortcut "$vdf" "$id" \
+          && rm -f "$grid/${id}p.png" "$grid/${id}_hero.png" "$grid/${id}_logo.png" "$grid/${id}.png"
+      done < "$tmp/ours"
+    fi
+  fi
   # The conf goes first, so NotProton never sees it without its files.
   rm -f "$plugins/nothoyo.conf"
   rm -rf "$plugins/nothoyo" "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo"
-  say "NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts are kept,"
-  say "but they'll start without NotHoyo now."
+  if [ "$kept" = 1 ]; then
+    say "NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts are kept,"
+    say "but they'll start without NotHoyo now."
+    awk -F '\t' '(" " $3 " ") ~ / NOTPROTON_NOTHOYO_STARRAIL=1 / { found = 1 } END { exit !found }' "$tmp/ours" \
+      && say "Star Rail won't start properly without NotHoyo, so remove its shortcut or install NotHoyo again."
+  else
+    say "NotHoyo is uninstalled. Your games and their prefixes are kept."
+  fi
   exit 0
 fi
 [ -d "$support/notproton" ] || die "NotProton isn't installed yet. Install it first, then run this again."

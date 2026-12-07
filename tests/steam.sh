@@ -123,7 +123,13 @@ cp "$work/once.vdf" "$work/twice.vdf"
 "$steam" set-tool "$work/twice.vdf" 3000000002 np-ros
 check "setting a tool again changes nothing" cmp -s "$work/once.vdf" "$work/twice.vdf"
 
+# A Steam that's never had a tool picked gets its tool settings made.
+printf '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"Other"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n' > "$work/fresh.vdf"
+check "set a tool with no tool settings yet" "$steam" set-tool "$work/fresh.vdf" 3000000002 np-ros
+same "and read it back" np-ros "$("$steam" tool-of "$work/fresh.vdf" 3000000002)"
+check "keeping the rest" grep -q '"Other"' "$work/fresh.vdf"
+
 printf '"InstallConfigStore"\n{\n}\n' > "$work/bare.vdf"
-fails_ok "no tool settings yet" sh -c '"$1" set-tool "$2" 1 np 2> /dev/null' - "$steam" "$work/bare.vdf"
+fails_ok "a config.vdf without Steam's settings" sh -c '"$1" set-tool "$2" 1 np 2> /dev/null' - "$steam" "$work/bare.vdf"
 
 finish

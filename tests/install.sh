@@ -90,7 +90,12 @@ check "--logs" installer --logs
 check "makes a zip on the Desktop" sh -c 'ls "$1"/*.zip > /dev/null 2>&1' - "$home/Desktop"
 
 mkdir -p "$support/NotHoyo"
+"$root/build/nothoyo-steam" add-shortcut "$config/shortcuts.vdf" 3000000002 "Honkai: Star Rail" \
+  "$work/StarRail.exe" "$work" "NOTPROTON_NOTHOYO_STARRAIL=1 %command%"
+cp "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
 check "--uninstall" installer --uninstall
+check "counts NotHoyo's shortcuts" grep -q "2 of your Steam shortcuts use NotHoyo" "$work/out"
+check "and warns about Star Rail's" grep -q "Star Rail won't start properly without NotHoyo" "$work/out"
 check "removes the plugin" test ! -e "$plugins/nothoyo" -a ! -e "$plugins/nothoyo.conf"
 check "and what NotHoyo remembered" test ! -e "$support/NotHoyo"
 check "but keeps the shortcuts" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"

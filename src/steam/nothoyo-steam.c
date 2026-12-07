@@ -450,11 +450,39 @@ static int tool_of(const char *vdf, const char *appid) {
     return 0;
 }
 
+// A Steam that's never had a compatibility tool picked has no CompatToolMapping yet, so it goes
+// in under InstallConfigStore > Software > Valve > Steam. Returns its "{" line, or -1.
+static int add_mapping(lines_t *l) {
+    for (int i = 0, depth = 0; i + 1 < l->count; i++) {
+        const char *t = trimmed(l->line[i]);
+        if (!strcmp(t, "{")) { depth++; continue; }
+        if (!strcmp(t, "}")) { depth--; continue; }
+        if (depth != 3 || strcasecmp(t, "\"Steam\"") || strcmp(trimmed(l->line[i + 1]), "{")) continue;
+        size_t n = strcspn(l->line[i + 1], "{");
+        if (n > 60) n = 60;
+        char *add[3];
+        const char *text[3] = { "\"CompatToolMapping\"", "{", "}" };
+        for (int k = 0; k < 3; k++) {
+            add[k] = malloc(n + 2 + strlen(text[k]));
+            if (!add[k]) return -1;
+            sprintf(add[k], "%.*s\t%s", (int)n, l->line[i + 1], text[k]);
+        }
+        l->line = realloc(l->line, sizeof *l->line * (size_t)(l->count + 3));
+        if (!l->line) return -1;
+        memmove(l->line + i + 5, l->line + i + 2, sizeof *l->line * (size_t)(l->count - i - 2));
+        for (int k = 0; k < 3; k++) l->line[i + 2 + k] = add[k];
+        l->count += 3;
+        return i + 3;
+    }
+    return -1;
+}
+
 static int set_tool(const char *vdf, const char *appid, const char *tool) {
     lines_t l;
     if (!read_lines(vdf, &l)) return fail("couldn't read config.vdf");
     int open = mapping_open(&l);
-    if (open < 0) return fail("config.vdf has no compatibility tool settings yet");
+    if (open < 0) open = add_mapping(&l);
+    if (open < 0) return fail("config.vdf isn't in a format this reads");
 
     // Drop an entry left by an earlier run.
     char want[64];

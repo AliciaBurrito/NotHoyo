@@ -72,6 +72,7 @@ registry() {
         zzz) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\nap_global] 1\n"GameInstallPath"="D:/Games/ZZZ"\n\n' ;;
         hi3g) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\bh3_globalglb_official] 1\n"GameInstallPath"="C:\\\\Program Files\\\\HoYoPlay\\\\games\\\\HI3 Global"\n\n' ;;
         hi3s) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\bh3_globaloverseas_official] 1\n"GameInstallPath"="C:\\\\Program Files\\\\HoYoPlay\\\\games\\\\HI3 SEA"\n\n' ;;
+        pp2) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\hyg_global] 1\n"GameInstallPath"="E:/Moved PP"\n\n' ;;
         pp) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\hyg_global] 1\n"GameInstallPath"="E:/PP"\n\n' ;;
       esac
     done
@@ -202,17 +203,44 @@ same "and ZZZ, with NotHoyo off, is left alone" notproton-fex-rosetta-0 "$(tool_
 check "and it says what moved" grep -q "Honkai Impact 3rd's tool isn't installed anymore" "$work/stale.log"
 check "then nothing's left to do" nothoyo sync check "$hyp"
 
+# A game HoYoPlay moved keeps its shortcut, and with it its prefix and settings.
+pp_id=$(id_of "$pp")
+moved="$NOTHOYO_VOLUMES/Ext/Moved PP/PetitPlanet.exe"
+mkdir -p "$(dirname "$moved")"
+mv "$pp" "$moved"
+registry zzz pp2 hi3g hi3s
+nothoyo sync apply "$hyp" > "$work/moved.log"
+check "a moved game had a shortcut to begin with" test -n "$pp_id"
+same "keeps it" "$pp_id" "$(id_of "$moved")"
+same "and its old path is gone" "" "$(id_of "$pp")"
+check "and it says so" grep -q "Petit Planet moved to" "$work/moved.log"
+check "then nothing's left to do" nothoyo sync check "$hyp"
+
+# A shortcuts file that can't be read is left as it is, backup included.
+cp "$vdf" "$work/good.vdf"
+cp "$vdf.before-nothoyo-sync" "$work/backup.vdf"
+head -c 40 "$work/good.vdf" > "$vdf"
+fails_ok "apply with a broken shortcuts file" sh -c 'sh "$1" sync apply "$2" 2> "$3"' - "$work/bin/nothoyo" "$hyp" "$work/broken.log"
+check "says why" grep -q "can't be read" "$work/broken.log"
+check "and keeps the backup" cmp -s "$vdf.before-nothoyo-sync" "$work/backup.vdf"
+cp "$work/good.vdf" "$vdf"
+
 # The logs zip, with Finder's reveal stubbed out.
 mkdir -p "$work/fakebin" "$HOME/Desktop" "$(dirname "$pfx")/pfx/drive_c/users/me/AppData/Local/NotHoyo" \
   "$HOME/Library/Logs/NotHoyo"
 printf '#!/bin/sh\n' > "$work/fakebin/open"
 chmod +x "$work/fakebin/open"
-echo hello > "$pfx/drive_c/users/me/AppData/Local/NotHoyo/nothoyo.log"
+mkdir -p "$steam/userdata/12345678"
+printf 'hello\n%s/Library 12345678 76561197972611406 Z:\\Users\\%s\\x\n' "$HOME" "$(basename "$HOME")" \
+  > "$pfx/drive_c/users/me/AppData/Local/NotHoyo/nothoyo.log"
 echo synced > "$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 PATH="$work/fakebin:$PATH" sh "$work/bin/nothoyo" logs > /dev/null
 zip=$(ls "$HOME/Desktop/"*.zip 2> /dev/null | head -n 1)
 check "logs makes a zip on the Desktop" test -f "$zip"
 same "with each prefix's log and the sync log" "NotHoyo logs/3000000001 launcher nothoyo.log
 NotHoyo logs/nothoyo-sync.log" "$(unzip -Z1 "$zip" 2> /dev/null | grep '\.log$' | sort)"
+same "with the Mac account's name and Steam's numbers left out" \
+  "~/Library steam-user steam-user Z:\\Users\\you\\x" \
+  "$(unzip -p "$zip" "NotHoyo logs/3000000001 launcher nothoyo.log" | sed -n 2p)"
 
 finish
