@@ -9,7 +9,7 @@ PLUGINS     := $(HOME)/Library/Application Support/notproton/plugins
 INSTALL_DIR := $(PLUGINS)/nothoyo
 PATCH_DIR ?=
 
-all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam
+all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam $(BUILD)/libgstnothoyo.dylib
 
 $(BUILD)/nothoyo.exe: src/launcher/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) -lshell32 $(LDFLAGS)
@@ -20,6 +20,38 @@ $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 # The Steam helper runs on the Mac, on either kind of chip, for the installer and the scripts.
 $(BUILD)/nothoyo-steam: src/steam/nothoyo-steam.c | $(BUILD)
 	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o $@ $<
+
+# The cutscene fix. Old headers and no links, so it works with any runner's GStreamer.
+GST_VER    := 1.20.7
+GST_SHA256 := 1757184a07b9703219e8b1961f81cb1dd64320d147fc045ac8eb499efbea79be
+GST_INC    := $(BUILD)/gst-include
+GLIB_CFLAGS = $(shell pkg-config --cflags-only-I glib-2.0) \
+	-DGLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_56 -DGLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_56
+
+$(BUILD)/libgstnothoyo.dylib: src/gst/nothoyo-gst.c VERSION $(GST_INC)/gst/gstversion.h | $(BUILD)
+	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -dynamiclib \
+	  -fvisibility=hidden -I$(GST_INC) $(GLIB_CFLAGS) -DNH_VERSION='"$(shell cat VERSION)"' \
+	  -Wl,-undefined,dynamic_lookup -o $@ $<
+
+# meson wants a newer bison than macOS has, so the generated headers are done by hand.
+$(GST_INC)/gst/gstversion.h: | $(BUILD)
+	rm -rf $(BUILD)/gst-src $(GST_INC) && mkdir -p $(BUILD)/gst-src $(GST_INC)/gst
+	curl -fsSL -o $(BUILD)/gst-src/gst.tar.xz \
+	  https://gstreamer.freedesktop.org/src/gstreamer/gstreamer-$(GST_VER).tar.xz
+	echo "$(GST_SHA256)  $(BUILD)/gst-src/gst.tar.xz" | shasum -a 256 -c -s
+	tar -xf $(BUILD)/gst-src/gst.tar.xz -C $(BUILD)/gst-src
+	set -e; g=$(BUILD)/gst-src/gstreamer-$(GST_VER)/gst; \
+	cp $$g/*.h $(GST_INC)/gst/; \
+	sed -e 's/@GST_DISABLE_[A-Z_]*_DEFINE@/0/; s/^0$$//; s/@GSTCONFIG_BUILT_WITH_MSVC@/0/' \
+	  $$g/gstconfig.h.in > $(GST_INC)/gst/gstconfig.h; \
+	awk '/^gst_headers = files\(/,/\)/' $$g/meson.build | grep -o "'[a-z_-]*\.h'" | tr -d "'" \
+	  | sed "s|^|$$g/|" | xargs glib-mkenums \
+	  --fhead '#ifndef __GST_ENUM_TYPES_H__\n#define __GST_ENUM_TYPES_H__\n\n#include <glib-object.h>\n#include <gst/gstconfig.h>\n\nG_BEGIN_DECLS\n' \
+	  --vhead 'GST_API GType @enum_name@_get_type (void);\n#define @ENUMPREFIX@_TYPE_@ENUMSHORT@ (@enum_name@_get_type())\n' \
+	  --ftail '\nG_END_DECLS\n\n#endif\n' > $(GST_INC)/gst/gstenumtypes.h; \
+	v=$(GST_VER); sed -e "s/@GST_VERSION_MAJOR@/$${v%%.*}/; s/@GST_VERSION_MINOR@/$$(echo $$v | cut -d. -f2)/" \
+	  -e "s/@GST_VERSION_MICRO@/$${v##*.}/; s/@GST_VERSION_NANO@/0/" $$g/gstversion.h.in > $@
+	rm -rf $(BUILD)/gst-src
 
 $(BUILD):
 	mkdir -p $@
@@ -33,6 +65,8 @@ dist: all
 	mkdir -p "$(DIST)/plugins/nothoyo"
 	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam \
 	   tools/nothoyo VERSION "$(DIST)/plugins/nothoyo/"
+	mkdir -p "$(DIST)/plugins/nothoyo/gstreamer"
+	cp $(BUILD)/libgstnothoyo.dylib "$(DIST)/plugins/nothoyo/gstreamer/"
 	cp plugin/nothoyo.conf "$(DIST)/plugins/"
 	cp install.sh "$(DIST)/"
 	cd $(BUILD)/dist && ditto -c -k --norsrc --noextattr --keepParent NotHoyo NotHoyo.zip
