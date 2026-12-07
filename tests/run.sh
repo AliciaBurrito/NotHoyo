@@ -17,13 +17,14 @@ x86_64-w64-mingw32-gcc -O2 -municode -mwindows -o "$here/build/fake_hoyo.exe" "$
 
 root="$pfx/drive_c/Program Files/FakeHoYoPlay"
 rm -rf "$root"
-mkdir -p "$root/1.0.0" "$root/games/Star Rail Games"
+mkdir -p "$root/1.0.0" "$root/games/Star Rail Games" "$root/games/ZenlessZoneZero Game"
 printf '[hyp]\nprimary_game=hkrpg_global\n' > "$root/config.ini"
 printf '[General]\ngame_version=4.7.0\n' > "$root/games/Star Rail Games/config.ini"
 cp "$here/build/fake_hoyo.exe" "$root/launcher.exe"
 cp "$here/build/fake_hoyo.exe" "$root/1.0.0/HYP.exe"
 cp "$here/build/fake_hoyo.exe" "$root/1.0.0/HYPWorker.exe"
 cp "$here/build/fake_hoyo.exe" "$root/games/Star Rail Games/StarRail.exe"
+cp "$here/build/fake_hoyo.exe" "$root/games/ZenlessZoneZero Game/ZenlessZoneZero.exe"
 
 # nothoyo.exe looks for the patcher next to itself, so give it an install dir like the real one.
 inst="$pfx/drive_c/nothoyo-test"

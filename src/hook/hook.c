@@ -75,9 +75,13 @@ static wchar_t *reroute(LPCWSTR app, LPCWSTR cmd, LPCWSTR cwd, DWORD flags) {
     if (cwd && !wcschr(exe, L'\\')) _snwprintf(full, MAX_PATH, L"%ls\\%ls", cwd, exe);
     else GetFullPathNameW(exe, MAX_PATH, full, NULL);
 
-    // The game's own shortcut starts it, so HoYoPlay's arguments for it aren't needed.
+    // The game's own shortcut starts it, so HoYoPlay's arguments for it aren't needed, apart
+    // from -use-d3d12, which says whether Launch with DX12 is ticked.
+    const wchar_t *dx12 = L"";
+    if (game->id == GAME_ZZZ && cmd)
+        dx12 = wcsstr(cmd, L"-use-d3d12") ? L" --nothoyo-dx12=on" : L" --nothoyo-dx12=off";
     wchar_t *out = HeapAlloc(GetProcessHeap(), 0, CMDLINE_MAX * sizeof(wchar_t));
-    _snwprintf(out, CMDLINE_MAX, L"\"%ls\" \"%ls\" --nothoyo-game=%ls", g_launcher, full, game->biz);
+    _snwprintf(out, CMDLINE_MAX, L"\"%ls\" \"%ls\" --nothoyo-game=%ls%ls", g_launcher, full, game->biz, dx12);
     out[CMDLINE_MAX - 1] = 0;
     log_msg("HoYoPlay is starting %ls, sending it through nothoyo.exe (flags 0x%lx)", game->name, flags);
     return out;

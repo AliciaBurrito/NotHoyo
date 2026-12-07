@@ -318,6 +318,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
         if (!game || _wcsicmp(game->biz, biz) != 0 || !path_is_file(exe))
             game = game_find_installed(root, biz, exe, MAX_PATH);
         if (!game) return fail(L"Couldn't find %ls installed.", biz);
+
+        // Start Game on ZZZ says whether HoYoPlay's Launch with DX12 is ticked.
+        static const wchar_t DX12[] = L"--nothoyo-dx12=";
+        wchar_t dx12[32];
+        cmdline_first_arg(cmdline_skip_arg(args), dx12, 32);
+        if (_wcsnicmp(dx12, DX12, wcslen(DX12)) == 0) {
+            const char *on = wcscmp(dx12 + wcslen(DX12), L"on") == 0 ? "on" : "off";
+            if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) log_msg("dry run, DX12 %hs", on);
+            else unix_nothoyo(g_self_dir, "dx12", on, NULL);
+        }
         return hand_off(game, exe, root);
     }
 

@@ -9,6 +9,7 @@
 #   nothoyo update check|offer                 newer NotHoyo releases
 #   nothoyo hosts check|block|unblock          the analytics servers in /etc/hosts
 #   nothoyo dialog <message> <stop|caution|note> [button ...]
+#   nothoyo dx12 on|off|get                    Zenless Zone Zero's DX12 choice
 #
 # Paths are Mac ones. Each section has its own notes.
 
@@ -85,6 +86,24 @@ EOF
     place=$((place + 1))
   done
   return 1
+}
+
+
+# --- dx12 ---------------------------------------------------------------------------------
+#
+# Zenless Zone Zero's DX12 choice, as last made with HoYoPlay's Launch with DX12, which is
+# ticked unless the player unticks it. get returns 0 for DX12 and 1 for DX11.
+
+dx12_file="$HOME/Library/Application Support/NotHoyo/zzz-dx12"
+
+dx12_cmd() {
+  case "$1" in
+    on|off) mkdir -p "$(dirname "$dx12_file")" && echo "$1" > "$dx12_file" ;;
+    get) [ "$(cat "$dx12_file" 2> /dev/null)" != off ] ;;
+    *)
+      echo "usage: nothoyo dx12 on|off|get" >&2
+      return 2 ;;
+  esac
 }
 
 
@@ -714,7 +733,8 @@ case "$cmd" in
   update) update_cmd "$@" ;;
   hosts) hosts_cmd "$@" ;;
   dialog) dialog "$@" ;;
+  dx12) dx12_cmd "$@" ;;
   *)
-    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|dialog ..." >&2
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|dialog|dx12 ..." >&2
     exit 2 ;;
 esac

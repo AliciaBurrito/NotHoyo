@@ -33,9 +33,9 @@ static void wait_child(HANDLE p) {
 static void start_with(BOOL (WINAPI *create)(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES,
                                              LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID,
                                              LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION),
-                       const wchar_t *game, const char *how) {
+                       const wchar_t *game, const char *how, const wchar_t *args) {
     wchar_t cmd[1024];
-    _snwprintf(cmd, 1024, L"\"%ls\" -test-arg 1", game);
+    _snwprintf(cmd, 1024, L"\"%ls\" %ls", game, args);
     STARTUPINFOW si = { .cb = sizeof(si) };
     PROCESS_INFORMATION pi;
     say("starting game via %s", how);
@@ -110,16 +110,23 @@ static void be_hyp(void) {
     ask_worker("dx12_gpu_list");
     ask_worker("dx_feature_level");
 
-    start_with(CreateProcessW, game, "static import");
+    start_with(CreateProcessW, game, "static import", L"-test-arg 1");
 
     typeof(CreateProcessW) *dyn = (void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "CreateProcessW");
-    start_with(dyn, game, "GetProcAddress");
+    start_with(dyn, game, "GetProcAddress", L"-test-arg 1");
 
     say("starting game via ShellExecuteExW");
     SHELLEXECUTEINFOW sei = { .cbSize = sizeof(sei), .fMask = SEE_MASK_NOCLOSEPROCESS,
                               .lpFile = game, .lpParameters = L"-test-arg 2", .nShow = SW_SHOW };
     if (ShellExecuteExW(&sei) && sei.hProcess) wait_child(sei.hProcess);
     else say("  failed %lu", GetLastError());
+
+    // ZZZ, with Launch with DX12 ticked and then not.
+    wchar_t zzz[MAX_PATH];
+    _snwprintf(zzz, MAX_PATH, L"%ls\\..\\games\\ZenlessZoneZero Game\\ZenlessZoneZero.exe", g_dir);
+    GetFullPathNameW(zzz, MAX_PATH, zzz, NULL);
+    start_with(CreateProcessW, zzz, "DX12 ticked", L"-use-d3d12");
+    start_with(CreateProcessW, zzz, "DX12 unticked", L"");
 }
 
 static void be_launcher(void) {
