@@ -1,0 +1,99 @@
+#!/bin/sh
+# Checks install.sh against a made-up home folder with NotProton and Steam, using this build's
+# release files and a stand-in patch, so nothing is downloaded and nothing real changes.
+#
+#   tests/install.sh
+set -u
+suite=install
+. "$(dirname "$0")/lib.sh"
+
+make -C "$root" -s dist > /dev/null || exit 1
+release="$root/build/dist/NotHoyo"
+
+# A home with NotProton, and the analytics servers already blocked in a hosts file of our own,
+# so nothing asks for a password.
+home="$work/home"
+support="$home/Library/Application Support"
+plugins="$support/notproton/plugins"
+mkdir -p "$support/notproton" "$home/Desktop" "$work/fakebin"
+touch "$work/hosts"
+export NOTHOYO_HOSTS_FILE="$work/hosts" NOTHOYO_HOSTS_AS=sh
+sh "$root/tools/nothoyo" hosts block
+# Finder isn't opened for --logs.
+printf '#!/bin/sh\n' > "$work/fakebin/open"
+chmod +x "$work/fakebin/open"
+
+# The patch, as a zip like the real one.
+mkdir -p "$work/patch"
+for f in jadeite.exe launcher_payload.dll game_payload.dll LICENSE.txt; do echo "$f" > "$work/patch/$f"; done
+(cd "$work/patch" && ditto -c -k --norsrc --noextattr . "$work/patch.zip")
+sha=$(shasum -a 256 "$work/patch.zip" | cut -d' ' -f1)
+
+installer() {
+  HOME="$home" PATH="$work/fakebin:$PATH" NOTHOYO_PATCH_ZIP="file://$work/patch.zip" \
+    NOTHOYO_PATCH_SHA256="$sha" sh "$release/install.sh" "$@" < /dev/null > "$work/out" 2>&1
+}
+
+echo 1.2.0 > "$support/notproton/dylib.version"
+fails_ok "an older NotProton is turned away" installer --plugin-only
+check "saying why" grep -q "needs NotProton 1.3.0 or newer" "$work/out"
+check "before anything is installed" test ! -e "$plugins/nothoyo"
+
+echo 1.3.0 > "$support/notproton/dylib.version"
+check "install the plugin" installer --plugin-only
+check "saying which version" grep -qx "NotHoyo $(cat "$root/VERSION") is installed." "$work/out"
+check "the conf is there" cmp -s "$plugins/nothoyo.conf" "$root/plugin/nothoyo.conf"
+check "the script is there" cmp -s "$plugins/nothoyo/nothoyo" "$root/tools/nothoyo"
+check "the patch is there" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
+same "and which release it came from" "$sha" "$(cat "$plugins/nothoyo/patch/release-sha256")"
+
+# An update keeps the patch it has, so it doesn't download it again.
+echo stale > "$plugins/nothoyo/stale-file"
+HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \
+  sh "$release/install.sh" --plugin-only < /dev/null > "$work/out" 2>&1
+check "an update" grep -q "is installed" "$work/out"
+check "keeps the patch without downloading it" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
+check "and replaces the old files" test ! -e "$plugins/nothoyo/stale-file"
+same "leaving nothing half done" "nothoyo nothoyo.conf" "$(ls "$plugins" | tr '\n' ' ' | sed 's/ $//')"
+
+# A patch that isn't the expected file is refused, and the install stays as it was.
+echo other > "$plugins/nothoyo/patch/release-sha256"
+HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/patch.zip" NOTHOYO_PATCH_SHA256=0000 \
+  sh "$release/install.sh" --plugin-only < /dev/null > "$work/out" 2>&1
+check "a wrong patch is refused" grep -q "isn't the expected file" "$work/out"
+check "and the install is kept" test -f "$plugins/nothoyo/nothoyo"
+same "with nothing left over" "nothoyo nothoyo.conf" "$(ls "$plugins" | tr '\n' ' ' | sed 's/ $//')"
+echo "$sha" > "$plugins/nothoyo/patch/release-sha256"
+
+# A HoYoPlay shortcut the player renamed is still found, so no second one gets added.
+steam="$support/Steam"
+user=12345
+config="$steam/userdata/$user/config"
+mkdir -p "$config" "$steam/config" "$steam/compatibilitytools.d/notproton-fex-1"
+printf '"users"\n{\n\t"%s"\n\t{\n\t\t"MostRecent"\t\t"1"\n\t}\n}\n' $((76561197960265728 + user)) \
+  > "$steam/config/loginusers.vdf"
+printf '"InstallConfigStore"\n{\n\t"CompatToolMapping"\n\t{\n\t}\n}\n' > "$steam/config/config.vdf"
+printf '#!/bin/sh\n' > "$steam/compatibilitytools.d/notproton-fex-1/run"
+chmod +x "$steam/compatibilitytools.d/notproton-fex-1/run"
+hyp="$steam/steamapps/compatdata/3000000001/pfx/drive_c/Program Files/HoYoPlay"
+mkdir -p "$hyp"
+touch "$hyp/launcher.exe"
+"$root/build/nothoyo-steam" add-shortcut "$config/shortcuts.vdf" 3000000001 "My HoYoverse" \
+  "$hyp/launcher.exe" "$hyp" "NOTPROTON_NOTHOYO_HOYOPLAY=1 %command%"
+cp "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
+check "set up with a renamed HoYoPlay shortcut" installer --yes
+check "finds it" grep -q "You already have a HoYoPlay shortcut" "$work/out"
+check "and leaves Steam's shortcuts alone" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
+
+check "--logs" installer --logs
+check "makes a zip on the Desktop" sh -c 'ls "$1"/*.zip > /dev/null 2>&1' - "$home/Desktop"
+
+mkdir -p "$support/NotHoyo"
+check "--uninstall" installer --uninstall
+check "removes the plugin" test ! -e "$plugins/nothoyo" -a ! -e "$plugins/nothoyo.conf"
+check "and what NotHoyo remembered" test ! -e "$support/NotHoyo"
+check "but keeps the shortcuts" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
+fails_ok "--uninstall again" installer --uninstall
+fails_ok "--logs with nothing installed" installer --logs
+
+finish

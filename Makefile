@@ -91,7 +91,7 @@ uninstall:
 
 # The tests that need nothing but this Mac: no Wine, no Steam and no network. conf.sh needs
 # NotProton's source in Reference/NotProton, and shellcheck runs if it's installed.
-TESTS := steam hypstore games sync dx12 hosts update
+TESTS := steam hypstore games sync dx12 hosts update prelaunch install
 
 test:
 	@for t in $(TESTS); do sh tests/$$t.sh || exit 1; done
