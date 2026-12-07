@@ -17,6 +17,15 @@ here=$(cd "$(dirname "$0")" && pwd)
 helper="$here/nothoyo-steam"
 steam="$HOME/Library/Application Support/Steam"
 
+# Whether Steam is open. Tests say for themselves with NOTHOYO_STEAM_OPEN=0 or 1.
+steam_running() {
+  case "${NOTHOYO_STEAM_OPEN-}" in
+    0) return 1 ;;
+    1) return 0 ;;
+  esac
+  pgrep -x steam_osx > /dev/null
+}
+
 # Runs this script again on its own, so it outlives the game session, without Wine's open files or
 # Steam's environment (a Steam started with it thinks it's set up and quits). Output goes to $1.
 detach() {
@@ -298,7 +307,7 @@ hosts_cmd() {
 open_game() {
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
     id=$("$helper" game-id "$vdf" "$1" 2> /dev/null) || continue
-    pgrep -x steam_osx > /dev/null && { open "steam://rungameid/$id"; return; }
+    steam_running && { open "steam://rungameid/$id"; return; }
     # Just after Steam quits, macOS can still think it's open and hand a link to a Steam that's
     # gone, so start a fresh one with the game.
     open -n -a Steam --args "steam://rungameid/$id"
@@ -387,7 +396,8 @@ update_cmd() {
              && NOTHOYO_ZIP="$releases/download/$tag/NotHoyo.zip" sh "$tmp/install.sh" --plugin-only \
                   > "$tmp/install.log" 2>&1; then
             rm -f "$state/available"
-            /usr/bin/osascript -e "display notification \"Updated to $version.\" with title \"NotHoyo\"" > /dev/null 2>&1
+            [ -n "${NOTHOYO_UPDATE_ANSWER-}" ] \
+              || /usr/bin/osascript -e "display notification \"Updated to $version.\" with title \"NotHoyo\"" > /dev/null 2>&1
           else
             dialog "NotHoyo couldn't update, so it's still $current. Try again later, or run the installer again." caution > /dev/null
           fi
@@ -624,8 +634,9 @@ find_hoyoplay_for() {
 }
 
 # Saves artwork into Steam's grid folder as PNG, whatever it came as, with the wide cover at Steam's
-# 920x430. A failed download leaves Steam's default look.
+# 920x430. A failed download leaves Steam's default look. Tests skip it with NOTHOYO_NO_ART=1.
 art() {
+  [ "${NOTHOYO_NO_ART-}" = 1 ] && return 0
   grid="$config/grid" tmp=$(mktemp -d)
   mkdir -p "$grid"
   if curl -fsSL "$cover" -o "$tmp/c" && curl -fsSL "$hero" -o "$tmp/h" \
@@ -744,11 +755,11 @@ stop_hoyoplay() {
 sync_cmd() {
   case "$1" in
     apply)
-      pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; return 1; }
+      steam_running && { echo "Steam is open, so nothing was changed." >&2; return 1; }
       find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; return 1; }
       locked apply ;;
     repair)
-      pgrep -x steam_osx > /dev/null && { echo "Steam is open, so nothing was changed." >&2; return 1; }
+      steam_running && { echo "Steam is open, so nothing was changed." >&2; return 1; }
       find_hoyoplay "$2" || { echo "HoYoPlay isn't in Steam yet." >&2; return 1; }
       locked repair ;;
     check)
@@ -780,7 +791,7 @@ sync_cmd() {
       echo $$ > "$lock"
       find_hoyoplay "$2" && stop_hoyoplay
       i=0
-      while pgrep -x steam_osx > /dev/null; do
+      while steam_running; do
         # Steam turns a quit down while it still counts HoYoPlay as running, so keep asking.
         [ $((i % 5)) = 0 ] && osascript -e 'quit app "Steam"' > /dev/null 2>&1
         i=$((i + 1))

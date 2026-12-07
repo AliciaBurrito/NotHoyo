@@ -16,8 +16,10 @@ static wchar_t g_self_dir[MAX_PATH];
 static wchar_t g_self_exe[MAX_PATH];
 
 // Dry runs are for the tests, so nothing real gets started and nobody is there to click a dialog.
+// Set but empty doesn't count, as a wrapper passing the variable along may leave it empty.
 static BOOL dry_run(void) {
-    return GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0) != 0;
+    wchar_t value[2];
+    return GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", value, 2) > 0;
 }
 
 static int fail(const wchar_t *fmt, ...) {
