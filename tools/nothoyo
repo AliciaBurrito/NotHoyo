@@ -175,13 +175,12 @@ dx12_cmd() {
       mkdir -p "$dx12_dir" || return 1
       # Still ticked from before Play in DX11, as HoYoPlay hasn't restarted since.
       [ -f "$dx12_dir/zzz-dx12-untick" ] && set -- off
-      rm -f "$dx12_dir/zzz-dx12-declined"
       echo "$1" > "$dx12_dir/zzz-dx12"
       echo "$1" > "$dx12_dir/zzz-dx12-next" ;;
     get)
       [ -f "$dx12_dir/zzz-dx12-untick" ] && return 1
       file="$dx12_dir/zzz-dx12"
-      # Start Game's choice, only for the launch it started, which is well under a few minutes away.
+      # Start Game's choice only counts for the launch it started, which is never minutes away.
       next="$dx12_dir/zzz-dx12-next"
       recent=$(find "$next" -mmin -3 2> /dev/null)
       choice=$(cat "$next" 2> /dev/null)
@@ -433,72 +432,71 @@ exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe BH3.exe Pe
 lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
 sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 
-# Name, plugin row and artwork (cover, background, logo, and for games on Steam its header for
-# the wide cover) for each game's exe: Steam's own for games on Steam, else SteamGridDB's.
+# Everything NotHoyo sets up for a game, by its exe: its name, its plugin row, HoYoPlay's short
+# name for it (what Steam's launch picker passes to nothoyo.exe), its artwork, and what its
+# shortcut starts with. The artwork is Steam's own for games on Steam, else SteamGridDB's. The
+# wide cover is the Steam header, or cut from the background without one.
 game() {
+  wide="" video_fix="" dlss="" rosetta="" backend=dxmt
   case "$1" in
     StarRail.exe)
-      set -- "Honkai: Star Rail" NOTPROTON_NOTHOYO_STARRAIL grid/14219e4acfc4c50d323a47c2a6994299.png \
-        hero/6f61e7cf378ca73c9e07a049dbde7ba3.png logo/804bfd285116c91c935176b2b199894d.png ;;
+      name="Honkai: Star Rail" row=NOTPROTON_NOTHOYO_STARRAIL biz=hkrpg video_fix=1 dlss=1
+      cover=$cdn/grid/14219e4acfc4c50d323a47c2a6994299.png
+      hero=$cdn/hero/6f61e7cf378ca73c9e07a049dbde7ba3.png
+      logo=$cdn/logo/804bfd285116c91c935176b2b199894d.png ;;
     GenshinImpact.exe|YuanShen.exe)
-      set -- "Genshin Impact" NOTPROTON_NOTHOYO_GENSHIN grid/128c4e5468edba9fb15b643d4c71dca2.png \
-        hero/226982ab9123047f22996f01ae642335.png logo/944eefd22dfe99fe7631b8ecc732c7cf.png ;;
+      # A FEX bug freezes it while it loads.
+      name="Genshin Impact" row=NOTPROTON_NOTHOYO_GENSHIN biz=hk4e rosetta=1
+      cover=$cdn/grid/128c4e5468edba9fb15b643d4c71dca2.png
+      hero=$cdn/hero/226982ab9123047f22996f01ae642335.png
+      logo=$cdn/logo/944eefd22dfe99fe7631b8ecc732c7cf.png ;;
     ZenlessZoneZero.exe)
+      # DX12 needs D3DMetal, which needs Rosetta 2.
+      name="Zenless Zone Zero" row=NOTPROTON_NOTHOYO_ZENLESS biz=nap dlss=1 rosetta=1 backend=d3dmetal
       a="$steam_cdn/4162040"
-      set -- "Zenless Zone Zero" NOTPROTON_NOTHOYO_ZENLESS \
-        "$a/bae92fe95e33651e06bf6fdaa877bcf44ac11918/library_capsule_2x.jpg" \
-        "$a/c1b97d591e5c5ccc4e6dccba52bd2119db0d21ac/library_hero_2x.jpg" \
-        "$a/3c36d08a02d5f822dba9f2da44b06e0e98a3fa4d/logo_2x.png" \
-        "$a/be0ca488708c4eda6668b031a99880dfd250de92/header_2x.jpg" ;;
+      cover=$a/bae92fe95e33651e06bf6fdaa877bcf44ac11918/library_capsule_2x.jpg
+      hero=$a/c1b97d591e5c5ccc4e6dccba52bd2119db0d21ac/library_hero_2x.jpg
+      logo=$a/3c36d08a02d5f822dba9f2da44b06e0e98a3fa4d/logo_2x.png
+      wide=$a/be0ca488708c4eda6668b031a99880dfd250de92/header_2x.jpg ;;
     BH3.exe)
+      # The same FEX bug as Genshin.
+      name="Honkai Impact 3rd" row=NOTPROTON_NOTHOYO_HONKAI3 biz=bh3 video_fix=1 rosetta=1
       a="$steam_cdn/1671200"
-      set -- "Honkai Impact 3rd" NOTPROTON_NOTHOYO_HONKAI3 "$a/library_600x900_2x.jpg" \
-        "$a/library_hero_2x.jpg" "$a/logo_2x.png" "$a/header.jpg" ;;
+      cover=$a/library_600x900_2x.jpg hero=$a/library_hero_2x.jpg logo=$a/logo_2x.png wide=$a/header.jpg ;;
     PetitPlanet.exe)
-      set -- "Petit Planet" NOTPROTON_NOTHOYO_PETITPLANET grid/b0b4eb564334d66967173c69e9b31572.png \
-        hero/a38fdf88677c4b3458f109b11838a5c2.png logo/d945f6524dccaaf95dd00ef2280b6c4f.png ;;
+      # It makes threads often, and each one is slow to start under FEX.
+      name="Petit Planet" row=NOTPROTON_NOTHOYO_PETITPLANET biz=hyg video_fix=1 dlss=1 rosetta=1
+      cover=$cdn/grid/b0b4eb564334d66967173c69e9b31572.png
+      hero=$cdn/hero/a38fdf88677c4b3458f109b11838a5c2.png
+      logo=$cdn/logo/d945f6524dccaaf95dd00ef2280b6c4f.png ;;
     launcher.exe)
-      set -- "HoYoPlay" NOTPROTON_NOTHOYO_HOYOPLAY grid/a9fc8e69fb59a5e3edda06e56129b1e6.png \
-        hero/21ad4f972f2471315fb7099e2ab30a53.png logo/69857e4ffd74f3f24ee2966e851720bf.png ;;
+      name="HoYoPlay" row=NOTPROTON_NOTHOYO_HOYOPLAY biz=""
+      cover=$cdn/grid/a9fc8e69fb59a5e3edda06e56129b1e6.png
+      hero=$cdn/hero/21ad4f972f2471315fb7099e2ab30a53.png
+      logo=$cdn/logo/69857e4ffd74f3f24ee2966e851720bf.png ;;
     *) return 1 ;;
   esac
-  name=$1 row=$2 cover=$3 hero=$4 logo=$5 wide=${6-}
-  case "$cover" in (https://*) ;; (*) cover="$cdn/$3" hero="$cdn/$4" logo="$cdn/$5" ;; esac
-  # Rows that start on along with NotHoyo.
+
+  # The rows turned on along with NotHoyo, and the launch options after them.
   on="$row=1"
-  case $row in (NOTPROTON_NOTHOYO_STARRAIL|NOTPROTON_NOTHOYO_HONKAI3|NOTPROTON_NOTHOYO_PETITPLANET) on="$on ${row}_CUTSCENES=1" ;; esac
-  # ZZZ starts in DX12, which needs D3DMetal under Rosetta 2.
-  game_gfx=$gfx
-  [ "$row" != NOTPROTON_NOTHOYO_ZENLESS ] || game_gfx="CX_GRAPHICS_BACKEND=d3dmetal"
-  # DLSS on, for both backends so it stays on if the backend is switched.
-  case $row in
-    NOTPROTON_NOTHOYO_STARRAIL|NOTPROTON_NOTHOYO_ZENLESS|NOTPROTON_NOTHOYO_PETITPLANET)
-      game_gfx="$game_gfx D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1" ;;
-  esac
+  [ -z "$video_fix" ] || on="$on ${row}_CUTSCENES=1"
+  if [ "$backend" = d3dmetal ]; then
+    game_gfx="CX_GRAPHICS_BACKEND=d3dmetal"
+  else
+    game_gfx=$gfx
+  fi
+  # DLSS for both backends, so it stays on if the backend is switched.
+  [ -z "$dlss" ] || game_gfx="$game_gfx D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1"
   [ "$row" = NOTPROTON_NOTHOYO_HOYOPLAY ] || game_gfx="$game_gfx WINEMSYNC=1"
+  return 0
 }
 
-# The tool for this game's shortcut, from HoYoPlay's tool $1.
+# The tool for this game's shortcut, from HoYoPlay's tool $1: its Rosetta 2 version for games
+# that need it.
 game_tool() {
   [ -n "$1" ] || return 0
-  # ZZZ for DX12. Genshin and HI3 hit a FEX bug that freezes them while they load.
-  # Petit Planet makes threads often, and each one is slow to start under FEX.
-  case $row in
-    NOTPROTON_NOTHOYO_ZENLESS|NOTPROTON_NOTHOYO_GENSHIN|NOTPROTON_NOTHOYO_HONKAI3|NOTPROTON_NOTHOYO_PETITPLANET)
-      rosetta_of "$1" && return ;;
-  esac
+  [ -n "$rosetta" ] && rosetta_of "$1" && return
   echo "$1"
-}
-
-# HoYoPlay's short name for a game, as Steam's launch picker passes it to nothoyo.exe.
-biz_of() {
-  case "$1" in
-    StarRail.exe) echo hkrpg ;;
-    GenshinImpact.exe|YuanShen.exe) echo hk4e ;;
-    ZenlessZoneZero.exe) echo nap ;;
-    BH3.exe) echo bh3 ;;
-    PetitPlanet.exe) echo hyg ;;
-  esac
 }
 
 # The Steam user with HoYoPlay's shortcut, and that shortcut's id and exe as Steam has it.
@@ -563,9 +561,9 @@ installed() {
       done
 }
 
-# What's out of step: shortcuts whose game is gone, and installed games without one. Only a
-# shortcut with its game's NotHoyo row on in its launch options counts as one of ours to remove. One
-# for a game in HoYoPlay's prefix or games folder that HoYoPlay doesn't list goes too.
+# What's out of step: shortcuts whose game is gone, and installed games without one. Only
+# shortcuts with their game's NotHoyo row on count as ours to remove, and that includes one for
+# a game left in HoYoPlay's prefix or games folder that HoYoPlay no longer lists.
 plan() {
   list=$("$helper" shortcuts "$config/shortcuts.vdf")
   listed=$(installed | while IFS= read -r f; do real "$f"; done)
@@ -601,12 +599,13 @@ $r"
 mark_installed() {
   marks="$(dirname "$hoyo_exe")/NotHoyo/installed"
   mkdir -p "$marks" 2> /dev/null || return 0
-  have_biz=$(installed | while IFS= read -r f; do biz_of "${f##*/}"; done | sort -u)
-  for b in hkrpg hk4e nap bh3 hyg; do
-    if printf '%s\n' "$have_biz" | grep -qx "$b"; then
-      [ -f "$marks/$b" ] || : > "$marks/$b"
+  have_biz=$(installed | while IFS= read -r f; do game "${f##*/}" && echo "$biz"; done | sort -u)
+  for x in $exes; do
+    game "$x"
+    if printf '%s\n' "$have_biz" | grep -qx "$biz"; then
+      [ -f "$marks/$biz" ] || : > "$marks/$biz"
     else
-      rm -f "$marks/$b"
+      rm -f "$marks/$biz"
     fi
   done
 }
@@ -624,9 +623,8 @@ find_hoyoplay_for() {
   return 1
 }
 
-# Artwork into Steam's grid folder, as PNG whatever it came as. The wide cover is the game's
-# Steam header at Steam's 920x430, or else cut from the background. A download that fails
-# leaves Steam's default look.
+# Saves artwork into Steam's grid folder as PNG, whatever it came as, with the wide cover at Steam's
+# 920x430. A failed download leaves Steam's default look.
 art() {
   grid="$config/grid" tmp=$(mktemp -d)
   mkdir -p "$grid"
@@ -811,13 +809,8 @@ sync_cmd() {
 
 
 # --- prelaunch and postexit ---------------------------------------------------------------
-#
-# NotProton's hooks for Genshin Impact, Zenless Zone Zero, Honkai Impact 3rd and Petit Planet. For
-# Genshin and Zenless they put the game's own HoYoKProtect.sys in system32 and hide a few files
-# while the game runs, and for Genshin they can also turn on the game's own HDR mode. The others
-# need neither, so for them they only look for NotHoyo updates. Before HoYoPlay, prelaunch can untick its DX12
-# box, and after it, postexit syncs its games. WINEPREFIX, WINELOADER and WINESERVER are in the
-# environment.
+# NotProton runs these around HoYoPlay and every game but Star Rail. WINEPREFIX, WINELOADER and
+# WINESERVER are set.
 
 # The game's folders, whether it needs its driver in system32, and the files hidden while it
 # runs, under its *_Data folder.
@@ -837,11 +830,11 @@ game_files() {
 
 prelaunch() {
   [ -n "$1" ] || { echo "nothoyo: no game path" >&2; return 2; }
-  case "${1##*/}" in
-    # HoYoPlay hasn't opened its storage yet, so a Play in DX11 can untick its box.
-    launcher.exe) dx12_cmd untick "${WINEPREFIX-}"; return 0 ;;
-    StarRail.exe) return 0 ;;
-  esac
+  # HoYoPlay hasn't opened its storage yet, so a Play in DX11 can untick its box.
+  if [ "${1##*/}" = launcher.exe ]; then
+    dx12_cmd untick "${WINEPREFIX-}"
+    return 0
+  fi
   game_files "$1"
   update_cmd check
   sys32="$WINEPREFIX/drive_c/windows/system32"
@@ -873,14 +866,12 @@ prelaunch() {
 
 postexit() {
   [ -n "$2" ] || { echo "nothoyo: no game path" >&2; return 2; }
-  case "${2##*/}" in
-    # HoYoPlay's session, however it ended, even by Steam's Stop. Its Wine session is over by now,
-    # so the registry is on disk. Games installed or uninstalled meanwhile join or leave the
-    # picker, and their shortcuts are sorted once Steam next quits.
-    launcher.exe) sync_cmd later "$(dirname "$2")"; return 0 ;;
-    # Star Rail shares HoYoPlay's row, and nothoyo.exe offers its updates.
-    StarRail.exe) return 0 ;;
-  esac
+  # However HoYoPlay's session ended, its registry is on disk by now. Installed or removed games join or
+  # leave the picker, and their shortcuts are sorted once Steam next quits.
+  if [ "${2##*/}" = launcher.exe ]; then
+    sync_cmd later "$(dirname "$2")"
+    return 0
+  fi
   game_files "$2"
   for f in $hidden; do
     [ -f "$data/$f.nothoyo-bak" ] && mv "$data/$f.nothoyo-bak" "$data/$f" \

@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#define CMDLINE_MAX 32768
+
 // Just enough parsing for exe paths. No backslash escapes, paths don't need them.
 
 // Points just past the first argument and the spaces after it.

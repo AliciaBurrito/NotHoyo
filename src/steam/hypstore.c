@@ -422,8 +422,10 @@ static int to_text(const bytes_t *v, text_t *t) {
     return 1;
 }
 
-static size_t ws(const text_t *t, size_t i) {
-    while (i < t->n && (t->u[i] == ' ' || t->u[i] == '\t' || t->u[i] == '\n' || t->u[i] == '\r')) i++;
+static int is_space(uint16_t c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
+
+static size_t skip_space(const text_t *t, size_t i) {
+    while (i < t->n && is_space(t->u[i])) i++;
     return i;
 }
 
@@ -470,15 +472,15 @@ static int key_is(const text_t *t, size_t i, size_t end, const char *want, int p
 
 // Finds key `want` in the object starting at `obj`: its value's span, or the object's closing brace.
 static int find_key(const text_t *t, size_t obj, const char *want, int prefix, size_t *vs, size_t *ve, size_t *brace) {
-    size_t i = ws(t, obj);
+    size_t i = skip_space(t, obj);
     if (i >= t->n || t->u[i] != '{') return 0;
-    i = ws(t, i + 1);
+    i = skip_space(t, i + 1);
     while (i < t->n && t->u[i] != '}') {
         size_t kend = str_end(t, i);
         if (!kend) return 0;
-        size_t v = ws(t, kend);
+        size_t v = skip_space(t, kend);
         if (v >= t->n || t->u[v] != ':') return 0;
-        v = ws(t, v + 1);
+        v = skip_space(t, v + 1);
         size_t e = value_end(t, v);
         if (!e) return 0;
         if (key_is(t, i, kend, want, prefix)) {
@@ -486,8 +488,8 @@ static int find_key(const text_t *t, size_t obj, const char *want, int prefix, s
             *ve = e;
             return 2;
         }
-        i = ws(t, e);
-        if (i < t->n && t->u[i] == ',') i = ws(t, i + 1);
+        i = skip_space(t, e);
+        if (i < t->n && t->u[i] == ',') i = skip_space(t, i + 1);
     }
     if (i >= t->n) return 0;
     *brace = i;
@@ -495,7 +497,7 @@ static int find_key(const text_t *t, size_t obj, const char *want, int prefix, s
 }
 
 static int literal(const text_t *t, size_t s, size_t e, const char *want) {
-    while (e > s && (t->u[e - 1] == ' ' || t->u[e - 1] == '\n' || t->u[e - 1] == '\r' || t->u[e - 1] == '\t')) e--;
+    while (e > s && is_space(t->u[e - 1])) e--;
     size_t n = strlen(want);
     if (e - s != n) return 0;
     for (size_t k = 0; k < n; k++)
@@ -567,7 +569,7 @@ int set_dx12_choice(const char *dir, int on) {
         to = ve;
     } else if (found == 1) {
         size_t before = brace;
-        while (before > s && (t.u[before - 1] == ' ' || t.u[before - 1] == '\n' || t.u[before - 1] == '\r')) before--;
+        while (before > s && is_space(t.u[before - 1])) before--;
         snprintf(add, sizeof add, "%s\"userSelectedDX12\":%s", t.u[before - 1] == '{' ? "" : ",", lit);
         from = to = brace;
     } else {

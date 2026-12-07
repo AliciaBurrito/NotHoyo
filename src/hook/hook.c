@@ -10,8 +10,6 @@
 #include <winternl.h>
 #include <wchar.h>
 
-#define CMDLINE_MAX 32768
-
 typedef BOOL (WINAPI *create_process_w_fn)(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES,
                                            LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID, LPCWSTR,
                                            LPSTARTUPINFOW, LPPROCESS_INFORMATION);

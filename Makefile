@@ -11,8 +11,8 @@ PATCH_DIR ?=
 
 all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam $(BUILD)/libgstnothoyo.dylib
 
-$(BUILD)/nothoyo.exe: src/launcher/*.c src/common/*.c src/common/*.h | $(BUILD)
-	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) -lshell32 $(LDFLAGS)
+$(BUILD)/nothoyo.exe: src/launcher/*.c src/launcher/*.h src/common/*.c src/common/*.h | $(BUILD)
+	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) $(LDFLAGS)
 
 $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -shared -o $@ src/hook/*.c $(COMMON) $(LDFLAGS)

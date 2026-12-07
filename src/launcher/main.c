@@ -4,7 +4,6 @@
 #include "cmdline.h"
 #include "fps.h"
 #include "games.h"
-#include "hosts.h"
 #include "log.h"
 #include "paths.h"
 #include "process.h"
@@ -13,10 +12,13 @@
 #include <stdio.h>
 #include <wchar.h>
 
-#define CMDLINE_MAX 32768
-
 static wchar_t g_self_dir[MAX_PATH];
 static wchar_t g_self_exe[MAX_PATH];
+
+// Dry runs are for the tests, so nothing real gets started and nobody is there to click a dialog.
+static BOOL dry_run(void) {
+    return GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0) != 0;
+}
 
 static int fail(const wchar_t *fmt, ...) {
     wchar_t msg[1024];
@@ -27,13 +29,24 @@ static int fail(const wchar_t *fmt, ...) {
     msg[1023] = 0;
 
     log_msg("refusing to launch: %ls", msg);
-    // Dry runs are the tests, so there's nobody to click the dialog.
-    if (!GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0))
-        unix_dialog(g_self_dir, msg, "stop", NULL, NULL, NULL);
+    if (!dry_run()) unix_dialog(g_self_dir, msg, "stop", NULL, NULL, NULL);
     return 1;
 }
 
-static void update(const char *verb);
+static BOOL find_other_self(DWORD pid, const wchar_t *image, void *ctx) {
+    if (pid == GetCurrentProcessId() || _wcsicmp(image, g_self_exe) != 0) return TRUE;
+    *(BOOL *)ctx = TRUE;
+    return FALSE;
+}
+
+// Quietly checks for a newer NotHoyo as a launch starts, and asks about it once it's over. Skipped
+// if another nothoyo.exe is running, since then HoYoPlay's Start Game started this one.
+static void update(const char *verb) {
+    BOOL nested = FALSE;
+    if (dry_run()) return;
+    proc_each(find_other_self, &nested);
+    if (!nested) unix_nothoyo(g_self_dir, "update", verb, NULL);
+}
 
 static int wait_and_exit(HANDLE p) {
     DWORD code = 0;
@@ -146,23 +159,23 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
     if (*args) _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" \"%ls\" -- %ls", patcher, exe, args);
     else       _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" \"%ls\"", patcher, exe);
 
-    // For testing the plumbing against a fake game without involving the patcher.
-    if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) {
+    if (dry_run()) {
         log_msg("dry run, would have run %ls", cmd);
         return run_plain(exe, args);
     }
 
-    if (!hosts_blocked(g_self_dir)) {
+    // The analytics servers are blocked in the Mac's /etc/hosts, which `nothoyo hosts` looks after.
+    if (!unix_nothoyo(g_self_dir, "hosts", "check", NULL)) {
         int block = unix_dialog(g_self_dir, L"A few HoYoverse analytics servers need to be blocked "
                                 L"before the game can run safely.\n\nNotHoyo can block them for you. "
                                 L"macOS will ask for your password.", "note", "Cancel", "Block Them", NULL);
         if (block != 2)
             return fail(L"The analytics servers weren't blocked, so %ls wasn't started.", game->name);
-        if (!hosts_block(g_self_dir))
+        if (!unix_nothoyo(g_self_dir, "hosts", "block", NULL))
             return fail(L"The analytics servers couldn't be blocked, so %ls wasn't started.", game->name);
     }
 
-    fps_apply(game);
+    fps_apply();
 
     // The patcher is a console program, so keep Wine from opening a console window for it.
     HANDLE p = proc_start(cmd, dir, CREATE_NO_WINDOW);
@@ -283,7 +296,7 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
 // Every game runs from its own shortcut and prefix, so one picked in HoYoPlay or Steam's launch picker
 // goes to Steam to start. HoYoPlay then closes, so its session doesn't sit next to the game's.
 static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *root) {
-    if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) {
+    if (dry_run()) {
         log_msg("dry run, would have handed %ls to Steam", exe);
         return 0;
     }
@@ -305,21 +318,6 @@ static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *ro
     // has settled in, so don't leave straight away.
     Sleep(5000);
     return 0;
-}
-
-static BOOL find_other_self(DWORD pid, const wchar_t *image, void *ctx) {
-    if (pid == GetCurrentProcessId() || _wcsicmp(image, g_self_exe) != 0) return TRUE;
-    *(BOOL *)ctx = TRUE;
-    return FALSE;
-}
-
-// A quiet look for a newer NotHoyo as a launch starts, and the question once it's over. Skipped
-// if another nothoyo.exe is running, since then HoYoPlay's Start Game started this one.
-static void update(const char *verb) {
-    BOOL nested = FALSE;
-    if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) return;
-    proc_each(find_other_self, &nested);
-    if (!nested) unix_nothoyo(g_self_dir, "update", verb, NULL);
 }
 
 // Stands in for HYPWorker.exe's DX12 check, which only passes on D3DMetal and a GPU on
@@ -372,7 +370,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
         cmdline_first_arg(cmdline_skip_arg(args), dx12, 32);
         if (_wcsnicmp(dx12, DX12, wcslen(DX12)) == 0) {
             BOOL on = wcscmp(dx12 + wcslen(DX12), L"on") == 0;
-            if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) {
+            if (dry_run()) {
                 log_msg("dry run, DX12 %hs", on ? "on" : "off");
             } else {
                 unix_nothoyo(g_self_dir, "dx12", on ? "on" : "off", NULL);

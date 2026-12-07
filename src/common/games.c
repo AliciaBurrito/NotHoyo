@@ -71,8 +71,8 @@ BOOL hoyoplay_installed_root(wchar_t *out, size_t out_len) {
     return FALSE;
 }
 
-// The folder HoYoPlay installed a game to, from its key for that game, e.g. hk4e_global. Sets
-// *known when HoYoPlay's registry is there at all, as then it's the say on what's installed.
+// The folder HoYoPlay installed a game to, from its key for that game, e.g. hk4e_global. Sets *known
+// when HoYoPlay's registry is there at all, since then it has the final say on what's installed.
 static const game_info *game_from_registry(const wchar_t *biz, wchar_t *out, size_t out_len,
                                            BOOL *known) {
     *known = FALSE;

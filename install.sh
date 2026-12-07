@@ -242,7 +242,7 @@ if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
   say "Starting HoYoPlay's installer. Its window can take a minute or two to appear while"
   say "everything is set up, so leave this running."
   say "When it opens, proceed with installation. Once it's done,"
-  say "HoYoPlay will close by itself. You'll now launch it from Steam from now on."
+  say "HoYoPlay will close by itself. From now on, you'll launch it from Steam."
   mkdir -p "$prefix"
   started="$tmp/started"
   : > "$started"
