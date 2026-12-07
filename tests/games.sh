@@ -89,4 +89,18 @@ game launcher.exe
 same "the installer gives HoYoPlay the script's launch options" "\"$on $game_gfx %command%\"" \
   "$(grep -o '"NOTPROTON_NOTHOYO_HOYOPLAY=1[^"]*"' "$root/install.sh")"
 
+# A tool of a kind NotProton doesn't make today still goes to its build's Rosetta 2 twin, and
+# a FEX tool without one is kept, with a warning.
+d="$steam/compatibilitytools.d"
+mkdir -p "$d/np-new" "$d/np-lone"
+echo arm64 > "$d/np-new/flavor"
+echo 1 > "$d/np-new/build"
+echo fex > "$d/np-lone/flavor"
+echo 9 > "$d/np-lone/build"
+game BH3.exe
+same "a new kind of tool goes to its Rosetta 2 twin" np-ros "$(game_tool np-new)"
+same "a FEX tool without a twin is kept" np-lone "$(game_tool np-lone 2> /dev/null)"
+check "with a warning" sh -c '[ -n "$1" ]' - "$(game_tool np-lone 2>&1 > /dev/null)"
+same "a Rosetta 2 tool stays" np-ros "$(game_tool np-ros)"
+
 finish

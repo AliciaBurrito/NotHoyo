@@ -176,6 +176,32 @@ check "both HI3 regions are added" test -n "$(id_of "$hyp/games/HI3 Global/BH3.e
 check "one named for Europe & Americas" grep -aq "Honkai Impact 3rd (Europe & Americas)" "$vdf"
 check "and one for Southeast Asia" grep -aq "Honkai Impact 3rd (Southeast Asia)" "$vdf"
 
+# A removed CrossOver takes its tools with it. HoYoPlay and the games on them move to the newest
+# tools left, the Rosetta 2 games to that build's Rosetta 2 one. Shortcuts on a tool that's
+# still there, or with NotHoyo off, are left alone.
+d="$steam/compatibilitytools.d"
+for t in notproton-fex-2:fex notproton-fex-rosetta-2:rosetta notproton-fex-1:fex; do
+  mkdir -p "$d/${t%%:*}"
+  echo "${t#*:}" > "$d/${t%%:*}/flavor"
+  echo "${t%%:*}" | sed 's/.*-//' > "$d/${t%%:*}/build"
+  printf '#!/bin/sh\n' > "$d/${t%%:*}/run"
+  chmod +x "$d/${t%%:*}/run"
+done
+tool_of() { "$helper" tool-of "$steam/config/config.vdf" "$1"; }
+"$helper" set-tool "$steam/config/config.vdf" 3000000001 notproton-fex-0
+hi3="$hyp/games/HI3 Global/BH3.exe"
+"$helper" set-tool "$steam/config/config.vdf" "$(id_of "$hi3")" notproton-fex-0
+"$helper" set-tool "$steam/config/config.vdf" "$(id_of "$zzz")" notproton-fex-rosetta-0
+"$helper" set-tool "$steam/config/config.vdf" "$(id_of "$pp")" np-ros
+fails_ok "check sees the missing tools" nothoyo sync check "$hyp"
+nothoyo sync apply "$hyp" > "$work/stale.log"
+same "HoYoPlay moves to the newest tool" notproton-fex-2 "$(tool_of 3000000001)"
+same "HI3 goes to that build's Rosetta 2 tool" notproton-fex-rosetta-2 "$(tool_of "$(id_of "$hi3")")"
+same "a game on a tool that's still there keeps it" np-ros "$(tool_of "$(id_of "$pp")")"
+same "and ZZZ, with NotHoyo off, is left alone" notproton-fex-rosetta-0 "$(tool_of "$(id_of "$zzz")")"
+check "and it says what moved" grep -q "Honkai Impact 3rd's tool isn't installed anymore" "$work/stale.log"
+check "then nothing's left to do" nothoyo sync check "$hyp"
+
 # The logs zip, with Finder's reveal stubbed out.
 mkdir -p "$work/fakebin" "$HOME/Desktop" "$(dirname "$pfx")/pfx/drive_c/users/me/AppData/Local/NotHoyo" \
   "$HOME/Library/Logs/NotHoyo"

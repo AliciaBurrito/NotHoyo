@@ -158,10 +158,14 @@ zzz_shortcut() {
   return 1
 }
 
-# The Rosetta 2 version of tool $1, from the same CrossOver build. $1 itself unless it's FEX.
+# The Rosetta 2 version of tool $1, from the same CrossOver build. $1 itself if it's already
+# Rosetta 2, or NotProton's native tool. Fails if there's none.
 rosetta_of() {
-  [ "$(cat "$steam/compatibilitytools.d/$1/flavor" 2> /dev/null)" = fex ] || { echo "$1"; return; }
+  case "$(cat "$steam/compatibilitytools.d/$1/flavor" 2> /dev/null)" in
+    rosetta | native) echo "$1"; return ;;
+  esac
   build=$(cat "$steam/compatibilitytools.d/$1/build" 2> /dev/null)
+  [ -n "$build" ] || return 1
   for dir in "$steam"/compatibilitytools.d/*/; do
     [ "$(cat "$dir/flavor" 2> /dev/null)" = rosetta ] || continue
     [ "$(cat "$dir/build" 2> /dev/null)" = "$build" ] && { basename "$dir"; return; }
@@ -551,8 +555,33 @@ region() {
 # that need it.
 game_tool() {
   [ -n "$1" ] || return 0
-  [ -n "$rosetta" ] && rosetta_of "$1" && return
+  if [ -n "$rosetta" ]; then
+    rosetta_of "$1" && return
+    echo "There's no Rosetta 2 version of $1, so $name uses it as it is." >&2
+  fi
   echo "$1"
+}
+
+# Whether Steam's tool $1 is a NotProton tool that's gone, as when its CrossOver was removed.
+tool_gone() {
+  case "$1" in
+    notproton*) [ ! -d "$steam/compatibilitytools.d/$1" ] ;;
+    *) return 1 ;;
+  esac
+}
+
+# The tool NotHoyo's shortcuts follow: HoYoPlay's, or the Steam Play default. If that one's gone,
+# the newest NotProton tool by CrossOver build, as the installer picks.
+base_tool() {
+  tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) || tool=""
+  [ -n "$tool" ] && ! tool_gone "$tool" && return 0
+  t=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null) || t=""
+  if [ -n "$t" ] && ! tool_gone "$t"; then tool=$t; return 0; fi
+  # Nothing set anywhere is left to Steam.
+  [ -n "$tool$t" ] || return 0
+  tool=$(for dir in "$steam"/compatibilitytools.d/notproton*/; do
+      [ -x "$dir/run" ] && printf '%s %s\n' "$(cat "$dir/build" 2> /dev/null || echo 0)" "$(basename "$dir")"
+    done | sort -k1,1Vr -k2,2 | head -n 1 | cut -d' ' -f2)
 }
 
 # The Steam user with HoYoPlay's shortcut, and that shortcut's id and exe as Steam has it.
@@ -644,6 +673,7 @@ plan() {
   added=$(cat "$(added_file)" 2> /dev/null)
   ours=""
   gone=""
+  stale=""
   # A here-document, since a pipe would run the loop in a subshell and lose what it found.
   while IFS='	' read -r id exe opts; do
     case " $exes " in (*" ${exe##*/} "*) ;; (*) continue ;; esac
@@ -657,6 +687,9 @@ plan() {
     r=$(real "$exe")
     ours="$ours$r
 "
+    tool_gone "$("$helper" tool-of "$steam/config/config.vdf" "$id" 2> /dev/null)" \
+      && stale="$stale$id	$exe
+"
     if have_registry; then
       case "$exe" in
         ("$games"/* | "${pfx:-/nonexistent}"/*)
@@ -667,6 +700,9 @@ plan() {
   done <<EOF
 $list
 EOF
+  tool_gone "$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null)" \
+    && stale="$stale$hoyo_id	$hoyo_exe
+"
   have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do [ -f "$exe" ] && real "$exe"; done)
   missing=""
   seen=""
@@ -782,9 +818,8 @@ locked() {
 apply() {
   mark_installed
   plan
-  tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) \
-    || tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
-  [ -n "$gone$missing" ] && cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
+  base_tool
+  [ -n "$gone$missing$stale" ] && cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
 
   for id in $gone; do
     "$helper" remove-shortcut "$config/shortcuts.vdf" "$id" \
@@ -810,6 +845,14 @@ apply() {
     echo "$name is in your Steam library, with NotHoyo turned on."
   done
 
+  # Shortcuts left on a tool whose CrossOver was removed follow HoYoPlay's again.
+  printf '%s' "$stale" | while IFS='	' read -r id exe; do
+    game "${exe##*/}" || continue
+    t=$(game_tool "$tool")
+    [ -n "$t" ] && "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" \
+      && echo "$name's tool isn't installed anymore, so it now uses $t."
+  done
+
   plan
   remember_added
 
@@ -822,8 +865,7 @@ apply() {
 # is on. Games the player removed from Steam come back at the next apply.
 repair() {
   rm -f "$(added_file)"
-  tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) \
-    || tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
+  base_tool
   cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
   "$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r id exe opts; do
     if [ "$id" = "$hoyo_id" ]; then
@@ -874,12 +916,12 @@ sync_cmd() {
       find_hoyoplay "$2" || return 1
       mark_installed
       plan
-      [ -z "$gone$missing" ] ;;
+      [ -z "$gone$missing$stale" ] ;;
     later)
       find_hoyoplay "$2" || return 0
       mark_installed
       plan
-      [ -n "$gone$missing" ] || return 0
+      [ -n "$gone$missing$stale" ] || return 0
       kill -0 "$(cat "$lock" 2> /dev/null)" 2> /dev/null && return 0
       sync_detach when-closed "$2" ;;
     when-closed)
