@@ -61,6 +61,23 @@ static int run_plain(const wchar_t *exe, const wchar_t *args) {
     return wait_and_exit(p);
 }
 
+// Launch with DX12 is ticked, but ZZZ's own shortcut can't run it. -1 carries on in DX11.
+static int offer_dx12(const wchar_t *exe) {
+    if (unix_nothoyo(g_self_dir, "dx12", "ready", exe)) return -1;
+    int pick = unix_dialog(g_self_dir, L"Launch with DX12 is ticked, but Zenless Zone Zero's Steam shortcut "
+                           L"can't run DX12. It needs Rosetta 2 and D3DMetal.\n\nNotHoyo can switch it, "
+                           L"which restarts Steam.", "note", "Cancel", "Play in DX11", "Switch and Play");
+    if (pick == 2) {
+        unix_nothoyo(g_self_dir, "dx12", "dx11", NULL);
+        return -1;
+    }
+    if (pick != 3) return 1;
+    if (!unix_nothoyo(g_self_dir, "sync", "dx12", exe))
+        return fail(L"Zenless Zone Zero couldn't be switched to DX12.");
+    log_msg("switching ZZZ to Rosetta 2 and D3DMetal, which restarts Steam");
+    return 0;
+}
+
 // ZZZ's DX12 only runs on D3DMetal, and D3DMetal only under Rosetta 2. Automatic picks it for DX12.
 static BOOL dx12_possible(void) {
     typedef BOOL (WINAPI *wow64_fn)(HANDLE, USHORT *, USHORT *);
@@ -81,6 +98,8 @@ static int run_zzz(const wchar_t *exe, const wchar_t *args) {
         return run_plain(exe, args);
     }
     if (!dx12_possible()) {
+        int done = offer_dx12(exe);
+        if (done >= 0) return done;
         log_msg("DX12 needs D3DMetal under Rosetta 2, so DX11");
         return run_plain(exe, args);
     }
@@ -285,23 +304,6 @@ static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *ro
     // Steam's steam.exe only notices its program has gone if it's still running once steam.exe
     // has settled in, so don't leave straight away.
     Sleep(5000);
-    return 0;
-}
-
-// Launch with DX12 is ticked, but ZZZ's own shortcut can't run it. Asks once, and -1 carries on.
-static int offer_dx12(const wchar_t *exe) {
-    if (unix_nothoyo(g_self_dir, "dx12", "ready", exe)) return -1;
-    int pick = unix_dialog(g_self_dir, L"Launch with DX12 is ticked, but Zenless Zone Zero's Steam shortcut "
-                           L"can't run DX12. It needs Rosetta 2 and D3DMetal.\n\nNotHoyo can switch it, "
-                           L"which restarts Steam.", "note", "Cancel", "Play in DX11", "Switch and Play");
-    if (pick == 2) {
-        unix_nothoyo(g_self_dir, "dx12", "decline", NULL);
-        return -1;
-    }
-    if (pick != 3) return 1;
-    if (!unix_nothoyo(g_self_dir, "sync", "dx12", exe))
-        return fail(L"Zenless Zone Zero couldn't be switched to DX12.");
-    log_msg("switching ZZZ to Rosetta 2 and D3DMetal, which restarts Steam");
     return 0;
 }
 

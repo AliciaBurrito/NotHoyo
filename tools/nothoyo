@@ -9,7 +9,7 @@
 #   nothoyo update check|offer                 newer NotHoyo releases
 #   nothoyo hosts check|block|unblock          the analytics servers in /etc/hosts
 #   nothoyo dialog <message> <stop|caution|note> [button ...]
-#   nothoyo dx12 on|off|get|decline|ready      Zenless Zone Zero's DX12 choice
+#   nothoyo dx12 on|off|get|dx11|ready|untick  Zenless Zone Zero's DX12 choice
 #
 # Paths are Mac ones. Each section has its own notes.
 
@@ -91,15 +91,41 @@ EOF
 
 # --- dx12 ---------------------------------------------------------------------------------
 #
-# Zenless Zone Zero's DX12 choice, as last made with HoYoPlay's Launch with DX12, which is
-# ticked unless the player unticks it. DX12 needs ZZZ's shortcut on Rosetta 2 and D3DMetal.
-#   on|off         notes the choice
+# Zenless Zone Zero's DX12 choice: HoYoPlay's Launch with DX12, which is ticked unless the
+# player unticks it. DX12 needs ZZZ's shortcut on Rosetta 2 and D3DMetal.
+#   on|off         Start Game's choice
 #   get            returns 0 for DX12, 1 for DX11
-#   ready <exe>    returns 1 when ZZZ's shortcut needs switching for DX12, unless declined
-#   decline        Play in DX11 was picked, so ready stops asking until DX12 is ticked again
+#   ready <exe>    returns 1 when ZZZ's shortcut needs switching for DX12
+#   dx11           Play in DX11 was picked, so the box gets unticked
+#   untick <pfx>   unticks it in HoYoPlay's prefix, if that's waiting. HoYoPlay has to be closed
 # The switch itself is sync dx12, since it needs Steam closed.
+#
+# HoYoPlay keeps the tick in its web storage, which nothoyo-steam reads and writes. Start Game's
+# choice wins for a few minutes, as HoYoPlay can take a moment to save it. An untick waits for
+# HoYoPlay to next start, and until then the box only looks ticked.
 
 dx12_dir="$HOME/Library/Application Support/NotHoyo"
+
+# HoYoPlay's web storage in prefix $1, or in any HoYoPlay shortcut's prefix.
+hyp_store() {
+  if [ -z "${1-}" ]; then
+    for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+      "$helper" shortcuts "$vdf" 2> /dev/null | while IFS='	' read -r id exe opts; do
+        exe=${exe#\"}
+        exe=${exe%\"}
+        [ "${exe##*/}" = launcher.exe ] || continue
+        pfx="$steam/steamapps/compatdata/$id/pfx"
+        [ -d "$pfx" ] || case "$exe" in (*/pfx/*) pfx="${exe%%/pfx/*}/pfx" ;; (*) continue ;; esac
+        hyp_store "$pfx" && break
+      done
+    done | head -n 1
+    return 0
+  fi
+  for db in "$1"/drive_c/users/*/AppData/Roaming/*/HYP/1_0/fedata/"Local Storage"/leveldb; do
+    [ -f "$db/CURRENT" ] && { echo "$db"; return 0; }
+  done
+  return 1
+}
 
 # ZZZ's shortcut for the exe at $1: its id, shortcuts.vdf, launch options and tool.
 zzz_shortcut() {
@@ -147,12 +173,31 @@ dx12_cmd() {
   case "$1" in
     on|off)
       mkdir -p "$dx12_dir" || return 1
-      [ "$1" = on ] && [ "$(cat "$dx12_dir/zzz-dx12" 2> /dev/null)" = off ] && rm -f "$dx12_dir/zzz-dx12-declined"
+      # Still ticked from before Play in DX11, as HoYoPlay hasn't restarted since.
+      [ -f "$dx12_dir/zzz-dx12-untick" ] && set -- off
       echo "$1" > "$dx12_dir/zzz-dx12" ;;
-    get) [ "$(cat "$dx12_dir/zzz-dx12" 2> /dev/null)" != off ] ;;
-    decline) mkdir -p "$dx12_dir" && touch "$dx12_dir/zzz-dx12-declined" ;;
+    get)
+      [ -f "$dx12_dir/zzz-dx12-untick" ] && return 1
+      file="$dx12_dir/zzz-dx12"
+      if [ -z "$(find "$file" -mmin -5 2> /dev/null)" ]; then
+        db=$(hyp_store)
+        [ -n "$db" ] && choice=$("$helper" dx12-choice "$db" 2> /dev/null) && { [ "$choice" = on ]; return; }
+      fi
+      [ "$(cat "$file" 2> /dev/null)" != off ] ;;
+    dx11)
+      mkdir -p "$dx12_dir" || return 1
+      echo off > "$dx12_dir/zzz-dx12"
+      touch "$dx12_dir/zzz-dx12-untick" ;;
+    untick)
+      [ -f "$dx12_dir/zzz-dx12-untick" ] || return 0
+      # The prefix's Wine is shared, so a HoYoPlay still running anywhere waits for next time.
+      pgrep -f 'HYP\.exe' > /dev/null 2>&1 && return 0
+      db=$(hyp_store "$2")
+      if [ -n "$db" ] && "$helper" set-dx12-choice "$db" off; then
+        echo "nothoyo: unticked Launch with DX12, since Play in DX11 was picked"
+      fi
+      rm -f "$dx12_dir/zzz-dx12-untick" ;;
     ready)
-      [ -f "$dx12_dir/zzz-dx12-declined" ] && return 0
       zzz_shortcut "$2" || return 0
       # NotHoyo turned off for ZZZ, or not a Wine tool, so nothing to switch.
       case " $zzz_opts " in (*" NOTPROTON_NOTHOYO_ZENLESS=1 "*) ;; (*) return 0 ;; esac
@@ -160,7 +205,7 @@ dx12_cmd() {
       case "$zzz_backend" in ("" | d3dmetal | auto) return 0 ;; esac
       return 1 ;;
     *)
-      echo "usage: nothoyo dx12 on|off|get|decline, or ready <game exe>" >&2
+      echo "usage: nothoyo dx12 on|off|get|dx11, ready <game exe> or untick <prefix>" >&2
       return 2 ;;
   esac
 }
@@ -735,7 +780,8 @@ sync_cmd() {
 #
 # NotProton's hooks for Genshin Impact and Zenless Zone Zero. They put the game's own
 # HoYoKProtect.sys in system32 and hide a few files while the game runs. For Genshin they can
-# also turn on the game's own HDR mode. After HoYoPlay, postexit syncs its games. WINEPREFIX,
+# also turn on the game's own HDR mode. Before HoYoPlay, prelaunch can untick its DX12 box, and
+# after it, postexit syncs its games. WINEPREFIX,
 # WINELOADER and WINESERVER are in the environment.
 
 # The game's folders, and the files hidden while it runs, under its *_Data folder.
@@ -754,6 +800,11 @@ game_files() {
 
 prelaunch() {
   [ -n "$1" ] || { echo "nothoyo: no game path" >&2; return 2; }
+  case "${1##*/}" in
+    # HoYoPlay hasn't opened its storage yet, so a Play in DX11 can untick its box.
+    launcher.exe) dx12_cmd untick "${WINEPREFIX-}"; return 0 ;;
+    StarRail.exe) return 0 ;;
+  esac
   game_files "$1"
   update_cmd check
   sys32="$WINEPREFIX/drive_c/windows/system32"

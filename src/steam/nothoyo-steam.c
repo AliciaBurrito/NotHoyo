@@ -12,6 +12,7 @@
 //   nothoyo-steam default-tool <config.vdf>
 //   nothoyo-steam tool-of <config.vdf> <appid>
 //   nothoyo-steam set-tool <config.vdf> <appid> <tool>
+//   nothoyo-steam dx12-choice|set-dx12-choice ...         see hypstore.c
 
 #include <ctype.h>
 #include <limits.h>
@@ -20,6 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+
+#include "hypstore.h"
 
 enum { T_MAP = 0, T_STR = 1, T_INT = 2, T_FLOAT = 3, T_PTR = 4, T_U64 = 7, T_END = 8, T_I64 = 10 };
 
@@ -505,6 +508,9 @@ int main(int argc, char **argv) {
     if (!strcmp(cmd, "default-tool") && argc == 3) return default_tool(argv[2]);
     if (!strcmp(cmd, "tool-of") && argc == 4) return tool_of(argv[2], argv[3]);
     if (!strcmp(cmd, "set-tool") && argc == 5) return set_tool(argv[2], argv[3], argv[4]);
-    fprintf(stderr, "usage: nothoyo-steam shortcut-id|find-shortcut|shortcuts|game-id|add-shortcut|remove-shortcut|set-shortcut|default-tool|tool-of|set-tool ...\n");
+    if (!strcmp(cmd, "dx12-choice") && argc == 3) return dx12_choice(argv[2]);
+    if (!strcmp(cmd, "set-dx12-choice") && argc == 4 && (!strcmp(argv[3], "on") || !strcmp(argv[3], "off")))
+        return set_dx12_choice(argv[2], !strcmp(argv[3], "on"));
+    fprintf(stderr, "usage: nothoyo-steam shortcut-id|find-shortcut|shortcuts|game-id|add-shortcut|remove-shortcut|set-shortcut|default-tool|tool-of|set-tool|dx12-choice|set-dx12-choice ...\n");
     return 2;
 }

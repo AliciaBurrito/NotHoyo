@@ -18,8 +18,8 @@ $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -shared -o $@ src/hook/*.c $(COMMON) $(LDFLAGS)
 
 # The Steam helper runs on the Mac, on either kind of chip, for the installer and the scripts.
-$(BUILD)/nothoyo-steam: src/steam/nothoyo-steam.c | $(BUILD)
-	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o $@ $<
+$(BUILD)/nothoyo-steam: src/steam/*.c src/steam/*.h | $(BUILD)
+	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o $@ src/steam/*.c
 
 # The cutscene fix. Old headers and no links, so it works with any runner's GStreamer.
 GST_VER    := 1.20.7
