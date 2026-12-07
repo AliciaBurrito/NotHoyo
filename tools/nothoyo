@@ -4,12 +4,12 @@
 #   nothoyo prelaunch <game exe>               NotProton's hook before Genshin or Zenless starts
 #   nothoyo postexit <status> <game exe>       and after it, or HoYoPlay, exits
 #   nothoyo sync apply|check|later|repair <HoYoPlay folder>
-#   nothoyo sync now|add <game exe>            game shortcuts, kept in step with HoYoPlay
+#   nothoyo sync now|add|dx12 <game exe>       game shortcuts, kept in step with HoYoPlay
 #   nothoyo open <game exe>                    starts a game from its own Steam shortcut
 #   nothoyo update check|offer                 newer NotHoyo releases
 #   nothoyo hosts check|block|unblock          the analytics servers in /etc/hosts
 #   nothoyo dialog <message> <stop|caution|note> [button ...]
-#   nothoyo dx12 on|off|get                    Zenless Zone Zero's DX12 choice
+#   nothoyo dx12 on|off|get|decline|ready      Zenless Zone Zero's DX12 choice
 #
 # Paths are Mac ones. Each section has its own notes.
 
@@ -92,16 +92,75 @@ EOF
 # --- dx12 ---------------------------------------------------------------------------------
 #
 # Zenless Zone Zero's DX12 choice, as last made with HoYoPlay's Launch with DX12, which is
-# ticked unless the player unticks it. get returns 0 for DX12 and 1 for DX11.
+# ticked unless the player unticks it. DX12 needs ZZZ's shortcut on Rosetta 2 and D3DMetal.
+#   on|off         notes the choice
+#   get            returns 0 for DX12, 1 for DX11
+#   ready <exe>    returns 1 when ZZZ's shortcut needs switching for DX12, unless declined
+#   decline        Play in DX11 was picked, so ready stops asking until DX12 is ticked again
+# The switch itself is sync dx12, since it needs Steam closed.
 
-dx12_file="$HOME/Library/Application Support/NotHoyo/zzz-dx12"
+dx12_dir="$HOME/Library/Application Support/NotHoyo"
+
+# ZZZ's shortcut for the exe at $1: its id, shortcuts.vdf, launch options and tool.
+zzz_shortcut() {
+  want=$(real "$1") || return 1
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    line=$("$helper" shortcuts "$vdf" 2> /dev/null | while IFS='	' read -r id exe opts; do
+      exe=${exe#\"}
+      [ "$(real "${exe%\"}")" = "$want" ] && { printf '%s\t%s\n' "$id" "$opts"; break; }
+    done)
+    [ -n "$line" ] || continue
+    zzz_id=${line%%	*}
+    zzz_opts=${line#*	}
+    zzz_vdf=$vdf
+    zzz_tool=$("$helper" tool-of "$steam/config/config.vdf" "$zzz_id" 2> /dev/null) \
+      || zzz_tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
+    zzz_flavor=$(cat "$steam/compatibilitytools.d/$zzz_tool/flavor" 2> /dev/null)
+    zzz_backend=$(printf '%s\n' "$zzz_opts" | tr ' ' '\n' | sed -n 's/^CX_GRAPHICS_BACKEND=//p' | tail -n 1)
+    return 0
+  done
+  return 1
+}
+
+# The Rosetta 2 version of tool $1, from the same CrossOver build. $1 itself unless it's FEX.
+rosetta_of() {
+  [ "$(cat "$steam/compatibilitytools.d/$1/flavor" 2> /dev/null)" = fex ] || { echo "$1"; return; }
+  build=$(cat "$steam/compatibilitytools.d/$1/build" 2> /dev/null)
+  for dir in "$steam"/compatibilitytools.d/*/; do
+    [ "$(cat "$dir/flavor" 2> /dev/null)" = rosetta ] || continue
+    [ "$(cat "$dir/build" 2> /dev/null)" = "$build" ] && { basename "$dir"; return; }
+  done
+  return 1
+}
+
+# Puts ZZZ's shortcut on Rosetta 2 and D3DMetal. Steam has to be closed.
+dx12_switch() {
+  zzz_shortcut "$1" || return 1
+  tool=$(rosetta_of "$zzz_tool") || { echo "No Rosetta 2 version of $zzz_tool is installed." >&2; return 1; }
+  opts=$(printf '%s\n' "$zzz_opts" | sed -E 's/(^| )CX_GRAPHICS_BACKEND=[^ ]*//g; s/^ +//')
+  "$helper" set-shortcut "$zzz_vdf" "$zzz_id" LaunchOptions "CX_GRAPHICS_BACKEND=d3dmetal $opts" \
+    || return 1
+  [ "$tool" = "$zzz_tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$zzz_id" "$tool"
+}
 
 dx12_cmd() {
   case "$1" in
-    on|off) mkdir -p "$(dirname "$dx12_file")" && echo "$1" > "$dx12_file" ;;
-    get) [ "$(cat "$dx12_file" 2> /dev/null)" != off ] ;;
+    on|off)
+      mkdir -p "$dx12_dir" || return 1
+      [ "$1" = on ] && [ "$(cat "$dx12_dir/zzz-dx12" 2> /dev/null)" = off ] && rm -f "$dx12_dir/zzz-dx12-declined"
+      echo "$1" > "$dx12_dir/zzz-dx12" ;;
+    get) [ "$(cat "$dx12_dir/zzz-dx12" 2> /dev/null)" != off ] ;;
+    decline) mkdir -p "$dx12_dir" && touch "$dx12_dir/zzz-dx12-declined" ;;
+    ready)
+      [ -f "$dx12_dir/zzz-dx12-declined" ] && return 0
+      zzz_shortcut "$2" || return 0
+      # NotHoyo turned off for ZZZ, or not a Wine tool, so nothing to switch.
+      case " $zzz_opts " in (*" NOTPROTON_NOTHOYO_ZENLESS=1 "*) ;; (*) return 0 ;; esac
+      case "$zzz_flavor" in (native) return 0 ;; (fex) return 1 ;; esac
+      case "$zzz_backend" in ("" | d3dmetal | auto) return 0 ;; esac
+      return 1 ;;
     *)
-      echo "usage: nothoyo dx12 on|off|get" >&2
+      echo "usage: nothoyo dx12 on|off|get|decline, or ready <game exe>" >&2
       return 2 ;;
   esac
 }
@@ -310,6 +369,7 @@ update_cmd() {
 #   repair <HoYoPlay folder>  resets NotHoyo's shortcuts to their defaults, Steam closed
 #   now <game exe>            restarts Steam to do it, then starts the game
 #   add <game exe>            restarts Steam to do it, and leaves the game for later
+#   dx12 <game exe>           like now, also switching ZZZ to Rosetta 2 and D3DMetal
 # HoYoPlay's folder is the one with launcher.exe.
 
 # HoYoPlay can't draw on Automatic in ARM64 prefixes. The overlay option only matters on ARM64,
@@ -618,7 +678,7 @@ sync_cmd() {
       while [ -n "$steam_pid" ] && kill -0 "$steam_pid" 2> /dev/null; do sleep 0.5; done
       find_hoyoplay "$2" && locked apply
       rm -f "$lock" ;;
-    now | add)
+    now | add | dx12)
       find_hoyoplay_for "$2" || return 1
       sync_detach restart "$(dirname "$hoyo_exe")" "$2" "$1" ;;
     restart)
@@ -631,21 +691,24 @@ sync_cmd() {
         [ $((i % 5)) = 0 ] && osascript -e 'quit app "Steam"' > /dev/null 2>&1
         i=$((i + 1))
         if [ "$i" -gt 60 ]; then
-          dialog "Steam didn't close, so the game wasn't added." caution > /dev/null
+          dialog "Steam didn't close, so nothing was changed." caution > /dev/null
           rm -f "$lock"
           return 1
         fi
         sleep 1
       done
       find_hoyoplay "$2" && locked apply
+      if [ "$4" = dx12 ] && ! locked dx12_switch "$3"; then
+        dialog "Zenless Zone Zero couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11." caution > /dev/null
+      fi
       rm -f "$lock"
       # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
-      if [ "$4" != now ] || ! open_game "$3"; then
+      if [ "$4" = add ] || ! open_game "$3"; then
         open -n -a Steam
       fi
       echo "$(date '+%F %T') started Steam" ;;
     *)
-      echo "usage: nothoyo sync apply|check|later|repair <HoYoPlay folder>, or now|add <game exe>" >&2
+      echo "usage: nothoyo sync apply|check|later|repair <HoYoPlay folder>, or now|add|dx12 <game exe>" >&2
       return 2 ;;
   esac
 }

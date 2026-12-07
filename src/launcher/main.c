@@ -288,6 +288,23 @@ static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *ro
     return 0;
 }
 
+// Launch with DX12 is ticked, but ZZZ's own shortcut can't run it. Asks once, and -1 carries on.
+static int offer_dx12(const wchar_t *exe) {
+    if (unix_nothoyo(g_self_dir, "dx12", "ready", exe)) return -1;
+    int pick = unix_dialog(g_self_dir, L"Launch with DX12 is ticked, but Zenless Zone Zero's Steam shortcut "
+                           L"can't run DX12. It needs Rosetta 2 and D3DMetal.\n\nNotHoyo can switch it, "
+                           L"which restarts Steam.", "note", "Cancel", "Play in DX11", "Switch and Play");
+    if (pick == 2) {
+        unix_nothoyo(g_self_dir, "dx12", "decline", NULL);
+        return -1;
+    }
+    if (pick != 3) return 1;
+    if (!unix_nothoyo(g_self_dir, "sync", "dx12", exe))
+        return fail(L"Zenless Zone Zero couldn't be switched to DX12.");
+    log_msg("switching ZZZ to Rosetta 2 and D3DMetal, which restarts Steam");
+    return 0;
+}
+
 static BOOL find_other_self(DWORD pid, const wchar_t *image, void *ctx) {
     if (pid == GetCurrentProcessId() || _wcsicmp(image, g_self_exe) != 0) return TRUE;
     *(BOOL *)ctx = TRUE;
@@ -352,9 +369,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
         wchar_t dx12[32];
         cmdline_first_arg(cmdline_skip_arg(args), dx12, 32);
         if (_wcsnicmp(dx12, DX12, wcslen(DX12)) == 0) {
-            const char *on = wcscmp(dx12 + wcslen(DX12), L"on") == 0 ? "on" : "off";
-            if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) log_msg("dry run, DX12 %hs", on);
-            else unix_nothoyo(g_self_dir, "dx12", on, NULL);
+            BOOL on = wcscmp(dx12 + wcslen(DX12), L"on") == 0;
+            if (GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0)) {
+                log_msg("dry run, DX12 %hs", on ? "on" : "off");
+            } else {
+                unix_nothoyo(g_self_dir, "dx12", on ? "on" : "off", NULL);
+                int done = on ? offer_dx12(exe) : -1;
+                if (done >= 0) return done;
+            }
         }
         return hand_off(game, exe, root);
     }
