@@ -1,7 +1,7 @@
 #!/bin/sh
 # NotHoyo's Mac side: everything it does outside Wine.
 #
-#   nothoyo prelaunch <game exe>               NotProton's hook before Genshin or Zenless starts
+#   nothoyo prelaunch <game exe>               NotProton's hook before a game or HoYoPlay starts
 #   nothoyo postexit <status> <game exe>       and after it, or HoYoPlay, exits
 #   nothoyo sync apply|check|later|repair <HoYoPlay folder>
 #   nothoyo sync now|add|dx12 <game exe>       game shortcuts, kept in step with HoYoPlay
@@ -428,7 +428,7 @@ update_cmd() {
 # but stays set in case the prefix is switched.
 gfx="CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1"
 cdn="https://cdn2.steamgriddb.com"
-exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe"
+exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe BH3.exe"
 lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
 sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 
@@ -444,6 +444,9 @@ game() {
     ZenlessZoneZero.exe)
       set -- "Zenless Zone Zero" NOTPROTON_NOTHOYO_ZENLESS grid/01c16f1d68af52699c25abdd7e9e0525.jpg \
         hero/03ae3f7beb92d13bcffd6ac399f2f9c4.jpg logo/f2cb85720f731fd958a8b1064ff996c6.png ;;
+    BH3.exe)
+      set -- "Honkai Impact 3rd" NOTPROTON_NOTHOYO_HONKAI3 grid/a1fde6b743bdfa3c9798536192b9143d.png \
+        hero/84e06f3c71f657723173b3ddfe08fd8c.png logo/8a42fb391ac55add6aac8811ffaea5f5.png ;;
     launcher.exe)
       set -- "HoYoPlay" NOTPROTON_NOTHOYO_HOYOPLAY grid/a9fc8e69fb59a5e3edda06e56129b1e6.png \
         hero/21ad4f972f2471315fb7099e2ab30a53.png logo/69857e4ffd74f3f24ee2966e851720bf.png ;;
@@ -476,6 +479,7 @@ biz_of() {
     StarRail.exe) echo hkrpg ;;
     GenshinImpact.exe|YuanShen.exe) echo hk4e ;;
     ZenlessZoneZero.exe) echo nap ;;
+    BH3.exe) echo bh3 ;;
   esac
 }
 
@@ -580,7 +584,7 @@ mark_installed() {
   marks="$(dirname "$hoyo_exe")/NotHoyo/installed"
   mkdir -p "$marks" 2> /dev/null || return 0
   have_biz=$(installed | while IFS= read -r f; do biz_of "${f##*/}"; done | sort -u)
-  for b in hkrpg hk4e nap; do
+  for b in hkrpg hk4e nap bh3; do
     if printf '%s\n' "$have_biz" | grep -qx "$b"; then
       [ -f "$marks/$b" ] || : > "$marks/$b"
     else
@@ -785,11 +789,11 @@ sync_cmd() {
 
 # --- prelaunch and postexit ---------------------------------------------------------------
 #
-# NotProton's hooks for Genshin Impact and Zenless Zone Zero. They put the game's own
-# HoYoKProtect.sys in system32 and hide a few files while the game runs. For Genshin they can
-# also turn on the game's own HDR mode. Before HoYoPlay, prelaunch can untick its DX12 box, and
-# after it, postexit syncs its games. WINEPREFIX,
-# WINELOADER and WINESERVER are in the environment.
+# NotProton's hooks for Genshin Impact, Zenless Zone Zero and Honkai Impact 3rd. They put the
+# game's own HoYoKProtect.sys in system32 and hide a few files while the game runs. For Genshin
+# they can also turn on the game's own HDR mode. Before HoYoPlay, prelaunch can untick its DX12
+# box, and after it, postexit syncs its games. WINEPREFIX, WINELOADER and WINESERVER are in the
+# environment.
 
 # The game's folders, and the files hidden while it runs, under its *_Data folder.
 game_files() {
@@ -801,6 +805,8 @@ game_files() {
       hidden="upload_crash.exe Plugins/crashreport.exe Plugins/vulkan-1.dll" ;;
     ZenlessZoneZero.exe)
       hidden="Plugins/x86_64/vulkan-1.dll" ;;
+    BH3.exe)
+      hidden="Plugins/crashreport.exe Plugins/vulkan-1.dll" ;;
     *) hidden="" ;;
   esac
 }

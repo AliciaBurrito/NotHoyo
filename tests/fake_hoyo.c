@@ -127,6 +127,11 @@ static void be_hyp(void) {
     GetFullPathNameW(zzz, MAX_PATH, zzz, NULL);
     start_with(CreateProcessW, zzz, "DX12 ticked", L"-use-d3d12");
     start_with(CreateProcessW, zzz, "DX12 unticked", L"");
+
+    wchar_t hi3[MAX_PATH];
+    _snwprintf(hi3, MAX_PATH, L"%ls\\..\\games\\Honkai Impact 3rd Game\\BH3.exe", g_dir);
+    GetFullPathNameW(hi3, MAX_PATH, hi3, NULL);
+    start_with(CreateProcessW, hi3, "HI3", L"");
 }
 
 static void be_launcher(void) {

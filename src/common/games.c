@@ -9,6 +9,7 @@ static const game_info GAMES[] = {
     { GAME_GENSHIN, L"hk4e",  L"GenshinImpact.exe",   L"Genshin Impact",    FALSE, NULL },
     { GAME_GENSHIN, L"hk4e",  L"YuanShen.exe",        L"Genshin Impact",    FALSE, NULL },
     { GAME_ZZZ,     L"nap",   L"ZenlessZoneZero.exe", L"Zenless Zone Zero", FALSE, NULL },
+    { GAME_HI3,     L"bh3",   L"BH3.exe",             L"Honkai Impact 3rd", FALSE, NULL },
 };
 
 const game_info *game_from_exe(const wchar_t *path) {
