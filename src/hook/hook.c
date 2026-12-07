@@ -1,7 +1,5 @@
-// nothoyo_hook.dll, loaded into HoYoPlay's HYP.exe and nowhere else.
-//
-// Sends HoYoPlay's game launches through nothoyo.exe, which hands each game to its own Steam
-// shortcut. The hooks only swap pointers, never code, so they work in ARM64 prefixes too.
+// Loaded into HoYoPlay's HYP.exe only. Sends its game launches and DX12 checks through nothoyo.exe,
+// swapping pointers rather than code, so it works in ARM64 prefixes too.
 
 #include "cmdline.h"
 #include "games.h"
@@ -24,6 +22,8 @@ typedef BOOL (WINAPI *create_process_as_user_w_fn)(HANDLE, LPCWSTR, LPWSTR, LPSE
                                                    LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID,
                                                    LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
 typedef FARPROC (WINAPI *get_proc_address_fn)(HMODULE, LPCSTR);
+typedef LSTATUS (WINAPI *reg_query_value_ex_w_fn)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
+typedef LONG (NTAPI *nt_query_key_fn)(HANDLE, int, void *, ULONG, ULONG *);
 
 static HMODULE g_self;
 static wchar_t g_launcher[MAX_PATH];
@@ -32,6 +32,7 @@ static create_process_w_fn real_create_process_w;
 static create_process_a_fn real_create_process_a;
 static create_process_as_user_w_fn real_create_process_as_user_w;
 static get_proc_address_fn real_get_proc_address;
+static reg_query_value_ex_w_fn real_reg_query_value_ex_w;
 
 // Each function's address in both kernel32 and kernelbase, since a module may import either.
 typedef struct {
@@ -39,7 +40,7 @@ typedef struct {
     void *hook;
 } swap_t;
 
-static swap_t g_swaps[16];
+static swap_t g_swaps[32];
 static int g_nswaps;
 
 static void *swap_for(void *addr) {
@@ -54,6 +55,17 @@ static wchar_t *reroute(LPCWSTR app, LPCWSTR cmd, LPCWSTR cwd, DWORD flags) {
     wchar_t exe[MAX_PATH] = L"";
     if (app) wcsncpy(exe, app, MAX_PATH - 1);
     else if (cmd) cmdline_first_arg(cmd, exe, MAX_PATH);
+
+    if (cmd && _wcsicmp(path_file_name(exe), L"HYPWorker.exe") == 0) {
+        wchar_t query[32];
+        cmdline_first_arg(cmdline_skip_arg(cmd), query, 32);
+        if (wcscmp(query, L"dx12_gpu_list") != 0) return NULL;
+        wchar_t *out = HeapAlloc(GetProcessHeap(), 0, CMDLINE_MAX * sizeof(wchar_t));
+        _snwprintf(out, CMDLINE_MAX, L"\"%ls\" --nothoyo-dx12-gpus", g_launcher);
+        out[CMDLINE_MAX - 1] = 0;
+        log_msg("HoYoPlay is checking for DX12, sending it to nothoyo.exe");
+        return out;
+    }
 
     const game_info *game = game_from_exe(exe);
     if (!game) return NULL;
@@ -107,18 +119,16 @@ static wchar_t *widen(const char *s) {
     return w;
 }
 
-// Only here so a game can't slip past unpatched through the A version.
+// Only here so nothing slips past through the A version.
 static BOOL WINAPI hook_create_process_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                          LPSECURITY_ATTRIBUTES ta, BOOL inherit, DWORD flags,
                                          LPVOID env, LPCSTR cwd, LPSTARTUPINFOA si,
                                          LPPROCESS_INFORMATION pi) {
     wchar_t *wapp = widen(app), *wcmd = widen(cmd), *wcwd = widen(cwd);
-    wchar_t exe[MAX_PATH] = L"";
-    if (wapp) wcsncpy(exe, wapp, MAX_PATH - 1);
-    else if (wcmd) cmdline_first_arg(wcmd, exe, MAX_PATH);
+    wchar_t *rerouted = reroute(wapp, wcmd, wcwd, flags);
 
     BOOL ok;
-    if (!game_from_exe(exe)) {
+    if (!rerouted) {
         ok = real_create_process_a(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi);
     } else {
         // STARTUPINFOA and W are the same shape apart from the three strings.
@@ -127,7 +137,9 @@ static BOOL WINAPI hook_create_process_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRI
         siw.lpReserved = NULL;
         siw.lpDesktop = widen(si->lpDesktop);
         siw.lpTitle = widen(si->lpTitle);
-        ok = hook_create_process_w(wapp, wcmd, pa, ta, inherit, flags, env, wcwd, &siw, pi);
+        ok = real_create_process_w(NULL, rerouted, pa, ta, inherit, flags, env, wcwd, &siw, pi);
+        if (!ok) log_msg("couldn't start %ls (%lu)", rerouted, GetLastError());
+        HeapFree(GetProcessHeap(), 0, rerouted);
         HeapFree(GetProcessHeap(), 0, siw.lpDesktop);
         HeapFree(GetProcessHeap(), 0, siw.lpTitle);
     }
@@ -135,6 +147,41 @@ static BOOL WINAPI hook_create_process_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRI
     HeapFree(GetProcessHeap(), 0, wcmd);
     HeapFree(GetProcessHeap(), 0, wcwd);
     return ok;
+}
+
+// The display adapters' driver keys, where Wine's WMI gets the GPU name HoYoPlay reports.
+static BOOL is_gpu_key(HKEY key) {
+    static nt_query_key_fn query;
+    if (!query) query = (nt_query_key_fn)(void *)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryKey");
+    struct { ULONG len; wchar_t name[512]; } info;
+    ULONG got;
+    if (!query || query(key, 3 /* KeyNameInformation */, &info, sizeof(info) - sizeof(wchar_t), &got) != 0)
+        return FALSE;
+    info.name[info.len / sizeof(wchar_t)] = 0;
+    _wcslwr(info.name);
+    return wcsstr(info.name, L"\\control\\class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\") != NULL;
+}
+
+// HoYoPlay's server only offers ZZZ's DX12 option for GPUs on its list, so name one that is.
+static LSTATUS WINAPI hook_reg_query_value_ex_w(HKEY key, LPCWSTR name, LPDWORD reserved,
+                                                LPDWORD type, LPBYTE data, LPDWORD size) {
+    const wchar_t *fake = NULL;
+    if (name && _wcsicmp(name, L"DriverDesc") == 0) fake = L"" DX12_GPU;
+    else if (name && _wcsicmp(name, L"DriverVersion") == 0) fake = L"" DX12_GPU_DRIVER;
+    if (!fake || !is_gpu_key(key))
+        return real_reg_query_value_ex_w(key, name, reserved, type, data, size);
+
+    static BOOL said;
+    if (!said) log_msg("telling HoYoPlay its GPU is %ls", L"" DX12_GPU);
+    said = TRUE;
+
+    DWORD need = (DWORD)((wcslen(fake) + 1) * sizeof(wchar_t));
+    if (type) *type = REG_SZ;
+    if (!size) return data ? ERROR_INVALID_PARAMETER : ERROR_SUCCESS;
+    if (data && *size < need) { *size = need; return ERROR_MORE_DATA; }
+    if (data) memcpy(data, fake, need);
+    *size = need;
+    return ERROR_SUCCESS;
 }
 
 static FARPROC WINAPI hook_get_proc_address(HMODULE module, LPCSTR name) {
@@ -235,6 +282,7 @@ static void install(void) {
     add_swap("CreateProcessAsUserW", (void *)hook_create_process_as_user_w,
              (void **)&real_create_process_as_user_w);
     add_swap("GetProcAddress", (void *)hook_get_proc_address, (void **)&real_get_proc_address);
+    add_swap("RegQueryValueExW", (void *)hook_reg_query_value_ex_w, (void **)&real_reg_query_value_ex_w);
 
     patch_all_modules();
 

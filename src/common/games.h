@@ -18,6 +18,11 @@ typedef struct {
     const char *min_version;     // oldest game_version we're happy to launch, NULL for any
 } game_info;
 
+// The GPU HoYoPlay and ZZZ are told they have. ZZZ only offers DLSS and frame gen for one like it.
+#define DX12_GPU "NVIDIA GeForce RTX 4090"
+// The oldest NVIDIA driver HoYoverse asks for with DX12.
+#define DX12_GPU_DRIVER "32.0.15.9186"
+
 // Matches on the file name of a path, case-insensitive. NULL if it isn't one of ours.
 const game_info *game_from_exe(const wchar_t *path);
 

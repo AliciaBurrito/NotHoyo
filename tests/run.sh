@@ -13,7 +13,7 @@ pfx=$2
 here=$(cd "$(dirname "$0")/.." && pwd)
 
 make -C "$here" -s
-x86_64-w64-mingw32-gcc -O2 -municode -mwindows -o "$here/build/fake_hoyo.exe" "$here/tests/fake_hoyo.c" -lshell32
+x86_64-w64-mingw32-gcc -O2 -municode -mwindows -o "$here/build/fake_hoyo.exe" "$here/tests/fake_hoyo.c" -lshell32 -ladvapi32
 
 root="$pfx/drive_c/Program Files/FakeHoYoPlay"
 rm -rf "$root"
@@ -22,6 +22,7 @@ printf '[hyp]\nprimary_game=hkrpg_global\n' > "$root/config.ini"
 printf '[General]\ngame_version=4.7.0\n' > "$root/games/Star Rail Games/config.ini"
 cp "$here/build/fake_hoyo.exe" "$root/launcher.exe"
 cp "$here/build/fake_hoyo.exe" "$root/1.0.0/HYP.exe"
+cp "$here/build/fake_hoyo.exe" "$root/1.0.0/HYPWorker.exe"
 cp "$here/build/fake_hoyo.exe" "$root/games/Star Rail Games/StarRail.exe"
 
 # nothoyo.exe looks for the patcher next to itself, so give it an install dir like the real one.

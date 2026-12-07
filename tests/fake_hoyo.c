@@ -1,9 +1,5 @@
-// Stand-in for HoYoPlay and a game, for testing the plumbing in a scratch prefix.
-// What it does depends on the name it's copied to:
-//   launcher.exe  starts <root>\1.0.0\HYP.exe and leaves, like the real stub
-//   HYP.exe       waits for the hook, then "starts the game" three different ways
-//   anything else sleeps a few seconds, standing in for a game
-// tests/run.sh runs this, so there's no need to start it by hand.
+// Stand-in for HoYoPlay and a game, run by tests/run.sh. Named launcher.exe, HYP.exe or
+// HYPWorker.exe, it acts like HoYoPlay's own. Under any other name it's the game.
 
 #include <windows.h>
 #include <shellapi.h>
@@ -51,6 +47,53 @@ static void start_with(BOOL (WINAPI *create)(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBU
     wait_child(pi.hProcess);
 }
 
+// Reads what the worker prints, through a pipe like HoYoPlay does.
+static void ask_worker(const char *query) {
+    SECURITY_ATTRIBUTES sa = { .nLength = sizeof(sa), .bInheritHandle = TRUE };
+    HANDLE rd, wr;
+    if (!CreatePipe(&rd, &wr, &sa, 0)) return;
+    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
+
+    wchar_t cmd[1024];
+    _snwprintf(cmd, 1024, L"\"%ls\\HYPWorker.exe\" %hs {\"crashDir\":\"C:\\\\x\"}", g_dir, query);
+    STARTUPINFOW si = { .cb = sizeof(si), .dwFlags = STARTF_USESTDHANDLES, .hStdOutput = wr,
+                        .hStdError = wr };
+    PROCESS_INFORMATION pi;
+    say("asking the worker for %s", query);
+    BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    CloseHandle(wr);
+    if (!ok) { say("  failed %lu", GetLastError()); CloseHandle(rd); return; }
+
+    char out[1024];
+    DWORD got = 0, n;
+    while (got < sizeof(out) - 1 && ReadFile(rd, out + got, sizeof(out) - 1 - got, &n, NULL) && n)
+        got += n;
+    out[got] = 0;
+    if (got && out[got - 1] == '\n') out[got - 1] = 0;
+    say("  worker said %s", out);
+    CloseHandle(rd);
+    CloseHandle(pi.hThread);
+    wait_child(pi.hProcess);
+}
+
+// What Wine's WMI reads for the GPU name HoYoPlay reports.
+static void read_gpu(void) {
+    HKEY key;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"System\\CurrentControlSet\\Control\\Class\\"
+                      L"{4d36e968-e325-11ce-bfc1-08002be10318}\\0000", 0, KEY_READ, &key)) {
+        say("no GPU key");
+        return;
+    }
+    static const wchar_t *names[] = { L"DriverDesc", L"DriverVersion" };
+    for (int i = 0; i < 2; i++) {
+        wchar_t v[256] = L"";
+        DWORD size = sizeof(v) - sizeof(wchar_t), type = 0;
+        LSTATUS r = RegQueryValueExW(key, names[i], NULL, &type, (BYTE *)v, &size);
+        say("GPU %ls: %ls (%ld)", names[i], v, (long)r);
+    }
+    RegCloseKey(key);
+}
+
 static void be_hyp(void) {
     wchar_t game[MAX_PATH];
     _snwprintf(game, MAX_PATH, L"%ls\\..\\games\\Star Rail Games\\StarRail.exe", g_dir);
@@ -62,6 +105,10 @@ static void be_hyp(void) {
     HMODULE loaded = NULL;
     if (GetEnvironmentVariableW(L"FAKE_HOYO_HOOK", hook, MAX_PATH)) loaded = LoadLibraryW(hook);
     say("hook %s", loaded ? "is loaded" : "isn't loaded");
+
+    read_gpu();
+    ask_worker("dx12_gpu_list");
+    ask_worker("dx_feature_level");
 
     start_with(CreateProcessW, game, "static import");
 
@@ -99,6 +146,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
         be_launcher();
     } else if (_wcsicmp(name, L"HYP.exe") == 0) {
         be_hyp();
+    } else if (_wcsicmp(name, L"HYPWorker.exe") == 0) {
+        DWORD n;
+        static const char none[] = "{\"gpus\":[]}\n";
+        WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), none, sizeof(none) - 1, &n, NULL);
     } else {
         say("game %ls running, args: %ls", name, cmd);
         Sleep(3000);

@@ -275,6 +275,17 @@ static void update(const char *verb) {
     if (!nested) unix_nothoyo(g_self_dir, "update", verb, NULL);
 }
 
+// Stands in for HYPWorker.exe's DX12 check, which only passes on D3DMetal and a GPU on
+// HoYoPlay's list. The game runs from its own prefix anyway, so HoYoPlay's doesn't matter.
+static int dx12_gpus(void) {
+    static const char out[] =
+        "{\"_hyp_query\":\"dx12_gpu_list\",\"gpus\":[{\"driverVersion\":\"\",\"name\":\"" DX12_GPU "\"}]}\n";
+    DWORD wrote = 0;
+    BOOL ok = WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), out, sizeof(out) - 1, &wrote, NULL);
+    log_msg("answered HoYoPlay's DX12 check%s", ok ? "" : ", but couldn't write it out");
+    return ok ? 0 : 1;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     (void)inst; (void)prev; (void)unused; (void)show;
     log_init("launcher");
@@ -287,6 +298,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     cmdline_first_arg(rest, raw, MAX_PATH);
     const wchar_t *args = cmdline_skip_arg(rest);
 
+    if (wcscmp(raw, L"--nothoyo-dx12-gpus") == 0) return dx12_gpus();
     if (!raw[0]) return fail(L"Nothing to launch. nothoyo.exe expects a game exe.");
     if (!path_to_dos(raw, exe, MAX_PATH)) return fail(L"Couldn't make sense of the path %ls.", raw);
     log_msg("asked to launch %ls", exe);
