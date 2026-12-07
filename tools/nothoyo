@@ -472,6 +472,7 @@ game() {
     NOTPROTON_NOTHOYO_STARRAIL|NOTPROTON_NOTHOYO_ZENLESS)
       game_gfx="$game_gfx D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1" ;;
   esac
+  [ "$row" = NOTPROTON_NOTHOYO_HOYOPLAY ] || game_gfx="$game_gfx WINEMSYNC=1"
 }
 
 # The tool for this game's shortcut, from HoYoPlay's tool $1.
