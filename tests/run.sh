@@ -17,7 +17,7 @@ x86_64-w64-mingw32-gcc -O2 -municode -mwindows -o "$here/build/fake_hoyo.exe" "$
 
 root="$pfx/drive_c/Program Files/FakeHoYoPlay"
 rm -rf "$root"
-mkdir -p "$root/1.0.0" "$root/games/Star Rail Games" "$root/games/ZenlessZoneZero Game" "$root/games/Honkai Impact 3rd Game"
+mkdir -p "$root/1.0.0" "$root/games/Star Rail Games" "$root/games/ZenlessZoneZero Game" "$root/games/Honkai Impact 3rd Game" "$root/games/Petit Planet Game"
 printf '[hyp]\nprimary_game=hkrpg_global\n' > "$root/config.ini"
 printf '[General]\ngame_version=4.7.0\n' > "$root/games/Star Rail Games/config.ini"
 cp "$here/build/fake_hoyo.exe" "$root/launcher.exe"
@@ -26,6 +26,7 @@ cp "$here/build/fake_hoyo.exe" "$root/1.0.0/HYPWorker.exe"
 cp "$here/build/fake_hoyo.exe" "$root/games/Star Rail Games/StarRail.exe"
 cp "$here/build/fake_hoyo.exe" "$root/games/ZenlessZoneZero Game/ZenlessZoneZero.exe"
 cp "$here/build/fake_hoyo.exe" "$root/games/Honkai Impact 3rd Game/BH3.exe"
+cp "$here/build/fake_hoyo.exe" "$root/games/Petit Planet Game/PetitPlanet.exe"
 
 # nothoyo.exe looks for the patcher next to itself, so give it an install dir like the real one.
 inst="$pfx/drive_c/nothoyo-test"

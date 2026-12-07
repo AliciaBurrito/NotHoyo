@@ -132,6 +132,11 @@ static void be_hyp(void) {
     _snwprintf(hi3, MAX_PATH, L"%ls\\..\\games\\Honkai Impact 3rd Game\\BH3.exe", g_dir);
     GetFullPathNameW(hi3, MAX_PATH, hi3, NULL);
     start_with(CreateProcessW, hi3, "HI3", L"");
+
+    wchar_t petit[MAX_PATH];
+    _snwprintf(petit, MAX_PATH, L"%ls\\..\\games\\Petit Planet Game\\PetitPlanet.exe", g_dir);
+    GetFullPathNameW(petit, MAX_PATH, petit, NULL);
+    start_with(CreateProcessW, petit, "Petit Planet", L"");
 }
 
 static void be_launcher(void) {

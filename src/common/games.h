@@ -8,6 +8,7 @@ typedef enum {
     GAME_GENSHIN,
     GAME_ZZZ,
     GAME_HI3,
+    GAME_PETIT,
 } game_id;
 
 typedef struct {

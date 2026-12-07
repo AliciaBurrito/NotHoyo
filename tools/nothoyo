@@ -429,7 +429,7 @@ update_cmd() {
 gfx="CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1"
 cdn="https://cdn2.steamgriddb.com"
 steam_cdn="https://shared.steamstatic.com/store_item_assets/steam/apps"
-exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe BH3.exe"
+exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe BH3.exe PetitPlanet.exe"
 lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
 sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 
@@ -454,6 +454,9 @@ game() {
       a="$steam_cdn/1671200"
       set -- "Honkai Impact 3rd" NOTPROTON_NOTHOYO_HONKAI3 "$a/library_600x900_2x.jpg" \
         "$a/library_hero_2x.jpg" "$a/logo_2x.png" "$a/header.jpg" ;;
+    PetitPlanet.exe)
+      set -- "Petit Planet" NOTPROTON_NOTHOYO_PETITPLANET grid/b0b4eb564334d66967173c69e9b31572.png \
+        hero/a38fdf88677c4b3458f109b11838a5c2.png logo/d945f6524dccaaf95dd00ef2280b6c4f.png ;;
     launcher.exe)
       set -- "HoYoPlay" NOTPROTON_NOTHOYO_HOYOPLAY grid/a9fc8e69fb59a5e3edda06e56129b1e6.png \
         hero/21ad4f972f2471315fb7099e2ab30a53.png logo/69857e4ffd74f3f24ee2966e851720bf.png ;;
@@ -493,6 +496,7 @@ biz_of() {
     GenshinImpact.exe|YuanShen.exe) echo hk4e ;;
     ZenlessZoneZero.exe) echo nap ;;
     BH3.exe) echo bh3 ;;
+    PetitPlanet.exe) echo hyg ;;
   esac
 }
 
@@ -597,7 +601,7 @@ mark_installed() {
   marks="$(dirname "$hoyo_exe")/NotHoyo/installed"
   mkdir -p "$marks" 2> /dev/null || return 0
   have_biz=$(installed | while IFS= read -r f; do biz_of "${f##*/}"; done | sort -u)
-  for b in hkrpg hk4e nap bh3; do
+  for b in hkrpg hk4e nap bh3 hyg; do
     if printf '%s\n' "$have_biz" | grep -qx "$b"; then
       [ -f "$marks/$b" ] || : > "$marks/$b"
     else
@@ -807,10 +811,10 @@ sync_cmd() {
 
 # --- prelaunch and postexit ---------------------------------------------------------------
 #
-# NotProton's hooks for Genshin Impact, Zenless Zone Zero and Honkai Impact 3rd. For Genshin and
-# Zenless they put the game's own HoYoKProtect.sys in system32 and hide a few files while the
-# game runs, and for Genshin they can also turn on the game's own HDR mode. HI3 needs neither,
-# so for it they only look for NotHoyo updates. Before HoYoPlay, prelaunch can untick its DX12
+# NotProton's hooks for Genshin Impact, Zenless Zone Zero, Honkai Impact 3rd and Petit Planet. For
+# Genshin and Zenless they put the game's own HoYoKProtect.sys in system32 and hide a few files
+# while the game runs, and for Genshin they can also turn on the game's own HDR mode. The others
+# need neither, so for them they only look for NotHoyo updates. Before HoYoPlay, prelaunch can untick its DX12
 # box, and after it, postexit syncs its games. WINEPREFIX, WINELOADER and WINESERVER are in the
 # environment.
 
