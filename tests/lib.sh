@@ -50,6 +50,16 @@ finish() {
 
 # The Steam helper, built if it's missing or older than its source.
 steam_helper() {
+  command -v clang > /dev/null \
+    || { echo "==> $suite: needs Xcode's command line tools: xcode-select --install" >&2; exit 1; }
   make -C "$root" -s build/nothoyo-steam >&2 || exit 1
   echo "$root/build/nothoyo-steam"
+}
+
+# Skips the rest of the test when this Mac can't do a full build, saying what it's missing.
+needs_full_build() {
+  make -C "$root" -s check-tools > "$work/tools" 2>&1 && return 0
+  echo "==> $suite: skipped, as building needs:"
+  grep '^  ' "$work/tools"
+  exit 0
 }

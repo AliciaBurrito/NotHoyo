@@ -7,6 +7,7 @@ set -u
 suite=install
 . "$(dirname "$0")/lib.sh"
 
+needs_full_build
 make -C "$root" -s dist > /dev/null || exit 1
 release="$root/build/dist/NotHoyo"
 

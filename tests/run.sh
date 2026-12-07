@@ -10,7 +10,7 @@ pfx=${2:-$root/build/test-prefix}
 mkdir -p "$pfx"
 pfx=$(cd "$pfx" && pwd -P)
 
-make -C "$root" -s build/nothoyo.exe build/nothoyo_hook.dll || exit 1
+make -C "$root" -s check-tools build/nothoyo.exe build/nothoyo_hook.dll || exit 1
 mingw="x86_64-w64-mingw32-gcc -O2 -municode -DUNICODE -D_UNICODE -I$root/src/common"
 $mingw -mwindows -o "$root/build/fake_hoyo.exe" "$root/tests/fake_hoyo.c" -lshell32 -ladvapi32 || exit 1
 $mingw -o "$root/build/unit.exe" "$root/tests/unit.c" "$root"/src/common/*.c -ladvapi32 || exit 1

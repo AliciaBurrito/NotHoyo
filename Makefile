@@ -9,7 +9,7 @@ PLUGINS     := $(HOME)/Library/Application Support/notproton/plugins
 INSTALL_DIR := $(PLUGINS)/nothoyo
 PATCH_DIR ?=
 
-all: $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam $(BUILD)/libgstnothoyo.dylib
+all: check-tools $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam $(BUILD)/libgstnothoyo.dylib
 
 $(BUILD)/nothoyo.exe: src/launcher/*.c src/launcher/*.h src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) $(LDFLAGS)
@@ -57,6 +57,21 @@ $(GST_INC)/gst/gstversion.h: | $(BUILD)
 $(BUILD):
 	mkdir -p $@
 
+# Lists the missing build tools and how to get them, so a build doesn't fail partway through.
+# `brew bundle` installs everything in the Brewfile.
+check-tools:
+	@missing=""; \
+	command -v clang > /dev/null \
+	  || missing="$$missing\n  Xcode's command line tools: xcode-select --install"; \
+	command -v $(CC) > /dev/null \
+	  || missing="$$missing\n  mingw-w64: brew install mingw-w64"; \
+	{ command -v glib-mkenums > /dev/null && pkg-config --exists glib-2.0 2> /dev/null; } \
+	  || missing="$$missing\n  glib and pkgconf: brew install glib pkgconf"; \
+	if [ -n "$$missing" ]; then \
+	  printf '%b\n' "Building NotHoyo needs:$$missing\n\nOr install everything at once with: brew bundle" >&2; \
+	  exit 1; \
+	fi
+
 # The release: NotHoyo.zip and install.sh, both for a GitHub release. The installer fetches
 # the patch from its own release.
 DIST := $(BUILD)/dist/NotHoyo
@@ -89,17 +104,22 @@ install: dist
 uninstall:
 	rm -rf "$(INSTALL_DIR)" "$(PLUGINS)/nothoyo.conf"
 
-# The tests that need nothing but this Mac: no Wine, no Steam and no network. conf.sh needs
-# NotProton's source in Reference/NotProton, and shellcheck runs if it's installed.
+# The tests that need only this Mac: no Wine, no Steam and no network after the first build. A test
+# that's missing a tool says so and is skipped. NOTPROTON_SRC is a NotProton checkout, for conf.sh.
 TESTS := steam hypstore games sync dx12 hosts update prelaunch install
+NOTPROTON_SRC ?= Reference/NotProton
 
 test:
 	@for t in $(TESTS); do sh tests/$$t.sh || exit 1; done
-	@if [ -d Reference/NotProton ]; then sh tests/conf.sh Reference/NotProton; fi
-	@$(CC) $(CFLAGS) -Werror -fsyntax-only src/launcher/*.c src/hook/*.c src/common/*.c tests/fake_hoyo.c tests/unit.c
+	@if [ -d "$(NOTPROTON_SRC)" ]; then sh tests/conf.sh "$(NOTPROTON_SRC)"; \
+	 else echo "==> conf: skipped, as NOTPROTON_SRC=$(NOTPROTON_SRC) isn't a NotProton checkout"; fi
+	@if command -v $(CC) > /dev/null; then \
+	   $(CC) $(CFLAGS) -Werror -fsyntax-only src/launcher/*.c src/hook/*.c src/common/*.c tests/fake_hoyo.c tests/unit.c; \
+	 else echo "==> warnings: the Windows side is skipped, as mingw-w64 isn't installed"; fi
 	@clang -Wall -Wextra -Werror -fsyntax-only src/steam/*.c
 	@echo "==> warnings: none"
-	@if command -v shellcheck > /dev/null; then shellcheck -s sh tools/nothoyo install.sh tests/*.sh && echo "==> shellcheck: clean"; fi
+	@if command -v shellcheck > /dev/null; then shellcheck -s sh tools/nothoyo install.sh tests/*.sh && echo "==> shellcheck: clean"; \
+	 else echo "==> shellcheck: skipped, as it isn't installed"; fi
 
 # The fake HoYoPlay and the unit tests under Wine, and the video playback fix against the
 # runner's GStreamer. RUNNER is a runner's CrossOver folder, NotProton's newest by default.
@@ -112,4 +132,14 @@ test-wine:
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all dist install uninstall clean test test-wine
+help:
+	@echo "make                build everything into build/"
+	@echo "make install        build and install into NotProton (PATCH_DIR=<folder> for a local patcher)"
+	@echo "make uninstall      remove the installed plugin"
+	@echo "make test           the tests that need only this Mac (NOTPROTON_SRC=<checkout> for conf.sh)"
+	@echo "make test-wine      the tests under Wine, with NotProton's runner (RUNNER=<CrossOver folder>)"
+	@echo "make dist           NotHoyo.zip and install.sh for a release, in build/dist"
+	@echo "make check-tools    say which build tools are missing; brew bundle installs them"
+	@echo "make clean          remove build/"
+
+.PHONY: all check-tools dist install uninstall clean help test test-wine
