@@ -74,6 +74,16 @@ trap 'rm -rf "$tmp"' EXIT
 [ "$(uname)" = Darwin ] || die "this is for macOS"
 [ -d "$support/notproton" ] || die "NotProton isn't installed yet. Install it first, then run this again."
 
+# Older NotProton versions don't know some of our plugin fields and reject the whole file.
+np_version=$(cat "$support/notproton/dylib.version" 2> /dev/null || true)
+np_major=$(echo "$np_version" | cut -d. -f1)
+np_minor=$(echo "$np_version" | cut -d. -f2)
+case "$np_major$np_minor" in
+  ''|*[!0-9]*) die "couldn't tell which NotProton version is installed. Open NotProton once, then run this again." ;;
+esac
+[ "$np_major" -gt 1 ] || { [ "$np_major" -eq 1 ] && [ "$np_minor" -ge 3 ]; } \
+  || die "NotHoyo needs NotProton 1.3.0 or newer, and $np_version is installed. Update NotProton, then run this again."
+
 # The release next to this script, or the latest one from GitHub.
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || echo .)
 if [ -f "$here/plugins/nothoyo.conf" ]; then
