@@ -249,7 +249,7 @@ else
 fi
 
 # The NotProton tool to use: your Steam Play default if it's one, or else the newest one, by the
-# CrossOver build it comes with.
+# CrossOver build it comes with, Rosetta 2 first.
 tools="$steam/compatibilitytools.d"
 tool=$("$helper" default-tool "$steam/config/config.vdf" 2>/dev/null || true)
 case "$tool" in
@@ -258,8 +258,10 @@ case "$tool" in
 esac
 if [ -z "$tool" ]; then
   tool=$(for dir in "$tools"/notproton*/; do
-      [ -x "$dir/run" ] && printf '%s %s\n' "$(cat "$dir/build" 2>/dev/null || echo 0)" "$(basename "$dir")"
-    done | sort -k1,1Vr -k2,2 | head -n 1 | cut -d' ' -f2)
+      [ -x "$dir/run" ] || continue
+      case "$(cat "$dir/flavor" 2>/dev/null)" in (fex) r=1 ;; (*) r=0 ;; esac
+      printf '%s %s %s\n' "$(cat "$dir/build" 2>/dev/null || echo 0)" "$r" "$(basename "$dir")"
+    done | sort -k1,1Vr -k2,2n -k3,3 | head -n 1 | cut -d' ' -f3)
   [ -n "$tool" ] && [ -x "$tools/$tool/run" ] || die "NotProton's Steam Play tool isn't in $tools. Open NotProton once, then run this again."
 fi
 

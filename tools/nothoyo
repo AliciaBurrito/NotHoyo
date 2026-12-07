@@ -637,13 +637,16 @@ region() {
 }
 
 # The tool for this game's shortcut, from HoYoPlay's tool $1: its Rosetta 2 version for games
-# that need it.
+# that need it, and for the rest the player's own default, or the fallback without one.
 game_tool() {
-  [ -n "$1" ] || return 0
-  if [ -n "$rosetta" ]; then
-    rosetta_of "$1" && return
-    echo "There's no Rosetta 2 version of $1, so $name uses it as it is." >&2
+  if [ -z "$rosetta" ]; then
+    t=${steam_default:-${fallback-}}
+    echo "${t:-$1}"
+    return
   fi
+  [ -n "$1" ] || return 0
+  rosetta_of "$1" && return
+  echo "There's no Rosetta 2 version of $1, so $name uses it as it is." >&2
   echo "$1"
 }
 
@@ -655,18 +658,21 @@ tool_gone() {
   esac
 }
 
-# The tool NotHoyo's shortcuts follow: HoYoPlay's, or the Steam Play default. If that one's gone,
-# the newest NotProton tool by CrossOver build, as the installer picks.
+# The tool NotHoyo's shortcuts follow, HoYoPlay's or the Steam Play default. With neither, it
+# falls back to the newest NotProton tool by CrossOver build, Rosetta 2 first, as the installer
+# picks.
 base_tool() {
+  t=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null) || t=""
+  steam_default=""
+  case "$t" in (notproton*) tool_gone "$t" || steam_default=$t ;; esac
+  fallback=$(for dir in "$steam"/compatibilitytools.d/notproton*/; do
+      [ -x "$dir/run" ] || continue
+      case "$(cat "$dir/flavor" 2> /dev/null)" in (fex) r=1 ;; (*) r=0 ;; esac
+      printf '%s %s %s\n' "$(cat "$dir/build" 2> /dev/null || echo 0)" "$r" "$(basename "$dir")"
+    done | sort -k1,1Vr -k2,2n -k3,3 | head -n 1 | cut -d' ' -f3)
   tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) || tool=""
   [ -n "$tool" ] && ! tool_gone "$tool" && return 0
-  t=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null) || t=""
-  if [ -n "$t" ] && ! tool_gone "$t"; then tool=$t; return 0; fi
-  # Nothing set anywhere is left to Steam.
-  [ -n "$tool$t" ] || return 0
-  tool=$(for dir in "$steam"/compatibilitytools.d/notproton*/; do
-      [ -x "$dir/run" ] && printf '%s %s\n' "$(cat "$dir/build" 2> /dev/null || echo 0)" "$(basename "$dir")"
-    done | sort -k1,1Vr -k2,2 | head -n 1 | cut -d' ' -f2)
+  tool=${steam_default:-$fallback}
 }
 
 # Why HoYoPlay's shortcut wasn't found: a shortcuts file that can't be read, or no shortcut.

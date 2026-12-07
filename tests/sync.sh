@@ -178,8 +178,8 @@ check "one named for Europe & Americas" grep -aq "Honkai Impact 3rd (Europe & Am
 check "and one for Southeast Asia" grep -aq "Honkai Impact 3rd (Southeast Asia)" "$vdf"
 
 # A removed CrossOver takes its tools with it. HoYoPlay and the games on them move to the newest
-# tools left, the Rosetta 2 games to that build's Rosetta 2 one. Shortcuts on a tool that's
-# still there, or with NotHoyo off, are left alone.
+# tools left, its Rosetta 2 one first, and the Rosetta 2 games to that build's Rosetta 2 one.
+# Shortcuts on a tool that's still there, or with NotHoyo off, are left alone.
 d="$steam/compatibilitytools.d"
 for t in notproton-fex-2:fex notproton-fex-rosetta-2:rosetta notproton-fex-1:fex; do
   mkdir -p "$d/${t%%:*}"
@@ -196,7 +196,7 @@ hi3="$hyp/games/HI3 Global/BH3.exe"
 "$helper" set-tool "$steam/config/config.vdf" "$(id_of "$pp")" np-ros
 fails_ok "check sees the missing tools" nothoyo sync check "$hyp"
 nothoyo sync apply "$hyp" > "$work/stale.log"
-same "HoYoPlay moves to the newest tool" notproton-fex-2 "$(tool_of 3000000001)"
+same "HoYoPlay moves to the newest tool, Rosetta 2 first" notproton-fex-rosetta-2 "$(tool_of 3000000001)"
 same "HI3 goes to that build's Rosetta 2 tool" notproton-fex-rosetta-2 "$(tool_of "$(id_of "$hi3")")"
 same "a game on a tool that's still there keeps it" np-ros "$(tool_of "$(id_of "$pp")")"
 same "and ZZZ, with NotHoyo off, is left alone" notproton-fex-rosetta-0 "$(tool_of "$(id_of "$zzz")")"
@@ -257,5 +257,19 @@ NotHoyo logs/nothoyo-sync.log" "$(unzip -Z1 "$zip" 2> /dev/null | grep '\.log$' 
 same "with the Mac account's name and Steam's numbers left out" \
   "~/Library steam-user steam-user Z:\\Users\\you\\x" \
   "$(unzip -p "$zip" "NotHoyo logs/3000000001 launcher nothoyo.log" | sed -n 2p)"
+
+# Games with no tool of their own, and HoYoPlay, follow the player's default. Without one they
+# take the newest build's Rosetta 2 tool, or its FEX one if that's all there is.
+registry sr zzz pp2 hi3g hi3s
+nothoyo sync apply "$hyp" > /dev/null
+same "Star Rail without a default takes the Rosetta 2 tool" notproton-fex-rosetta-2 "$(tool_of "$(id_of "$sr")")"
+mv "$d/notproton-fex-rosetta-2" "$work/rosetta-2"
+nothoyo sync repair "$hyp" > /dev/null 2>&1
+same "or FEX without one" notproton-fex-2 "$(tool_of "$(id_of "$sr")")"
+mv "$work/rosetta-2" "$d/notproton-fex-rosetta-2"
+"$helper" set-tool "$steam/config/config.vdf" 0 notproton-fex-1
+nothoyo sync repair "$hyp" > /dev/null 2>&1
+same "and the player's default once there is one" notproton-fex-1 "$(tool_of "$(id_of "$sr")")"
+same "as does HoYoPlay" notproton-fex-1 "$(tool_of 3000000001)"
 
 finish
