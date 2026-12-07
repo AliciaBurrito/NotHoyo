@@ -472,7 +472,7 @@ game() {
   [ "$row" != NOTPROTON_NOTHOYO_ZENLESS ] || game_gfx="CX_GRAPHICS_BACKEND=d3dmetal"
   # DLSS on, for both backends so it stays on if the backend is switched.
   case $row in
-    NOTPROTON_NOTHOYO_STARRAIL|NOTPROTON_NOTHOYO_ZENLESS)
+    NOTPROTON_NOTHOYO_STARRAIL|NOTPROTON_NOTHOYO_ZENLESS|NOTPROTON_NOTHOYO_PETITPLANET)
       game_gfx="$game_gfx D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1" ;;
   esac
   [ "$row" = NOTPROTON_NOTHOYO_HOYOPLAY ] || game_gfx="$game_gfx WINEMSYNC=1"
