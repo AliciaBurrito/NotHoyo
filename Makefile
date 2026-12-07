@@ -21,7 +21,8 @@ $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 $(BUILD)/nothoyo-steam: src/steam/*.c src/steam/*.h | $(BUILD)
 	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o $@ src/steam/*.c
 
-# The cutscene fix. Old headers and no links, so it works with any runner's GStreamer.
+# The video playback fix. It's built on old headers and links no GStreamer library, so it works
+# with any runner's GStreamer.
 GST_VER    := 1.20.7
 GST_SHA256 := 1757184a07b9703219e8b1961f81cb1dd64320d147fc045ac8eb499efbea79be
 GST_INC    := $(BUILD)/gst-include
