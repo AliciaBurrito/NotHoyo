@@ -94,10 +94,15 @@ static void read_gpu(void) {
     RegCloseKey(key);
 }
 
+// A game's exe under the fake HoYoPlay's games folder.
+static void game_path(const wchar_t *file, wchar_t *out) {
+    _snwprintf(out, MAX_PATH, L"%ls\\..\\games\\%ls", g_dir, file);
+    GetFullPathNameW(out, MAX_PATH, out, NULL);
+}
+
 static void be_hyp(void) {
-    wchar_t game[MAX_PATH];
-    _snwprintf(game, MAX_PATH, L"%ls\\..\\games\\Star Rail Games\\StarRail.exe", g_dir);
-    GetFullPathNameW(game, MAX_PATH, game, NULL);
+    wchar_t game[MAX_PATH], other[MAX_PATH];
+    game_path(L"Star Rail Games\\StarRail.exe", game);
 
     // NotProton normally loads the hook when HYP.exe starts. There's no NotProton here, so load
     // it ourselves, unless the test wants to see what happens without it.
@@ -122,21 +127,15 @@ static void be_hyp(void) {
     else say("  failed %lu", GetLastError());
 
     // ZZZ, with Launch with DX12 ticked and then not.
-    wchar_t zzz[MAX_PATH];
-    _snwprintf(zzz, MAX_PATH, L"%ls\\..\\games\\ZenlessZoneZero Game\\ZenlessZoneZero.exe", g_dir);
-    GetFullPathNameW(zzz, MAX_PATH, zzz, NULL);
-    start_with(CreateProcessW, zzz, "DX12 ticked", L"-use-d3d12");
-    start_with(CreateProcessW, zzz, "DX12 unticked", L"");
+    game_path(L"ZenlessZoneZero Game\\ZenlessZoneZero.exe", other);
+    start_with(CreateProcessW, other, "DX12 ticked", L"-use-d3d12");
+    start_with(CreateProcessW, other, "DX12 unticked", L"");
 
-    wchar_t hi3[MAX_PATH];
-    _snwprintf(hi3, MAX_PATH, L"%ls\\..\\games\\Honkai Impact 3rd Game\\BH3.exe", g_dir);
-    GetFullPathNameW(hi3, MAX_PATH, hi3, NULL);
-    start_with(CreateProcessW, hi3, "HI3", L"");
+    game_path(L"Honkai Impact 3rd Game\\BH3.exe", other);
+    start_with(CreateProcessW, other, "HI3", L"");
 
-    wchar_t petit[MAX_PATH];
-    _snwprintf(petit, MAX_PATH, L"%ls\\..\\games\\Petit Planet Game\\PetitPlanet.exe", g_dir);
-    GetFullPathNameW(petit, MAX_PATH, petit, NULL);
-    start_with(CreateProcessW, petit, "Petit Planet", L"");
+    game_path(L"Petit Planet Game\\PetitPlanet.exe", other);
+    start_with(CreateProcessW, other, "Petit Planet", L"");
 }
 
 static void be_launcher(void) {

@@ -1,11 +1,9 @@
 #!/bin/sh
-# Runs tests/gst.c against a runner's GStreamer.
-#
-#   tests/gst.sh <runner's CrossOver dir>
+# Runs tests/gst.c against a runner's GStreamer: the one given, NOTHOYO_RUNNER, or NotProton's newest.
 set -eu
 
-cx=$1
 here=$(cd "$(dirname "$0")/.." && pwd)
+cx=${1:-$(sh "$here/tests/wine.sh" --runner)}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 

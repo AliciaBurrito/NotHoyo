@@ -1,0 +1,55 @@
+# Shared by the tests: a scratch folder that goes away afterwards, and a count of what failed.
+# Each test sets suite before sourcing this and calls finish at the end.
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+# With links resolved, since the scripts compare fully resolved paths.
+work=$(cd "$(mktemp -d)" && pwd -P)
+trap 'rm -rf "$work"' EXIT
+checks=0
+fails=0
+
+# check <what it checks> <command ...>: passes when the command succeeds.
+check() {
+  what=$1
+  shift
+  checks=$((checks + 1))
+  if ! "$@"; then
+    echo "FAIL: $what"
+    fails=$((fails + 1))
+  fi
+}
+
+# same <what it checks> <expected> <got>
+same() {
+  checks=$((checks + 1))
+  if [ "$2" != "$3" ]; then
+    printf 'FAIL: %s\n  expected: %s\n  got:      %s\n' "$1" "$2" "$3"
+    fails=$((fails + 1))
+  fi
+}
+
+# fails_ok <what it checks> <command ...>: passes when the command fails.
+fails_ok() {
+  what=$1
+  shift
+  checks=$((checks + 1))
+  if "$@"; then
+    echo "FAIL: $what"
+    fails=$((fails + 1))
+  fi
+}
+
+finish() {
+  if [ "$fails" -eq 0 ]; then
+    echo "==> $suite: all $checks checks passed"
+  else
+    echo "==> $suite: $fails of $checks checks failed"
+    exit 1
+  fi
+}
+
+# The Steam helper, built if it's missing or older than its source.
+steam_helper() {
+  make -C "$root" -s build/nothoyo-steam >&2 || exit 1
+  echo "$root/build/nothoyo-steam"
+}

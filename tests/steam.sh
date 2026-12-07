@@ -1,0 +1,129 @@
+#!/bin/sh
+# Checks nothoyo-steam's edits to shortcuts.vdf and config.vdf against files it builds itself, so
+# nothing here touches Steam.
+set -u
+suite=steam
+. "$(dirname "$0")/lib.sh"
+steam=$(steam_helper)
+
+mkdir -p "$work/games/A" "$work/games/B" "$work/games/C"
+touch "$work/games/A/a.exe" "$work/games/B/b.exe" "$work/games/C/c.exe"
+
+# Three shortcuts, then the same file built without the middle one.
+add() { "$steam" add-shortcut "$1" "$2" "Game $3" "$work/games/$3/$(echo "$3" | tr ABC abc).exe" "$work/games/$3" "OPT_$3=1 %command%"; }
+three=$work/three.vdf
+check "add to a missing file" add "$three" 3000000001 A
+add "$three" 3000000002 B
+add "$three" 3000000003 C
+two=$work/two.vdf
+add "$two" 3000000001 A
+add "$two" 3000000003 C
+
+same "shortcuts lists each one" "3000000001	$work/games/A/a.exe	OPT_A=1 %command%
+3000000002	$work/games/B/b.exe	OPT_B=1 %command%
+3000000003	$work/games/C/c.exe	OPT_C=1 %command%" "$("$steam" shortcuts "$three")"
+
+cp "$three" "$work/removed.vdf"
+check "remove a shortcut" "$steam" remove-shortcut "$work/removed.vdf" 3000000002
+check "removing renumbers the rest as Steam does" cmp -s "$work/removed.vdf" "$two"
+cp "$two" "$work/before.vdf"
+fails_ok "removing one that isn't there fails" "$steam" remove-shortcut "$two" 3000000002
+check "and leaves the file alone" cmp -s "$two" "$work/before.vdf"
+
+# One field changed and changed back is the file it started as.
+cp "$three" "$work/set.vdf"
+check "set launch options" "$steam" set-shortcut "$work/set.vdf" 3000000002 LaunchOptions "NEW=1 %command%"
+same "the new options are read back" "3000000002	$work/games/B/b.exe	NEW=1 %command%" \
+  "$("$steam" shortcuts "$work/set.vdf" | sed -n 2p)"
+"$steam" set-shortcut "$work/set.vdf" 3000000002 LaunchOptions "OPT_B=1 %command%"
+check "setting them back gives the same file" cmp -s "$work/set.vdf" "$three"
+fails_ok "setting a shortcut that isn't there fails" "$steam" set-shortcut "$work/set.vdf" 1 LaunchOptions x
+
+# Tabs and line breaks in options would break the columns.
+"$steam" set-shortcut "$work/set.vdf" 3000000001 LaunchOptions "A=1	B=2
+%command%"
+same "tabs and line breaks list as spaces" "3000000001	$work/games/A/a.exe	A=1 B=2 %command%" \
+  "$("$steam" shortcuts "$work/set.vdf" | sed -n 1p)"
+
+same "find a shortcut by name, any case" 3000000003 "$("$steam" find-shortcut "$three" "game c")"
+fails_ok "a name that isn't there" "$steam" find-shortcut "$three" "Game D"
+
+# Steam's id for a shortcut is the appid on top, then the shortcut type. The exe can be
+# spelled another way.
+ln -s "$work/games" "$work/link"
+same "game id through another path" "$(echo "3000000002 * 4294967296 + 33554432" | bc)" \
+  "$("$steam" game-id "$three" "$work/link/B/b.exe")"
+fails_ok "game id for an exe without a shortcut" "$steam" game-id "$three" "$work/three.vdf"
+
+# The id comes from a CRC-32 of the quoted exe and the name, with the top bit set. It names the
+# game's prefix, so it mustn't change between versions.
+want=$(python3 -c 'import sys, zlib; print(zlib.crc32(("\"%s\"%s" % (sys.argv[1], sys.argv[2])).encode()) | 0x80000000)' \
+  "/x/StarRail.exe" "Honkai: Star Rail")
+same "shortcut id" "$want" "$("$steam" shortcut-id "/x/StarRail.exe" "Honkai: Star Rail")"
+
+# A file cut short is refused, and left as it was.
+size=$(wc -c < "$three")
+head -c $((size - 3)) "$three" > "$work/cut.vdf"
+cp "$work/cut.vdf" "$work/cut-before.vdf"
+fails_ok "a cut-short file isn't listed" sh -c '"$1" shortcuts "$2" 2> /dev/null' - "$steam" "$work/cut.vdf"
+fails_ok "or edited" sh -c '"$1" set-shortcut "$2" 3000000001 LaunchOptions x 2> /dev/null' - "$steam" "$work/cut.vdf"
+fails_ok "or added to" sh -c '"$1" add-shortcut "$2" 5 n /x /y o 2> /dev/null' - "$steam" "$work/cut.vdf"
+check "and stays as it was" cmp -s "$work/cut.vdf" "$work/cut-before.vdf"
+
+# config.vdf, as Steam writes it.
+cat > "$work/config.vdf" <<'EOF'
+"InstallConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"CompatToolMapping"
+				{
+					"0"
+					{
+						"name"		"np-fex"
+						"config"		""
+						"priority"		"75"
+					}
+					"3000000001"
+					{
+						"name"		"np-old"
+						"config"		""
+						"priority"		"250"
+					}
+				}
+				"Other"		"kept"
+			}
+		}
+	}
+}
+EOF
+cp "$work/config.vdf" "$work/config-before.vdf"
+
+same "default tool" np-fex "$("$steam" default-tool "$work/config.vdf")"
+same "a shortcut's tool" np-old "$("$steam" tool-of "$work/config.vdf" 3000000001)"
+fails_ok "a shortcut without a tool" "$steam" tool-of "$work/config.vdf" 3000000002
+
+check "set a new shortcut's tool" "$steam" set-tool "$work/config.vdf" 3000000002 np-ros
+same "and read it back" np-ros "$("$steam" tool-of "$work/config.vdf" 3000000002)"
+same "only lines were added" "" "$(diff "$work/config-before.vdf" "$work/config.vdf" | grep '^<')"
+check "replace a shortcut's tool" "$steam" set-tool "$work/config.vdf" 3000000001 np-ros
+same "and read it back" np-ros "$("$steam" tool-of "$work/config.vdf" 3000000001)"
+same "without a second entry" 1 "$(grep -c '"3000000001"' "$work/config.vdf")"
+same "the default is untouched" np-fex "$("$steam" default-tool "$work/config.vdf")"
+check "and so is the rest" grep -q '"Other"		"kept"' "$work/config.vdf"
+
+# Setting the same tool twice gives the same file as setting it once.
+cp "$work/config-before.vdf" "$work/once.vdf"
+"$steam" set-tool "$work/once.vdf" 3000000002 np-ros
+cp "$work/once.vdf" "$work/twice.vdf"
+"$steam" set-tool "$work/twice.vdf" 3000000002 np-ros
+check "setting a tool again changes nothing" cmp -s "$work/once.vdf" "$work/twice.vdf"
+
+printf '"InstallConfigStore"\n{\n}\n' > "$work/bare.vdf"
+fails_ok "no tool settings yet" sh -c '"$1" set-tool "$2" 1 np 2> /dev/null' - "$steam" "$work/bare.vdf"
+
+finish

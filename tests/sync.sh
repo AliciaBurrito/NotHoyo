@@ -1,0 +1,131 @@
+#!/bin/sh
+# Checks `nothoyo sync` against a made-up home with Steam, a HoYoPlay prefix and some games, so the
+# real Steam is never touched and nothing is downloaded.
+set -u
+suite=sync
+. "$(dirname "$0")/lib.sh"
+helper=$(steam_helper)
+
+mkdir -p "$work/bin"
+cp "$root/tools/nothoyo" "$helper" "$work/bin/"
+export HOME="$work/home" TMPDIR="$work" NOTHOYO_STEAM_OPEN=0 NOTHOYO_NO_ART=1
+nothoyo() { sh "$work/bin/nothoyo" "$@"; }
+
+steam="$HOME/Library/Application Support/Steam"
+config="$steam/userdata/1/config"
+vdf="$config/shortcuts.vdf"
+mkdir -p "$config" "$steam/config"
+for t in np-fex:fex np-ros:rosetta; do
+  mkdir -p "$steam/compatibilitytools.d/${t%%:*}"
+  echo "${t#*:}" > "$steam/compatibilitytools.d/${t%%:*}/flavor"
+  echo 1 > "$steam/compatibilitytools.d/${t%%:*}/build"
+done
+cat > "$steam/config/config.vdf" <<'EOF'
+"InstallConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"CompatToolMapping"
+				{
+					"3000000001"
+					{
+						"name"		"np-fex"
+						"config"		""
+						"priority"		"250"
+					}
+				}
+			}
+		}
+	}
+}
+EOF
+
+# HoYoPlay's shortcut, with its prefix under its id, and the player's own shortcut.
+pfx="$steam/steamapps/compatdata/3000000001/pfx"
+hyp="$pfx/drive_c/Program Files/HoYoPlay"
+mkdir -p "$hyp"
+touch "$hyp/launcher.exe"
+"$helper" add-shortcut "$vdf" 3000000001 HoYoPlay "$hyp/launcher.exe" "$hyp" "NOTPROTON_NOTHOYO_HOYOPLAY=1 %command%"
+mkdir -p "$work/other"
+touch "$work/other/Other.exe"
+"$helper" add-shortcut "$vdf" 3000000002 Other "$work/other/Other.exe" "$work/other" "%command%"
+
+# Star Rail in HoYoPlay's games folder, ZZZ on drive D:, both in HoYoPlay's registry. HI3's
+# files are in the games folder but HoYoPlay doesn't list it.
+sr="$hyp/games/Star Rail Games/StarRail.exe"
+d="$work/drive_d"
+zzz="$d/Games/ZZZ/ZenlessZoneZero.exe"
+mkdir -p "$(dirname "$sr")" "$(dirname "$zzz")" "$hyp/games/BH3 Game" "$pfx/dosdevices"
+touch "$sr" "$zzz" "$hyp/games/BH3 Game/BH3.exe"
+ln -s "$d" "$pfx/dosdevices/d:"
+registry() {
+  {
+    printf 'WINE REGISTRY Version 2\n\n'
+    printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0] 1\n"InstallPath"="C:\\\\Program Files\\\\HoYoPlay"\n\n'
+    for g in "$@"; do
+      case "$g" in
+        sr) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\hkrpg_global] 1\n"GameInstallPath"="C:\\\\Program Files\\\\HoYoPlay\\\\games\\\\Star Rail Games"\n\n' ;;
+        zzz) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\nap_global] 1\n"GameInstallPath"="D:/Games/ZZZ"\n\n' ;;
+      esac
+    done
+  } > "$pfx/user.reg"
+}
+registry sr zzz
+
+ids() { "$helper" shortcuts "$vdf" | cut -f1 | tr '\n' ' ' | sed 's/ $//'; }
+opts_of() { "$helper" shortcuts "$vdf" | awk -F'\t' -v exe="$1" '$2 == exe { print $3 }'; }
+id_of() { "$helper" shortcuts "$vdf" | awk -F'\t' -v exe="$1" '$2 == exe { print $1 }'; }
+
+fails_ok "check sees the missing games" nothoyo sync check "$hyp"
+cp "$vdf" "$work/before.vdf"
+fails_ok "apply refuses while Steam is open" sh -c 'NOTHOYO_STEAM_OPEN=1 sh "$1" sync apply "$2" 2> /dev/null' - "$work/bin/nothoyo" "$hyp"
+check "and changes nothing" cmp -s "$vdf" "$work/before.vdf"
+
+check "apply" sh -c 'sh "$1" sync apply "$2" > "$3"' - "$work/bin/nothoyo" "$hyp" "$work/apply.log"
+check "the old shortcuts are backed up" cmp -s "$vdf.before-nothoyo-sync" "$work/before.vdf"
+same "Star Rail's launch options" \
+  "NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 %command%" \
+  "$(opts_of "$sr")"
+check "ZZZ, from drive D:, is added" test -n "$(id_of "$zzz")"
+same "HI3 isn't, as HoYoPlay doesn't list it" "" "$(id_of "$hyp/games/BH3 Game/BH3.exe")"
+same "Star Rail stays on HoYoPlay's tool" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$sr")")"
+same "ZZZ goes on its Rosetta 2 twin" np-ros "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
+same "the launch picker's markers" "hkrpg nap " "$(ls "$hyp/NotHoyo/installed" | tr '\n' ' ')"
+check "check is happy now" nothoyo sync check "$hyp"
+cp "$vdf" "$work/after.vdf"
+nothoyo sync apply "$hyp" > /dev/null
+check "a second apply changes nothing" cmp -s "$vdf" "$work/after.vdf"
+
+# ZZZ is ready for DX12 on Rosetta 2 and D3DMetal, and not once it's back on FEX.
+check "ZZZ is ready for DX12" nothoyo dx12 ready "$zzz"
+"$helper" set-tool "$steam/config/config.vdf" "$(id_of "$zzz")" np-fex
+fails_ok "but not on FEX" nothoyo dx12 ready "$zzz"
+
+# Repair puts changed options back, but leaves a shortcut with NotHoyo turned off alone.
+"$helper" set-shortcut "$vdf" "$(id_of "$sr")" LaunchOptions "NOTPROTON_NOTHOYO_STARRAIL=1 MINE=1 %command%"
+"$helper" set-shortcut "$vdf" "$(id_of "$zzz")" LaunchOptions "MINE=1 %command%"
+"$helper" set-shortcut "$vdf" 3000000001 LaunchOptions "MINE=1 %command%"
+nothoyo sync repair "$hyp" > /dev/null
+check "repair resets Star Rail" sh -c 'case "$1" in (*MINE*) exit 1 ;; (NOTPROTON_NOTHOYO_STARRAIL=1*) exit 0 ;; esac; exit 1' - "$(opts_of "$sr")"
+same "and leaves ZZZ, with NotHoyo off" "MINE=1 %command%" "$(opts_of "$zzz")"
+same "and resets HoYoPlay" "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 %command%" \
+  "$(opts_of "$hyp/launcher.exe")"
+same "and its tool" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
+
+# Uninstalled from HoYoPlay, even with its files left behind, Star Rail's shortcut goes. ZZZ,
+# with NotHoyo off, stays even though its files are gone.
+sr_id=$(id_of "$sr")
+registry zzz
+rm "$zzz"
+nothoyo sync apply "$hyp" > /dev/null
+same "Star Rail's shortcut is removed" "" "$(id_of "$sr")"
+check "ZZZ's stays" sh -c '"$1" shortcuts "$2" | grep -q ZenlessZoneZero' - "$helper" "$vdf"
+same "and only ZZZ's marker is left" "" "$(ls "$hyp/NotHoyo/installed")"
+same "HoYoPlay's and the player's own shortcuts stay, and ZZZ's" "3000000001 3000000002 $(id_of "$zzz")" "$(ids)"
+fails_ok "Star Rail's id is gone" sh -c 'case " $1 " in (*" $2 "*) exit 0 ;; esac; exit 1' - "$(ids)" "$sr_id"
+
+finish

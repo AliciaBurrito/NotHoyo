@@ -89,7 +89,27 @@ install: dist
 uninstall:
 	rm -rf "$(INSTALL_DIR)" "$(PLUGINS)/nothoyo.conf"
 
+# The tests that need nothing but this Mac: no Wine, no Steam and no network. conf.sh needs
+# NotProton's source in Reference/NotProton, and shellcheck runs if it's installed.
+TESTS := steam hypstore games sync dx12 hosts update
+
+test:
+	@for t in $(TESTS); do sh tests/$$t.sh || exit 1; done
+	@if [ -d Reference/NotProton ]; then sh tests/conf.sh Reference/NotProton; fi
+	@$(CC) $(CFLAGS) -Werror -fsyntax-only src/launcher/*.c src/hook/*.c src/common/*.c tests/fake_hoyo.c tests/unit.c
+	@clang -Wall -Wextra -Werror -fsyntax-only src/steam/*.c
+	@echo "==> warnings: none"
+	@if command -v shellcheck > /dev/null; then shellcheck -s sh tools/nothoyo install.sh tests/*.sh && echo "==> shellcheck: clean"; fi
+
+# The fake HoYoPlay and the unit tests under Wine, and the video playback fix against the
+# runner's GStreamer. RUNNER is a runner's CrossOver folder, NotProton's newest by default.
+RUNNER ?=
+
+test-wine:
+	NOTHOYO_RUNNER="$(RUNNER)" sh tests/run.sh
+	NOTHOYO_RUNNER="$(RUNNER)" sh tests/gst.sh
+
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all dist install uninstall clean
+.PHONY: all dist install uninstall clean test test-wine
