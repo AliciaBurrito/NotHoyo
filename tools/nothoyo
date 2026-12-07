@@ -401,6 +401,16 @@ game() {
   # Rows that start on along with NotHoyo.
   on="$row=1"
   [ "$row" != NOTPROTON_NOTHOYO_STARRAIL ] || on="$on ${row}_CUTSCENES=1"
+  # ZZZ starts in DX12, which needs D3DMetal under Rosetta 2.
+  game_gfx=$gfx
+  [ "$row" != NOTPROTON_NOTHOYO_ZENLESS ] || game_gfx="CX_GRAPHICS_BACKEND=d3dmetal"
+}
+
+# The tool for this game's shortcut, from HoYoPlay's tool $1.
+game_tool() {
+  [ -n "$1" ] || return 0
+  [ "$row" = NOTPROTON_NOTHOYO_ZENLESS ] && rosetta_of "$1" && return
+  echo "$1"
 }
 
 # HoYoPlay's short name for a game, as Steam's launch picker passes it to nothoyo.exe.
@@ -595,9 +605,10 @@ apply() {
     game "${exe##*/}" || continue
     id=$("$helper" shortcut-id "$exe" "$name")
     "$helper" add-shortcut "$config/shortcuts.vdf" "$id" "$name" "$exe" "$(dirname "$exe")" \
-      "$on $gfx %command%" || { echo "Couldn't add $name to Steam." >&2; continue; }
-    [ -z "$tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$tool" \
-      || echo "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
+      "$on $game_gfx %command%" || { echo "Couldn't add $name to Steam." >&2; continue; }
+    t=$(game_tool "$tool")
+    [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" \
+      || echo "Couldn't set $name to use $t. Pick it under Properties > Compatibility in Steam."
     art "$id"
     echo "$name is in your Steam library, with NotHoyo turned on."
   done
@@ -620,9 +631,10 @@ repair() {
       game "${exe##*/}" || continue
       case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     fi
-    "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$on $gfx %command%" \
+    "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$on $game_gfx %command%" \
       || { echo "Couldn't reset $name." >&2; continue; }
-    [ -z "$tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$tool" > /dev/null 2>&1
+    t=$(game_tool "$tool")
+    [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" > /dev/null 2>&1
     art "$id"
     echo "$name is back to NotHoyo's defaults."
   done
