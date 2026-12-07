@@ -27,7 +27,9 @@ static int fail(const wchar_t *fmt, ...) {
     msg[1023] = 0;
 
     log_msg("refusing to launch: %ls", msg);
-    unix_dialog(g_self_dir, msg, "stop", NULL, NULL, NULL);
+    // Dry runs are the tests, so there's nobody to click the dialog.
+    if (!GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", NULL, 0))
+        unix_dialog(g_self_dir, msg, "stop", NULL, NULL, NULL);
     return 1;
 }
 
@@ -132,17 +134,38 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
     return 0;
 }
 
+// NotProton loads the hook into HYP.exe when it starts. If it's still missing after a couple of
+// seconds, Start Game would launch games unpatched, so HoYoPlay gets closed instead.
+#define HOOK_WAIT_MS 2000
+
 typedef struct {
     const wchar_t *root;
-    DWORD hooked[64];
-    int nhooked;
+    struct { DWORD pid, seen; BOOL hooked; } hyp[64];
+    int nhyp;
     int alive;
+    BOOL unhooked;
 } watch_ctx;
 
-static BOOL already_hooked(watch_ctx *w, DWORD pid) {
-    for (int i = 0; i < w->nhooked; i++)
-        if (w->hooked[i] == pid) return TRUE;
-    return FALSE;
+static void check_hook(watch_ctx *w, DWORD pid) {
+    int i = 0;
+    while (i < w->nhyp && w->hyp[i].pid != pid) i++;
+    if (i == w->nhyp) {
+        if (w->nhyp == 64) {
+            w->unhooked = TRUE;
+            return;
+        }
+        w->hyp[w->nhyp].pid = pid;
+        w->hyp[w->nhyp].seen = GetTickCount();
+        w->hyp[w->nhyp++].hooked = FALSE;
+    }
+    if (w->hyp[i].hooked) return;
+    if (proc_has_module(pid, L"nothoyo_hook.dll")) {
+        w->hyp[i].hooked = TRUE;
+        log_msg("the hook is in HoYoPlay (%lu)", pid);
+    } else if (GetTickCount() - w->hyp[i].seen > HOOK_WAIT_MS) {
+        log_msg("HoYoPlay (%lu) is running without the hook", pid);
+        w->unhooked = TRUE;
+    }
 }
 
 static BOOL watch_visit(DWORD pid, const wchar_t *image, void *ctx) {
@@ -155,13 +178,16 @@ static BOOL watch_visit(DWORD pid, const wchar_t *image, void *ctx) {
     if (!ours && !inside) return TRUE;
     w->alive++;
 
-    if (inside && _wcsicmp(path_file_name(image), L"HYP.exe") == 0 && !already_hooked(w, pid) &&
-        w->nhooked < 64) {
-        wchar_t dll[MAX_PATH];
-        _snwprintf(dll, MAX_PATH, L"%ls\\nothoyo_hook.dll", g_self_dir);
-        // Remembered even if it failed, so we don't hammer it every tick.
-        w->hooked[w->nhooked++] = pid;
-        proc_load_dll(pid, dll);
+    if (inside && _wcsicmp(path_file_name(image), L"HYP.exe") == 0) check_hook(w, pid);
+    return TRUE;
+}
+
+static BOOL close_visit(DWORD pid, const wchar_t *image, void *ctx) {
+    if (pid == GetCurrentProcessId() || !path_is_under(image, ctx)) return TRUE;
+    HANDLE p = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
+    if (p) {
+        TerminateProcess(p, 0);
+        CloseHandle(p);
     }
     return TRUE;
 }
@@ -177,6 +203,8 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
         return fail(L"%ls is missing, so HoYoPlay wasn't started.\n\nReinstall NotHoyo.", dll);
 
     log_msg("HoYoPlay at %ls", root);
+    // The hook in HoYoPlay sends games back through us, so tell it where we are.
+    SetEnvironmentVariableW(L"NOTHOYO_LAUNCHER", g_self_exe);
     game_dir_of(exe, dir);
     _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" %ls", exe, args);
     HANDLE p = proc_start(cmd, dir, 0);
@@ -188,6 +216,13 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     while (idle < 4) {
         w.alive = 0;
         proc_each(watch_visit, &w);
+        if (w.unhooked) {
+            proc_each(close_visit, (void *)root);
+            CloseHandle(p);
+            return fail(L"HoYoPlay started without NotHoyo's hook, so NotHoyo closed it. Without the hook, "
+                        L"Start Game would launch games unpatched.\n\nCheck that Enable NotHoyo is on "
+                        L"for this shortcut and that NotProton is up to date.");
+        }
         BOOL launcher_done = WaitForSingleObject(p, 0) == WAIT_OBJECT_0;
         idle = (w.alive == 0 && launcher_done) ? idle + 1 : 0;
         Sleep(500);
@@ -196,16 +231,6 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     log_msg("HoYoPlay and its games are gone");
     update("offer");
     return 0;
-}
-
-static BOOL close_visit(DWORD pid, const wchar_t *image, void *ctx) {
-    if (pid == GetCurrentProcessId() || !path_is_under(image, ctx)) return TRUE;
-    HANDLE p = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
-    if (p) {
-        TerminateProcess(p, 0);
-        CloseHandle(p);
-    }
-    return TRUE;
 }
 
 // Every game runs from its own shortcut and prefix, so one picked in HoYoPlay or Steam's launch picker

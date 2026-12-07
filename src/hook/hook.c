@@ -79,7 +79,7 @@ static BOOL WINAPI hook_create_process_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATT
     if (!rerouted) return real_create_process_w(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi);
 
     BOOL ok = real_create_process_w(NULL, rerouted, pa, ta, inherit, flags, env, cwd, si, pi);
-    if (!ok) log_msg("CreateProcess failed (%lu)", GetLastError());
+    if (!ok) log_msg("couldn't start %ls (%lu)", rerouted, GetLastError());
     HeapFree(GetProcessHeap(), 0, rerouted);
     return ok;
 }
@@ -94,7 +94,7 @@ static BOOL WINAPI hook_create_process_as_user_w(HANDLE token, LPCWSTR app, LPWS
         return real_create_process_as_user_w(token, app, cmd, pa, ta, inherit, flags, env, cwd, si, pi);
 
     BOOL ok = real_create_process_as_user_w(token, NULL, rerouted, pa, ta, inherit, flags, env, cwd, si, pi);
-    if (!ok) log_msg("CreateProcessAsUser failed (%lu)", GetLastError());
+    if (!ok) log_msg("couldn't start %ls as the user (%lu)", rerouted, GetLastError());
     HeapFree(GetProcessHeap(), 0, rerouted);
     return ok;
 }
@@ -224,8 +224,11 @@ static void add_swap(const char *name, void *hook, void **real_out) {
 }
 
 static void install(void) {
-    path_module_dir(g_self, g_launcher, MAX_PATH);
-    wcscat(g_launcher, L"\\nothoyo.exe");
+    // nothoyo.exe says where it is when it starts HoYoPlay. Our own folder is only a fallback.
+    if (!GetEnvironmentVariableW(L"NOTHOYO_LAUNCHER", g_launcher, MAX_PATH) || !path_is_file(g_launcher)) {
+        path_module_dir(g_self, g_launcher, MAX_PATH);
+        wcscat(g_launcher, L"\\nothoyo.exe");
+    }
 
     add_swap("CreateProcessW", (void *)hook_create_process_w, (void **)&real_create_process_w);
     add_swap("CreateProcessA", (void *)hook_create_process_a, (void **)&real_create_process_a);

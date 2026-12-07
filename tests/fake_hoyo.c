@@ -56,9 +56,12 @@ static void be_hyp(void) {
     _snwprintf(game, MAX_PATH, L"%ls\\..\\games\\Star Rail Games\\StarRail.exe", g_dir);
     GetFullPathNameW(game, MAX_PATH, game, NULL);
 
-    // nothoyo.exe polls every half second, give it time to load the hook.
-    for (int i = 0; i < 40 && !GetModuleHandleW(L"nothoyo_hook.dll"); i++) Sleep(250);
-    say("hook %s", GetModuleHandleW(L"nothoyo_hook.dll") ? "is loaded" : "never showed up");
+    // NotProton normally loads the hook when HYP.exe starts. There's no NotProton here, so load
+    // it ourselves, unless the test wants to see what happens without it.
+    wchar_t hook[MAX_PATH];
+    HMODULE loaded = NULL;
+    if (GetEnvironmentVariableW(L"FAKE_HOYO_HOOK", hook, MAX_PATH)) loaded = LoadLibraryW(hook);
+    say("hook %s", loaded ? "is loaded" : "isn't loaded");
 
     start_with(CreateProcessW, game, "static import");
 

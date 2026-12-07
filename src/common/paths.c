@@ -62,7 +62,20 @@ BOOL path_to_dos(const wchar_t *in, wchar_t *out, size_t out_len) {
 }
 
 void path_module_dir(HMODULE module, wchar_t *out, size_t out_len) {
-    GetModuleFileNameW(module, out, (DWORD)out_len);
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(module, path, MAX_PATH);
+    path[MAX_PATH - 1] = 0;
+
+    // NotProton loads plugin DLLs by their Unix path, and Wine then names them "unix/Users/...",
+    // with or without a "\\?\" in front. Turn that back into a normal Windows path.
+    const wchar_t *unix_path = path;
+    if (wcsncmp(unix_path, L"\\\\?\\", 4) == 0) unix_path += 4;
+    if (_wcsnicmp(unix_path, L"unix/", 5) == 0 && path_to_dos(unix_path + 4, out, out_len)) {
+        path_strip_last(out);
+        return;
+    }
+    wcsncpy(out, path, out_len - 1);
+    out[out_len - 1] = 0;
     path_strip_last(out);
 }
 

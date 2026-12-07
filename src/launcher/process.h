@@ -9,8 +9,7 @@ void proc_each(proc_visit_fn visit, void *ctx);
 // NULL with GetLastError set if it couldn't start.
 HANDLE proc_start(wchar_t *cmdline, const wchar_t *cwd, DWORD flags);
 
-// Loads a DLL into an already running process with a remote LoadLibraryW call.
-BOOL proc_load_dll(DWORD pid, const wchar_t *dll);
+BOOL proc_has_module(DWORD pid, const wchar_t *name);
 
 // Waits for a process with this exact image path to show up and then go away. Gives up
 // if it doesn't show up within appear_ms.

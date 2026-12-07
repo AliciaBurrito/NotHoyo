@@ -33,7 +33,13 @@ touch "$inst/patch/jadeite.exe" "$inst/patch/launcher_payload.dll" "$inst/patch/
 
 rm -f "$pfx"/drive_c/users/*/AppData/Local/NotHoyo/*.log
 
-NOTHOYO_DRY_RUN=1 "$wine" "$pfx" "$inst/nothoyo.exe" "$root/launcher.exe"
+# The fake HYP.exe loads the hook itself, by its Unix path like NotProton does, since NotProton
+# isn't here to do it. The wrapper has to pass FAKE_HOYO_HOOK through too.
+NOTHOYO_DRY_RUN=1 FAKE_HOYO_HOOK="\\\\?\\unix$inst/nothoyo_hook.dll" \
+  "$wine" "$pfx" "$inst/nothoyo.exe" "$root/launcher.exe"
+
+# Without the hook, nothoyo.exe should close HoYoPlay before it can start games.
+NOTHOYO_DRY_RUN=1 "$wine" "$pfx" "$inst/nothoyo.exe" "$root/launcher.exe" || true
 
 # What Steam's launch picker sends when Star Rail is picked on a HoYoPlay shortcut: the
 # game should be handed to its own Steam shortcut, without HoYoPlay.

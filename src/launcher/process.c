@@ -35,35 +35,21 @@ HANDLE proc_start(wchar_t *cmdline, const wchar_t *cwd, DWORD flags) {
     return pi.hProcess;
 }
 
-BOOL proc_load_dll(DWORD pid, const wchar_t *dll) {
-    HANDLE p = OpenProcess(PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_WRITE |
-                           PROCESS_QUERY_INFORMATION, FALSE, pid);
-    if (!p) {
-        log_msg("couldn't open %lu (%lu)", pid, GetLastError());
-        return FALSE;
-    }
+BOOL proc_has_module(DWORD pid, const wchar_t *name) {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pid);
+    if (snap == INVALID_HANDLE_VALUE) return FALSE;
 
-    BOOL ok = FALSE;
-    size_t size = (wcslen(dll) + 1) * sizeof(wchar_t);
-    void *remote = VirtualAllocEx(p, NULL, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    if (remote && WriteProcessMemory(p, remote, dll, size, NULL)) {
-        // kernel32 sits at the same address in every process of the prefix.
-        LPTHREAD_START_ROUTINE load = (LPTHREAD_START_ROUTINE)(void *)GetProcAddress(
-            GetModuleHandleW(L"kernel32.dll"), "LoadLibraryW");
-        HANDLE t = CreateRemoteThread(p, NULL, 0, load, remote, 0, NULL);
-        if (t) {
-            DWORD code = 0;
-            WaitForSingleObject(t, 10000);
-            GetExitCodeThread(t, &code);
-            CloseHandle(t);
-            ok = code != 0;
-        }
+    MODULEENTRY32W entry = { .dwSize = sizeof(entry) };
+    BOOL found = FALSE;
+    for (BOOL ok = Module32FirstW(snap, &entry); ok && !found; ok = Module32NextW(snap, &entry)) {
+        // A DLL loaded by its Unix path is named after the whole path, slashes and all.
+        const wchar_t *file = entry.szModule;
+        for (const wchar_t *c = file; *c; c++)
+            if (*c == L'/' || *c == L'\\') file = c + 1;
+        found = _wcsicmp(file, name) == 0;
     }
-    log_msg("loading the hook into %lu %s", pid, ok ? "worked" : "failed");
-
-    if (remote) VirtualFreeEx(p, remote, 0, MEM_RELEASE);
-    CloseHandle(p);
-    return ok;
+    CloseHandle(snap);
+    return found;
 }
 
 typedef struct {
