@@ -633,8 +633,8 @@ sync_cmd() {
 #
 # NotProton's hooks for Genshin Impact and Zenless Zone Zero. They put the game's own
 # HoYoKProtect.sys in system32 and hide a few files while the game runs. For Genshin they can
-# also turn on the game's own HDR mode and start the frame rate helper. After HoYoPlay, postexit
-# syncs its games. WINEPREFIX, WINELOADER and WINESERVER are in the environment.
+# also turn on the game's own HDR mode. After HoYoPlay, postexit syncs its games. WINEPREFIX,
+# WINELOADER and WINESERVER are in the environment.
 
 # The game's folders, and the files hidden while it runs, under its *_Data folder.
 game_files() {
@@ -677,30 +677,6 @@ prelaunch() {
       "$WINESERVER" -k > /dev/null 2>&1
       "$WINESERVER" -w > /dev/null 2>&1
     fi
-  fi
-  # The frame rate helper runs beside the game, never in front of it. Genshin looks at what else
-  # runs in its session as it starts, so the helper only starts once the game's own log reaches
-  # the login screen. The wait keeps none of NotProton's lock files open.
-  fps="${NOTPROTON_NOTHOYO_GENSHIN_FPS-}"
-  case "$base" in GenshinImpact.exe|YuanShen.exe) ;; *) fps="" ;; esac
-  if [ -n "$fps" ] && [ -n "${WINELOADER-}" ] && [ -f "$here/nothoyo-gi-fps.exe" ]; then
-    since=$(mktemp)
-    (
-      i=0
-      while [ "$i" -lt 300 ]; do
-        for glog in "$WINEPREFIX"/drive_c/users/*/AppData/LocalLow/miHoYo/*/output_log.txt; do
-          if [ -n "$(find "$glog" -newer "$since" 2> /dev/null)" ] \
-             && grep -q "LoginMainPageContext" "$glog" 2> /dev/null; then
-            rm -f "$since"
-            exec "$WINELOADER" "$here/nothoyo-gi-fps.exe" "$fps"
-          fi
-        done
-        i=$((i + 1))
-        sleep 1
-      done
-      rm -f "$since"
-    ) < /dev/null > /dev/null 2>&1 8>&- 9>&- &
-    echo "nothoyo: the frame rate helper starts at the login screen, for $fps FPS"
   fi
   return 0
 }
