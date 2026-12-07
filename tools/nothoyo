@@ -319,6 +319,9 @@ game() {
     *) return 1 ;;
   esac
   name=$1 row=$2 cover="$cdn/$3" hero="$cdn/$4" logo="$cdn/$5"
+  # Rows that start on along with NotHoyo.
+  on="$row=1"
+  [ "$row" != NOTPROTON_NOTHOYO_STARRAIL ] || on="$on ${row}_CUTSCENES=1"
 }
 
 # HoYoPlay's short name for a game, as Steam's launch picker passes it to nothoyo.exe.
@@ -513,7 +516,7 @@ apply() {
     game "${exe##*/}" || continue
     id=$("$helper" shortcut-id "$exe" "$name")
     "$helper" add-shortcut "$config/shortcuts.vdf" "$id" "$name" "$exe" "$(dirname "$exe")" \
-      "$row=1 $gfx %command%" || { echo "Couldn't add $name to Steam." >&2; continue; }
+      "$on $gfx %command%" || { echo "Couldn't add $name to Steam." >&2; continue; }
     [ -z "$tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$tool" \
       || echo "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
     art "$id"
@@ -538,7 +541,7 @@ repair() {
       game "${exe##*/}" || continue
       case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     fi
-    "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$row=1 $gfx %command%" \
+    "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$on $gfx %command%" \
       || { echo "Couldn't reset $name." >&2; continue; }
     [ -z "$tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$tool" > /dev/null 2>&1
     art "$id"
