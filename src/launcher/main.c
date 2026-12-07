@@ -311,6 +311,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
 
     const game_info *game = game_from_exe(exe);
     if (game && game->needs_patch) return run_patched(game, exe, args);
+    wchar_t on[4] = L"";
+    GetEnvironmentVariableW(L"NOTPROTON_NOTHOYO_ZENLESS_DX12", on, 4);
+    if (game && game->id == GAME_ZZZ && wcscmp(on, L"1") == 0) {
+        // Unity's own switch for running the game on DX12.
+        static wchar_t dx12[CMDLINE_MAX];
+        _snwprintf(dx12, CMDLINE_MAX, L"%ls%ls-force-d3d12", args, *args ? L" " : L"");
+        return run_plain(exe, dx12);
+    }
     if (is_hoyoplay_exe(exe)) return run_hoyoplay(exe, args);
     return run_plain(exe, args);
 }
