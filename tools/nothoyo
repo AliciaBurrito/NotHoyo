@@ -477,7 +477,11 @@ game() {
 # The tool for this game's shortcut, from HoYoPlay's tool $1.
 game_tool() {
   [ -n "$1" ] || return 0
-  [ "$row" = NOTPROTON_NOTHOYO_ZENLESS ] && rosetta_of "$1" && return
+  # ZZZ for DX12. Genshin and HI3 hit a FEX bug that freezes them while they load.
+  case $row in
+    NOTPROTON_NOTHOYO_ZENLESS|NOTPROTON_NOTHOYO_GENSHIN|NOTPROTON_NOTHOYO_HONKAI3)
+      rosetta_of "$1" && return ;;
+  esac
   echo "$1"
 }
 
