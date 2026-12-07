@@ -463,7 +463,7 @@ game() {
   case "$cover" in (https://*) ;; (*) cover="$cdn/$3" hero="$cdn/$4" logo="$cdn/$5" ;; esac
   # Rows that start on along with NotHoyo.
   on="$row=1"
-  [ "$row" != NOTPROTON_NOTHOYO_STARRAIL ] || on="$on ${row}_CUTSCENES=1"
+  case $row in (NOTPROTON_NOTHOYO_STARRAIL|NOTPROTON_NOTHOYO_HONKAI3) on="$on ${row}_CUTSCENES=1" ;; esac
   # ZZZ starts in DX12, which needs D3DMetal under Rosetta 2.
   game_gfx=$gfx
   [ "$row" != NOTPROTON_NOTHOYO_ZENLESS ] || game_gfx="CX_GRAPHICS_BACKEND=d3dmetal"
