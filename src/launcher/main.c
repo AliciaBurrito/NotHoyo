@@ -314,9 +314,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     wchar_t on[4] = L"";
     GetEnvironmentVariableW(L"NOTPROTON_NOTHOYO_ZENLESS_DX12", on, 4);
     if (game && game->id == GAME_ZZZ && wcscmp(on, L"1") == 0) {
-        // Unity's own switch for running the game on DX12.
+        // HoYoPlay's own DX12 switch.
         static wchar_t dx12[CMDLINE_MAX];
-        _snwprintf(dx12, CMDLINE_MAX, L"%ls%ls-force-d3d12", args, *args ? L" " : L"");
+        if (wcsstr(args, L"-use-d3d12")) return run_plain(exe, args);
+        _snwprintf(dx12, CMDLINE_MAX, L"%ls%ls-use-d3d12", args, *args ? L" " : L"");
         return run_plain(exe, dx12);
     }
     if (is_hoyoplay_exe(exe)) return run_hoyoplay(exe, args);
