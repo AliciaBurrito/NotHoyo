@@ -94,14 +94,21 @@ mkdir -p "$support/NotHoyo"
 "$root/build/nothoyo-steam" add-shortcut "$config/shortcuts.vdf" 3000000002 "Honkai: Star Rail" \
   "$work/StarRail.exe" "$work" "NOTPROTON_NOTHOYO_STARRAIL=1 %command%"
 cp "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
+printf '3000000001\t%s\n' "$hyp/launcher.exe" > "$support/NotHoyo/prefixes"
 check "--uninstall" installer --uninstall
 check "counts NotHoyo's shortcuts" grep -q "2 of your Steam shortcuts use NotHoyo" "$work/out"
 check "and warns about Star Rail's" grep -q "Star Rail won't start properly without NotHoyo" "$work/out"
 check "removes the plugin" test ! -e "$plugins/nothoyo" -a ! -e "$plugins/nothoyo.conf"
 check "and what NotHoyo remembered" test ! -e "$support/NotHoyo"
 check "but keeps the shortcuts" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
+check "and says how much space the prefixes take" grep -q "Your games and their prefixes take up" "$work/out"
+check "without listing each one" sh -c '! grep -q "^  3000000001" "$1"' - "$work/out"
 fails_ok "--uninstall again" installer --uninstall
 fails_ok "--logs with nothing installed" installer --logs
 fails_ok "--prefixes with nothing installed" installer --prefixes
+check "--help" installer --help
+check "lists the options" grep -q -- "--uninstall" "$work/out"
+fails_ok "an unknown option" installer --bogus
+check "points to --help" grep -q "Run it with --help" "$work/out"
 
 finish

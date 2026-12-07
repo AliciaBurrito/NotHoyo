@@ -1,18 +1,6 @@
 #!/bin/sh
-# Installs NotHoyo into NotProton, then offers to set up HoYoPlay in Steam.
-#
-#   install.sh                 install the plugin, then ask about the rest
-#   install.sh --plugin-only   install the plugin and stop there
-#   install.sh --yes           say yes to every question
-#   install.sh --reinstall     install HoYoPlay again, into the prefix its shortcut already has
-#   install.sh --repair        put NotHoyo's Steam shortcuts back to their default options, and
-#                              add back games you removed from Steam
-#   install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a bug report
-#   install.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are unused
-#   install.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and offering to
-#                              remove its Steam shortcuts
-#
-# Run it again to update NotHoyo, or to put it back after NotProton reinstalls itself.
+# Installs NotHoyo into NotProton, then offers to set up HoYoPlay in Steam. Run it again to update,
+# or to put NotHoyo back after NotProton reinstalls itself.
 
 set -eu
 
@@ -34,6 +22,22 @@ repair=0
 logs=0
 prefixes=0
 uninstall=0
+usage() {
+  cat <<'USAGE'
+  install.sh                 install the plugin, then ask about the rest
+  install.sh --plugin-only   install the plugin and stop there
+  install.sh --yes           say yes to every question
+  install.sh --reinstall     install HoYoPlay again, into the prefix its shortcut already has
+  install.sh --repair        put NotHoyo's Steam shortcuts back to their default options, and
+                             add back games you removed from Steam
+  install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a bug report
+  install.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are unused
+  install.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and offering to
+                             remove its Steam shortcuts
+  install.sh --help          show this
+USAGE
+}
+
 for arg in "$@"; do
   case "$arg" in
     --plugin-only) plugin_only=1 ;;
@@ -43,7 +47,8 @@ for arg in "$@"; do
     --logs) logs=1 ;;
     --prefixes) prefixes=1 ;;
     --uninstall) uninstall=1 ;;
-    *) echo "usage: install.sh [--plugin-only] [--yes] [--reinstall] [--repair] [--logs] [--prefixes] [--uninstall]" >&2; exit 2 ;;
+    -h | --help) usage; exit 0 ;;
+    *) echo "install.sh doesn't know $arg. Run it with --help to see what it can do." >&2; exit 2 ;;
   esac
 done
 
@@ -65,6 +70,22 @@ ask_no() {
   { printf '%s [y/N] ' "$1" > /dev/tty; } 2> /dev/null || return 1
   read -r answer < /dev/tty || answer=""
   case "$answer" in [yY]*) return 0 ;; *) return 1 ;; esac
+}
+
+# Steam rewrites its shortcuts and settings when it quits, so it has to be closed to change them.
+# $1 says why. FALSE if the player would rather keep it open.
+was_running=0
+close_steam() {
+  pgrep -x steam_osx > /dev/null || return 0
+  ask "Steam needs to close to $1. Close it now?" || return 1
+  was_running=1
+  osascript -e 'quit app "Steam"' > /dev/null 2>&1 || true
+  i=0
+  while pgrep -x steam_osx > /dev/null; do
+    i=$((i + 1))
+    [ "$i" -le 60 ] || die "Steam didn't close. Quit it yourself, then run this again."
+    sleep 1
+  done
 }
 
 if [ -t 1 ]; then
@@ -96,10 +117,6 @@ fi
 
 if [ "$uninstall" = 1 ]; then
   [ -d "$plugins/nothoyo" ] || [ -f "$plugins/nothoyo.conf" ] || die "NotHoyo isn't installed."
-  if [ -f "$plugins/nothoyo/nothoyo" ] && grep -q '^# NotHoyo begin$' /etc/hosts 2> /dev/null; then
-    ask_no "Stop blocking HoYoverse's analytics servers too? You'll be asked for your password." \
-      && { sh "$plugins/nothoyo/nothoyo" hosts unblock || say "They're still blocked."; }
-  fi
   # Shortcuts with a NotHoyo row on, for every Steam account, read before the Steam helper is removed.
   helper="$plugins/nothoyo/nothoyo-steam"
   : > "$tmp/ours"
@@ -115,9 +132,8 @@ if [ "$uninstall" = 1 ]; then
     say "$(grep -c . "$tmp/ours") of your Steam shortcuts use NotHoyo."
     if ! ask_no "Remove them from Steam too? Their games and prefixes stay."; then
       kept=1
-    elif pgrep -x steam_osx > /dev/null; then
-      say "Steam is open, so they were kept. Close Steam, then run this again to remove them."
-      exit 1
+    elif ! close_steam "remove them"; then
+      die "Steam is still open, so nothing was removed. Run this again when it's closed."
     else
       while IFS='	' read -r vdf id opts; do
         grid="$(dirname "$vdf")/grid"
@@ -125,6 +141,10 @@ if [ "$uninstall" = 1 ]; then
           && rm -f "$grid/${id}p.png" "$grid/${id}_hero.png" "$grid/${id}_logo.png" "$grid/${id}.png"
       done < "$tmp/ours"
     fi
+  fi
+  if [ -f "$plugins/nothoyo/nothoyo" ] && grep -q '^# NotHoyo begin$' /etc/hosts 2> /dev/null; then
+    ask_no "Stop blocking HoYoverse's analytics servers too? You'll be asked for your password." \
+      && { sh "$plugins/nothoyo/nothoyo" hosts unblock || say "They're still blocked."; }
   fi
   # The prefixes are kept, so list them now, while NotHoyo can still tell which are its own.
   [ ! -f "$plugins/nothoyo/nothoyo" ] || sh "$plugins/nothoyo/nothoyo" prefixes > "$tmp/prefixes" 2> /dev/null || true
@@ -139,10 +159,14 @@ if [ "$uninstall" = 1 ]; then
   else
     say "NotHoyo is uninstalled. Your games and their prefixes are kept."
   fi
-  if grep -q '^  [0-9]' "$tmp/prefixes" 2> /dev/null; then
+  ids=$(awk '/^  [0-9]+  / { print $1 }' "$tmp/prefixes" 2> /dev/null)
+  if [ -n "$ids" ]; then
+    size=$(cd "$steam/steamapps/compatdata" && du -shc $ids 2> /dev/null | tail -n 1 | cut -f1)
     say ""
-    cat "$tmp/prefixes"
+    say "Your games and their prefixes take up ${size:-some space}. To free it, delete them from"
+    say "the Prefixes page in NotProton. HoYoPlay's prefix holds the games it installed."
   fi
+  [ "$was_running" = 0 ] || open -n -a Steam
   exit 0
 fi
 [ -d "$support/notproton" ] || die "NotProton isn't installed yet. Install it first, then run this again."
@@ -204,9 +228,9 @@ nothoyo="$plugins/nothoyo/nothoyo"
 if ! sh "$nothoyo" hosts check; then
   say ""
   say "Some HoYoverse games need certain analytics servers blocked before they'll start."
-  say "You will be asked for your password to proceed."
+  say "macOS will ask for your password."
   if ask "Block them now?"; then
-    sh "$nothoyo" hosts block && say "Blocked." || say "Not blocked. The respective game(s) will ask again upon launch."
+    sh "$nothoyo" hosts block && say "Blocked." || say "Not blocked. The games that need it will ask again when they start."
   fi
 fi
 
@@ -363,19 +387,7 @@ if [ "$have_hoyoplay" = 1 ] && [ "$exe" = "$shortcut_exe" ] && [ "$repair" = 0 ]
   exit 0
 fi
 
-# Steam rewrites its shortcuts and settings when it quits, so it has to be closed for this.
-was_running=0
-if pgrep -x steam_osx > /dev/null; then
-  was_running=1
-  ask "Steam needs to close to update your library. Close it now?" || die "Steam is still open. Run this again when it's closed."
-  osascript -e 'quit app "Steam"' > /dev/null 2>&1 || true
-  i=0
-  while pgrep -x steam_osx > /dev/null; do
-    i=$((i + 1))
-    [ "$i" -le 60 ] || die "Steam didn't close. Quit it yourself, then run this again."
-    sleep 1
-  done
-fi
+close_steam "update your library" || die "Steam is still open. Run this again when it's closed."
 
 for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do
   [ -f "$f" ] && cp "$f" "$f.before-nothoyo"
