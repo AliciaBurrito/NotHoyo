@@ -101,8 +101,8 @@ EOF
 # The switch itself is sync dx12, since it needs Steam closed.
 #
 # HoYoPlay keeps the tick in its web storage, which nothoyo-steam reads and writes. Start Game's
-# choice wins for a few minutes, as HoYoPlay can take a moment to save it. An untick waits for
-# HoYoPlay to next start, and until then the box only looks ticked.
+# choice goes with the launch it starts, as HoYoPlay can take a moment to save it. An untick
+# waits for HoYoPlay to next start, and until then the box only looks ticked.
 
 dx12_dir="$HOME/Library/Application Support/NotHoyo"
 
@@ -175,18 +175,25 @@ dx12_cmd() {
       mkdir -p "$dx12_dir" || return 1
       # Still ticked from before Play in DX11, as HoYoPlay hasn't restarted since.
       [ -f "$dx12_dir/zzz-dx12-untick" ] && set -- off
-      echo "$1" > "$dx12_dir/zzz-dx12" ;;
+      rm -f "$dx12_dir/zzz-dx12-declined"
+      echo "$1" > "$dx12_dir/zzz-dx12"
+      echo "$1" > "$dx12_dir/zzz-dx12-next" ;;
     get)
       [ -f "$dx12_dir/zzz-dx12-untick" ] && return 1
       file="$dx12_dir/zzz-dx12"
-      if [ -z "$(find "$file" -mmin -5 2> /dev/null)" ]; then
-        db=$(hyp_store)
-        [ -n "$db" ] && choice=$("$helper" dx12-choice "$db" 2> /dev/null) && { [ "$choice" = on ]; return; }
-      fi
+      # Start Game's choice, only for the launch it started, which is well under a few minutes away.
+      next="$dx12_dir/zzz-dx12-next"
+      recent=$(find "$next" -mmin -3 2> /dev/null)
+      choice=$(cat "$next" 2> /dev/null)
+      rm -f "$next"
+      [ -n "$recent" ] && { [ "$choice" != off ]; return; }
+      db=$(hyp_store)
+      [ -n "$db" ] && choice=$("$helper" dx12-choice "$db" 2> /dev/null) && { [ "$choice" = on ]; return; }
       [ "$(cat "$file" 2> /dev/null)" != off ] ;;
     dx11)
       mkdir -p "$dx12_dir" || return 1
       echo off > "$dx12_dir/zzz-dx12"
+      rm -f "$dx12_dir/zzz-dx12-next"
       touch "$dx12_dir/zzz-dx12-untick" ;;
     untick)
       [ -f "$dx12_dir/zzz-dx12-untick" ] || return 0
