@@ -61,6 +61,34 @@ static int run_plain(const wchar_t *exe, const wchar_t *args) {
     return wait_and_exit(p);
 }
 
+// ZZZ's DX12 only runs on D3DMetal, and D3DMetal only under Rosetta 2. Automatic picks it for DX12.
+static BOOL dx12_possible(void) {
+    typedef BOOL (WINAPI *wow64_fn)(HANDLE, USHORT *, USHORT *);
+    wow64_fn wow64 = (wow64_fn)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "IsWow64Process2");
+    USHORT self, native = 0;
+    if (!wow64 || !wow64(GetCurrentProcess(), &self, &native) || native != IMAGE_FILE_MACHINE_AMD64)
+        return FALSE;
+    wchar_t backend[32] = L"";
+    GetEnvironmentVariableW(L"CX_GRAPHICS_BACKEND", backend, 32);
+    return !backend[0] || _wcsicmp(backend, L"d3dmetal") == 0 || _wcsicmp(backend, L"auto") == 0;
+}
+
+// Starts ZZZ in DX12 unless HoYoPlay's Launch with DX12 was last unticked.
+static int run_zzz(const wchar_t *exe, const wchar_t *args) {
+    static wchar_t dx12[CMDLINE_MAX];
+    if (!unix_nothoyo(g_self_dir, "dx12", "get", NULL)) {
+        log_msg("Launch with DX12 is off, so DX11");
+        return run_plain(exe, args);
+    }
+    if (!dx12_possible()) {
+        log_msg("DX12 needs D3DMetal under Rosetta 2, so DX11");
+        return run_plain(exe, args);
+    }
+    if (wcsstr(args, L"-use-d3d12")) return run_plain(exe, args);
+    _snwprintf(dx12, CMDLINE_MAX, L"%ls%ls-use-d3d12", args, *args ? L" " : L"");
+    return run_plain(exe, dx12);
+}
+
 static BOOL version_ok(const game_info *game, const wchar_t *exe) {
     if (!game->min_version) return TRUE;
 
@@ -333,15 +361,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
 
     const game_info *game = game_from_exe(exe);
     if (game && game->needs_patch) return run_patched(game, exe, args);
-    wchar_t on[4] = L"";
-    GetEnvironmentVariableW(L"NOTPROTON_NOTHOYO_ZENLESS_DX12", on, 4);
-    if (game && game->id == GAME_ZZZ && wcscmp(on, L"1") == 0) {
-        // HoYoPlay's own DX12 switch.
-        static wchar_t dx12[CMDLINE_MAX];
-        if (wcsstr(args, L"-use-d3d12")) return run_plain(exe, args);
-        _snwprintf(dx12, CMDLINE_MAX, L"%ls%ls-use-d3d12", args, *args ? L" " : L"");
-        return run_plain(exe, dx12);
-    }
+    if (game && game->id == GAME_ZZZ) return run_zzz(exe, args);
     if (is_hoyoplay_exe(exe)) return run_hoyoplay(exe, args);
     return run_plain(exe, args);
 }
