@@ -807,25 +807,26 @@ sync_cmd() {
 
 # --- prelaunch and postexit ---------------------------------------------------------------
 #
-# NotProton's hooks for Genshin Impact, Zenless Zone Zero and Honkai Impact 3rd. They put the
-# game's own HoYoKProtect.sys in system32 and hide a few files while the game runs. For Genshin
-# they can also turn on the game's own HDR mode. Before HoYoPlay, prelaunch can untick its DX12
+# NotProton's hooks for Genshin Impact, Zenless Zone Zero and Honkai Impact 3rd. For Genshin and
+# Zenless they put the game's own HoYoKProtect.sys in system32 and hide a few files while the
+# game runs, and for Genshin they can also turn on the game's own HDR mode. HI3 needs neither,
+# so for it they only look for NotHoyo updates. Before HoYoPlay, prelaunch can untick its DX12
 # box, and after it, postexit syncs its games. WINEPREFIX, WINELOADER and WINESERVER are in the
 # environment.
 
-# The game's folders, and the files hidden while it runs, under its *_Data folder.
+# The game's folders, whether it needs its driver in system32, and the files hidden while it
+# runs, under its *_Data folder.
 game_files() {
   dir=$(dirname "$1")
   base=$(basename "$1")
   data="$dir/${base%.exe}_Data"
+  driver=1
   case "$base" in
     GenshinImpact.exe|YuanShen.exe)
       hidden="upload_crash.exe Plugins/crashreport.exe Plugins/vulkan-1.dll" ;;
     ZenlessZoneZero.exe)
       hidden="Plugins/x86_64/vulkan-1.dll" ;;
-    BH3.exe)
-      hidden="Plugins/crashreport.exe Plugins/vulkan-1.dll" ;;
-    *) hidden="" ;;
+    *) hidden="" driver="" ;;
   esac
 }
 
@@ -839,7 +840,7 @@ prelaunch() {
   game_files "$1"
   update_cmd check
   sys32="$WINEPREFIX/drive_c/windows/system32"
-  if [ -f "$dir/HoYoKProtect.sys" ] && [ -d "$sys32" ]; then
+  if [ -n "$driver" ] && [ -f "$dir/HoYoKProtect.sys" ] && [ -d "$sys32" ]; then
     cp -f "$dir/HoYoKProtect.sys" "$sys32/HoYoKProtect.sys" \
       && echo "nothoyo: copied HoYoKProtect.sys into system32"
   fi
