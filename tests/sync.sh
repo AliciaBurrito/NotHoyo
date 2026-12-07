@@ -70,6 +70,7 @@ registry() {
       case "$g" in
         sr) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\hkrpg_global] 1\n"GameInstallPath"="C:\\\\Program Files\\\\HoYoPlay\\\\games\\\\Star Rail Games"\n\n' ;;
         zzz) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\nap_global] 1\n"GameInstallPath"="D:/Games/ZZZ"\n\n' ;;
+        pp) printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\hyg_global] 1\n"GameInstallPath"="E:/PP"\n\n' ;;
       esac
     done
   } > "$pfx/user.reg"
@@ -127,5 +128,50 @@ check "ZZZ's stays" sh -c '"$1" shortcuts "$2" | grep -q ZenlessZoneZero' - "$he
 same "and only ZZZ's marker is left" "" "$(ls "$hyp/NotHoyo/installed")"
 same "HoYoPlay's and the player's own shortcuts stay, and ZZZ's" "3000000001 3000000002 $(id_of "$zzz")" "$(ids)"
 fails_ok "Star Rail's id is gone" sh -c 'case " $1 " in (*" $2 "*) exit 0 ;; esac; exit 1' - "$(ids)" "$sr_id"
+
+# A game on a drive that's been unplugged keeps its shortcut.
+export NOTHOYO_VOLUMES="$work/Volumes"
+pp="$NOTHOYO_VOLUMES/Ext/PP/PetitPlanet.exe"
+mkdir -p "$(dirname "$pp")"
+touch "$pp"
+ln -s "$NOTHOYO_VOLUMES/Ext" "$pfx/dosdevices/e:"
+registry zzz pp
+nothoyo sync apply "$hyp" > /dev/null
+pp_id=$(id_of "$pp")
+check "Petit Planet, on a drive, is added" test -n "$pp_id"
+mv "$NOTHOYO_VOLUMES/Ext" "$work/unplugged"
+nothoyo sync apply "$hyp" > /dev/null
+check "its shortcut stays while the drive is unplugged" sh -c '"$1" shortcuts "$2" | grep -q "^$3	"' - "$helper" "$vdf" "$pp_id"
+mv "$work/unplugged" "$NOTHOYO_VOLUMES/Ext"
+
+# A shortcut the player removed isn't added back, until a repair.
+"$helper" remove-shortcut "$vdf" "$pp_id"
+check "check doesn't count a shortcut the player removed" nothoyo sync check "$hyp"
+nothoyo sync apply "$hyp" > /dev/null
+same "and apply doesn't add it back" "" "$(id_of "$pp")"
+nothoyo sync repair "$hyp" > /dev/null
+nothoyo sync apply "$hyp" > /dev/null
+same "until a repair" "$pp_id" "$(id_of "$pp")"
+
+# Uninstalled and installed again, it comes back.
+registry zzz
+nothoyo sync apply "$hyp" > /dev/null
+"$helper" remove-shortcut "$vdf" "$pp_id" 2> /dev/null
+registry zzz pp
+nothoyo sync apply "$hyp" > /dev/null
+same "a game installed again gets its shortcut back" "$pp_id" "$(id_of "$pp")"
+
+# The logs zip, with Finder's reveal stubbed out.
+mkdir -p "$work/fakebin" "$HOME/Desktop" "$(dirname "$pfx")/pfx/drive_c/users/me/AppData/Local/NotHoyo" \
+  "$HOME/Library/Logs/NotHoyo"
+printf '#!/bin/sh\n' > "$work/fakebin/open"
+chmod +x "$work/fakebin/open"
+echo hello > "$pfx/drive_c/users/me/AppData/Local/NotHoyo/nothoyo.log"
+echo synced > "$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
+PATH="$work/fakebin:$PATH" sh "$work/bin/nothoyo" logs > /dev/null
+zip=$(ls "$HOME/Desktop/"*.zip 2> /dev/null | head -n 1)
+check "logs makes a zip on the Desktop" test -f "$zip"
+same "with each prefix's log and the sync log" "NotHoyo logs/3000000001 launcher nothoyo.log
+NotHoyo logs/nothoyo-sync.log" "$(unzip -Z1 "$zip" 2> /dev/null | grep '\.log$' | sort)"
 
 finish

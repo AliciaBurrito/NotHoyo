@@ -5,7 +5,10 @@
 #   install.sh --plugin-only   install the plugin and stop there
 #   install.sh --yes           say yes to every question
 #   install.sh --reinstall     install HoYoPlay again, into the prefix its shortcut already has
-#   install.sh --repair        put NotHoyo's Steam shortcuts back to their default options
+#   install.sh --repair        put NotHoyo's Steam shortcuts back to their default options, and
+#                              add back games you removed from Steam
+#   install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a bug report
+#   install.sh --uninstall     remove NotHoyo, keeping your games, prefixes and Steam shortcuts
 #
 # Run it again to update NotHoyo, or to put it back after NotProton reinstalls itself.
 
@@ -26,13 +29,17 @@ plugin_only=0
 yes=0
 reinstall=0
 repair=0
+logs=0
+uninstall=0
 for arg in "$@"; do
   case "$arg" in
     --plugin-only) plugin_only=1 ;;
     --yes) yes=1 ;;
     --reinstall) reinstall=1 ;;
     --repair) repair=1 ;;
-    *) echo "usage: install.sh [--plugin-only] [--yes] [--reinstall] [--repair]" >&2; exit 2 ;;
+    --logs) logs=1 ;;
+    --uninstall) uninstall=1 ;;
+    *) echo "usage: install.sh [--plugin-only] [--yes] [--reinstall] [--repair] [--logs] [--uninstall]" >&2; exit 2 ;;
   esac
 done
 
@@ -72,6 +79,25 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 [ "$(uname)" = Darwin ] || die "this is for macOS"
+
+if [ "$logs" = 1 ]; then
+  [ -f "$plugins/nothoyo/nothoyo" ] || die "NotHoyo isn't installed."
+  exec sh "$plugins/nothoyo/nothoyo" logs
+fi
+
+if [ "$uninstall" = 1 ]; then
+  [ -d "$plugins/nothoyo" ] || [ -f "$plugins/nothoyo.conf" ] || die "NotHoyo isn't installed."
+  if [ -f "$plugins/nothoyo/nothoyo" ] && grep -q '^# NotHoyo begin$' /etc/hosts 2> /dev/null; then
+    ask_no "Stop blocking HoYoverse's analytics servers too? You'll be asked for your password." \
+      && { sh "$plugins/nothoyo/nothoyo" hosts unblock || say "They're still blocked."; }
+  fi
+  # The conf goes first, so NotProton never sees it without its files.
+  rm -f "$plugins/nothoyo.conf"
+  rm -rf "$plugins/nothoyo" "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo"
+  say "NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts are kept,"
+  say "but they'll start without NotHoyo now."
+  exit 0
+fi
 [ -d "$support/notproton" ] || die "NotProton isn't installed yet. Install it first, then run this again."
 
 # Older NotProton versions don't know some of our plugin fields and reject the whole file.
@@ -118,10 +144,14 @@ if [ ! -d "$new/patch" ]; then
     printf '%s\n' "$patch_sha256" > "$new/patch/release-sha256"
   fi
 fi
-rm -rf "$plugins/nothoyo"
+# Moving the old one aside first means its files are only missing for as long as the two
+# renames take.
+rm -rf "$plugins/nothoyo.old"
+[ ! -d "$plugins/nothoyo" ] || mv "$plugins/nothoyo" "$plugins/nothoyo.old"
 mv "$plugins/nothoyo.new" "$plugins/nothoyo"
+rm -rf "$plugins/nothoyo.old"
 cp "$files/plugins/nothoyo.conf" "$plugins/nothoyo.conf"
-say "NotHoyo is installed."
+say "NotHoyo $(cat "$plugins/nothoyo/VERSION" 2> /dev/null) is installed."
 
 nothoyo="$plugins/nothoyo/nothoyo"
 if ! sh "$nothoyo" hosts check; then
@@ -155,9 +185,13 @@ fi
 config="$steam/userdata/$user/config"
 
 # When HoYoPlay is already a shortcut, skip its setup but still add shortcuts for any games
-# installed since.
+# installed since. It's found by name, or by NotHoyo being on for it if it was renamed.
 have_hoyoplay=0
-if hoyo_id=$("$helper" find-shortcut "$config/shortcuts.vdf" "$name"); then
+hoyo_id=$("$helper" find-shortcut "$config/shortcuts.vdf" "$name" 2> /dev/null \
+  || "$helper" shortcuts "$config/shortcuts.vdf" 2> /dev/null | awk -F '\t' '
+       $2 ~ /\/launcher\.exe$/ && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_HOYOPLAY=1 / { print $1; exit }' \
+  || true)
+if [ -n "$hoyo_id" ]; then
   have_hoyoplay=1
   say "You already have a $name shortcut, so it's kept. Checking HoYoPlay and your games..."
 else
@@ -167,7 +201,8 @@ else
   ask "Set up $name in Steam?" || exit 0
 fi
 
-# The NotProton tool to use: your Steam Play default if it's one, or else the newest one.
+# The NotProton tool to use: your Steam Play default if it's one, or else the newest one, by the
+# CrossOver build it comes with.
 tools="$steam/compatibilitytools.d"
 tool=$("$helper" default-tool "$steam/config/config.vdf" 2>/dev/null || true)
 case "$tool" in
@@ -175,7 +210,9 @@ case "$tool" in
   *) tool="" ;;
 esac
 if [ -z "$tool" ]; then
-  tool=$(ls -t "$tools" 2>/dev/null | grep '^notproton' | head -n 1 || true)
+  tool=$(for dir in "$tools"/notproton*/; do
+      [ -x "$dir/run" ] && printf '%s %s\n' "$(cat "$dir/build" 2>/dev/null || echo 0)" "$(basename "$dir")"
+    done | sort -k1,1Vr -k2,2 | head -n 1 | cut -d' ' -f2)
   [ -n "$tool" ] && [ -x "$tools/$tool/run" ] || die "NotProton's Steam Play tool isn't in $tools. Open NotProton once, then run this again."
 fi
 

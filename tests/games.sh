@@ -84,4 +84,9 @@ for x in $exes; do
   fi
 done
 
+# The installer adds HoYoPlay's shortcut itself, before the script takes over.
+game launcher.exe
+same "the installer gives HoYoPlay the script's launch options" "\"$on $game_gfx %command%\"" \
+  "$(grep -o '"NOTPROTON_NOTHOYO_HOYOPLAY=1[^"]*"' "$root/install.sh")"
+
 finish

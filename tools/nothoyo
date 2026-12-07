@@ -10,12 +10,14 @@
 #   nothoyo hosts check|block|unblock          the analytics servers in /etc/hosts
 #   nothoyo dialog <message> <stop|caution|note> [button ...]
 #   nothoyo dx12 on|off|get|dx11|ready|untick  Zenless Zone Zero's DX12 choice
+#   nothoyo logs                               every NotHoyo log in a zip on the Desktop
 #
 # Paths are Mac ones. Each section has its own notes.
 
 here=$(cd "$(dirname "$0")" && pwd)
 helper="$here/nothoyo-steam"
 steam="$HOME/Library/Application Support/Steam"
+data_dir="$HOME/Library/Application Support/NotHoyo"
 
 # Whether Steam is open. Tests say for themselves with NOTHOYO_STEAM_OPEN=0 or 1.
 steam_running() {
@@ -113,7 +115,6 @@ EOF
 # choice goes with the launch it starts, as HoYoPlay can take a moment to save it. An untick
 # waits for HoYoPlay to next start, and until then the box only looks ticked.
 
-dx12_dir="$HOME/Library/Application Support/NotHoyo"
 
 # HoYoPlay's web storage in prefix $1, or in any HoYoPlay shortcut's prefix.
 hyp_store() {
@@ -181,16 +182,16 @@ dx12_switch() {
 dx12_cmd() {
   case "$1" in
     on|off)
-      mkdir -p "$dx12_dir" || return 1
+      mkdir -p "$data_dir" || return 1
       # Still ticked from before Play in DX11, as HoYoPlay hasn't restarted since.
-      [ -f "$dx12_dir/zzz-dx12-untick" ] && set -- off
-      echo "$1" > "$dx12_dir/zzz-dx12"
-      echo "$1" > "$dx12_dir/zzz-dx12-next" ;;
+      [ -f "$data_dir/zzz-dx12-untick" ] && set -- off
+      echo "$1" > "$data_dir/zzz-dx12"
+      echo "$1" > "$data_dir/zzz-dx12-next" ;;
     get)
-      [ -f "$dx12_dir/zzz-dx12-untick" ] && return 1
-      file="$dx12_dir/zzz-dx12"
+      [ -f "$data_dir/zzz-dx12-untick" ] && return 1
+      file="$data_dir/zzz-dx12"
       # Start Game's choice only counts for the launch it started, which is never minutes away.
-      next="$dx12_dir/zzz-dx12-next"
+      next="$data_dir/zzz-dx12-next"
       recent=$(find "$next" -mmin -3 2> /dev/null)
       choice=$(cat "$next" 2> /dev/null)
       rm -f "$next"
@@ -199,19 +200,19 @@ dx12_cmd() {
       [ -n "$db" ] && choice=$("$helper" dx12-choice "$db" 2> /dev/null) && { [ "$choice" = on ]; return; }
       [ "$(cat "$file" 2> /dev/null)" != off ] ;;
     dx11)
-      mkdir -p "$dx12_dir" || return 1
-      echo off > "$dx12_dir/zzz-dx12"
-      rm -f "$dx12_dir/zzz-dx12-next"
-      touch "$dx12_dir/zzz-dx12-untick" ;;
+      mkdir -p "$data_dir" || return 1
+      echo off > "$data_dir/zzz-dx12"
+      rm -f "$data_dir/zzz-dx12-next"
+      touch "$data_dir/zzz-dx12-untick" ;;
     untick)
-      [ -f "$dx12_dir/zzz-dx12-untick" ] || return 0
+      [ -f "$data_dir/zzz-dx12-untick" ] || return 0
       # The prefix's Wine is shared, so a HoYoPlay still running anywhere waits for next time.
-      pgrep -f 'HYP\.exe' > /dev/null 2>&1 && return 0
+      pgrep -f '[\\/]HYP\.exe' > /dev/null 2>&1 && return 0
       db=$(hyp_store "$2")
       if [ -n "$db" ] && "$helper" set-dx12-choice "$db" off; then
         echo "nothoyo: unticked Launch with DX12, since Play in DX11 was picked"
       fi
-      rm -f "$dx12_dir/zzz-dx12-untick" ;;
+      rm -f "$data_dir/zzz-dx12-untick" ;;
     ready)
       zzz_shortcut "$2" || return 0
       # NotHoyo turned off for ZZZ, or not a Wine tool, so nothing to switch.
@@ -228,8 +229,9 @@ dx12_cmd() {
 
 # --- hosts --------------------------------------------------------------------------------
 #
-# HoYoverse's analytics servers stay out of reach in /etc/hosts, for every game. Wine resolves
-# through macOS and ignores the prefix's own hosts file, hence /etc/hosts.
+# HoYoverse's analytics servers stay out of reach in /etc/hosts. Star Rail won't start without
+# the block, and the other games ask for it as they start. Wine resolves through macOS and
+# ignores the prefix's own hosts file, hence /etc/hosts.
 #   check    returns 0 only when every host is blocked over IPv4 and IPv6
 #   block    asks for an admin password and (re)writes our block
 #   unblock  asks for an admin password and removes our block
@@ -297,6 +299,39 @@ hosts_cmd() {
       echo "usage: nothoyo hosts check|block|unblock" >&2
       return 2 ;;
   esac
+}
+
+
+# --- logs ---------------------------------------------------------------------------------
+#
+# Gathers what a bug report needs into one zip on the Desktop, and shows it in Finder: the
+# sync log, and for each shortcut's prefix NotHoyo's log and NotProton's, named after the
+# shortcut's exe. Nothing is sent anywhere.
+
+logs_cmd() {
+  tmp=$(mktemp -d)
+  out="$tmp/NotHoyo logs"
+  mkdir -p "$out"
+  cat "$here/VERSION" > "$out/version.txt" 2> /dev/null
+  sw_vers >> "$out/version.txt" 2> /dev/null
+  cp "$sync_log" "$out/" 2> /dev/null
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    "$helper" shortcuts "$vdf" 2> /dev/null
+  done | while IFS='	' read -r id exe opts; do
+    data="$steam/steamapps/compatdata/$id"
+    [ -d "$data" ] || continue
+    label="$id $(basename "$exe" .exe)"
+    cp "$data/notproton-run.log" "$out/$label notproton-run.log" 2> /dev/null
+    for log in "$data"/pfx/drive_c/users/*/AppData/Local/NotHoyo/*.log; do
+      [ -f "$log" ] && cp "$log" "$out/$label $(basename "$log")"
+    done
+  done
+  zip="$HOME/Desktop/NotHoyo logs $(date '+%Y-%m-%d %H.%M').zip"
+  (cd "$tmp" && ditto -c -k --norsrc --noextattr --keepParent "NotHoyo logs" "$zip") || { rm -rf "$tmp"; return 1; }
+  rm -rf "$tmp"
+  echo "Saved $zip"
+  open -R "$zip" 2> /dev/null
+  return 0
 }
 
 
@@ -530,6 +565,17 @@ find_hoyoplay() {
   return 1
 }
 
+# Whether a path is on a drive that isn't plugged in. Tests point NOTHOYO_VOLUMES elsewhere.
+unplugged() {
+  volumes=${NOTHOYO_VOLUMES:-/Volumes}
+  case "$1" in
+    "$volumes"/*)
+      rest=${1#"$volumes"/}
+      [ ! -d "$volumes/${rest%%/*}" ] ;;
+    *) return 1 ;;
+  esac
+}
+
 # A file's path with every link resolved, so two spellings of one path compare equal.
 real() {
   d=$(cd "$(dirname "$1")" 2> /dev/null && pwd -P) || return 1
@@ -571,25 +617,45 @@ installed() {
       done
 }
 
+# The games whose shortcuts NotHoyo made for this Steam user and that are still installed, by
+# exe. If one of those shortcuts is gone, the player removed it, so it isn't added back.
+added_file() {
+  echo "$data_dir/added-$(basename "$(dirname "$config")")"
+}
+
 # What's out of step: shortcuts whose game is gone, and installed games without one. Only
 # shortcuts with their game's NotHoyo row on count as ours to remove, and that includes one for
-# a game left in HoYoPlay's prefix or games folder that HoYoPlay no longer lists.
+# a game left in HoYoPlay's prefix or games folder that HoYoPlay no longer lists. A game on a
+# drive that isn't plugged in keeps its shortcut.
 plan() {
   list=$("$helper" shortcuts "$config/shortcuts.vdf")
   listed=$(installed | while IFS= read -r f; do real "$f"; done)
-  gone=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do
+  added=$(cat "$(added_file)" 2> /dev/null)
+  ours=""
+  gone=""
+  # A here-document, since a pipe would run the loop in a subshell and lose what it found.
+  while IFS='	' read -r id exe opts; do
     case " $exes " in (*" ${exe##*/} "*) ;; (*) continue ;; esac
     game "${exe##*/}"
     case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     if [ ! -f "$exe" ]; then
-      echo "$id"
-    elif have_registry; then
+      unplugged "$exe" || gone="$gone$id
+"
+      continue
+    fi
+    r=$(real "$exe")
+    ours="$ours$r
+"
+    if have_registry; then
       case "$exe" in
         ("$games"/* | "${pfx:-/nonexistent}"/*)
-          printf '%s\n' "$listed" | grep -Fxq "$(real "$exe")" || echo "$id" ;;
+          printf '%s\n' "$listed" | grep -Fxq "$r" || gone="$gone$id
+" ;;
       esac
     fi
-  done)
+  done <<EOF
+$list
+EOF
   have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do [ -f "$exe" ] && real "$exe"; done)
   missing=""
   seen=""
@@ -597,11 +663,33 @@ plan() {
     f=$(printf '%s' "$f" | tr '\001' ' ')
     r=$(real "$f")
     printf '%s\n' "$have$seen" | grep -Fxq "$r" && continue
+    printf '%s\n' "$added" | grep -Fxq "$r" && continue
     seen="$seen
 $r"
     missing="$missing$f
 "
   done
+}
+
+# Notes which games have NotHoyo's shortcuts, so one uninstalled and installed again gets its shortcut
+# back. Ones on an unplugged drive are kept.
+remember_added() {
+  mkdir -p "$data_dir" || return 0
+  file=$(added_file)
+  { printf '%s\n' "$added"; printf '%s' "$ours"; } | grep . | sort -u | while IFS= read -r r; do
+    printf '%s\n' "$listed" | grep -Fxq "$r" || unplugged "$r" || continue
+    printf '%s\n' "$r"
+  done > "$file.tmp"
+  mv "$file.tmp" "$file"
+}
+
+# Lets a game the player removed from Steam be added again, when they ask for it.
+forget_added() {
+  file=$(added_file)
+  [ -f "$file" ] || return 0
+  r=$(real "$1") || return 0
+  grep -Fxv "$r" "$file" > "$file.tmp"
+  mv "$file.tmp" "$file"
 }
 
 # Steam's launch picker only offers a game while a file it names exists in HoYoPlay's folder,
@@ -706,14 +794,18 @@ apply() {
     echo "$name is in your Steam library, with NotHoyo turned on."
   done
 
+  plan
+  remember_added
+
   if [ ! -f "$config/grid/${hoyo_id}p.png" ] && game launcher.exe; then
     art "$hoyo_id"
   fi
 }
 
-# Puts HoYoPlay's shortcut and each game's back to NotHoyo's launch options, tool and artwork,
-# dropping any options set since. Only shortcuts with their game's NotHoyo row on are touched.
+# Puts NotHoyo's shortcuts back to their launch options, tool and artwork, only where the NotHoyo row
+# is on. Games the player removed from Steam come back at the next apply.
 repair() {
+  rm -f "$(added_file)"
   tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) \
     || tool=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null)
   cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
@@ -785,6 +877,7 @@ sync_cmd() {
       rm -f "$lock" ;;
     now | add | dx12)
       find_hoyoplay_for "$2" || return 1
+      forget_added "$2"
       sync_detach restart "$(dirname "$hoyo_exe")" "$2" "$1" ;;
     restart)
       echo "$(date '+%F %T') restarting Steam for ${3##*/}"
@@ -848,6 +941,14 @@ prelaunch() {
   fi
   game_files "$1"
   update_cmd check
+  # nothoyo.exe won't start Star Rail without the analytics servers blocked. NotProton starts
+  # these games whatever this returns, so the most it can do is offer.
+  if ! hosts_cmd check; then
+    dialog "A few HoYoverse analytics servers should be blocked while you play.
+
+NotHoyo can block them for you. macOS will ask for your password." note "Not Now" "Block Them" > /dev/null
+    [ $? = 12 ] && hosts_cmd block && echo "nothoyo: blocked the analytics servers"
+  fi
   sys32="$WINEPREFIX/drive_c/windows/system32"
   if [ -n "$driver" ] && [ -f "$dir/HoYoKProtect.sys" ] && [ -d "$sys32" ]; then
     cp -f "$dir/HoYoKProtect.sys" "$sys32/HoYoKProtect.sys" \
@@ -904,7 +1005,8 @@ case "$cmd" in
   hosts) hosts_cmd "$@" ;;
   dialog) dialog "$@" ;;
   dx12) dx12_cmd "$@" ;;
+  logs) logs_cmd ;;
   *)
-    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|dialog|dx12 ..." >&2
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|dialog|dx12|logs ..." >&2
     exit 2 ;;
 esac
