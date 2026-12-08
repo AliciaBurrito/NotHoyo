@@ -7,6 +7,13 @@ work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work"' EXIT
 checks=0
 fails=0
+# Stand-ins so no test can find, quit or open the real Steam. A test's own go in front.
+mkdir -p "$work/guard"
+printf '#!/bin/sh\nexit 1\n' > "$work/guard/pgrep"
+printf '#!/bin/sh\n' > "$work/guard/osascript"
+printf '#!/bin/sh\n' > "$work/guard/open"
+chmod +x "$work/guard/pgrep" "$work/guard/osascript" "$work/guard/open"
+export PATH="$work/guard:$PATH"
 
 # check <what it checks> <command ...>: passes when the command succeeds.
 check() {
