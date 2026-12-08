@@ -72,11 +72,16 @@ same "games.c has the script's games" "$exes" "$(cut -d' ' -f1 "$work/c" | tr '\
 
 for x in $exes; do
   game "$x"
+  # China's Genshin has its own exe, and its Chinese name only in Steam.
+  [ "$x" != YuanShen.exe ] || name=$(game GenshinImpact.exe && echo "$name")
   same "$x: games.c has the same short name and name" "$x $biz $name" "$(grep "^$x " "$work/c")"
   check "$x: the conf has $row" has_row "$row"
   check "$x: $row is for $x" has "$row" present "$x"
   check "$x: Steam's launch picker offers it" \
     has NOTPROTON_NOTHOYO_HOYOPLAY launch "$name = NotHoyo/installed/$biz = --nothoyo-game=$biz"
+  cn_name=$(game "$cn/$x" && echo "$name")
+  check "$x: China's launch picker offers it as $cn_name" \
+    has NOTPROTON_NOTHOYO_HOYOPLAY launch "$cn_name = NotHoyo/installed/${biz}_cn = --nothoyo-game=$biz"
   check "$x: it can turn off updates" has NOTPROTON_NOTHOYO_NO_UPDATES present "$x"
   if [ -n "$video_fix" ]; then
     check "$x: it has the video playback fix" has_row "${row}_CUTSCENES"
@@ -91,6 +96,9 @@ for x in $exes; do
     check "$x: postexit" grep -q "^$row	postexit	" "$work/conf"
   fi
 done
+
+check "the picker offers HoYoPlay" has NOTPROTON_NOTHOYO_HOYOPLAY launch "HoYoPlay = NotHoyo/installed/hoyoplay ="
+check "and China's by its own name" has NOTPROTON_NOTHOYO_HOYOPLAY launch "米哈游启动器 = NotHoyo/installed/hoyoplay_cn ="
 
 # The installer adds HoYoPlay's shortcut itself, before the script takes over.
 game launcher.exe

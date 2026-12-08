@@ -92,18 +92,25 @@ check "and changes nothing" cmp -s "$vdf" "$work/before.vdf"
 check "apply" sh -c 'sh "$1" sync apply "$2" > "$3"' - "$work/bin/nothoyo" "$hyp" "$work/apply.log"
 check "the old shortcuts are backed up" cmp -s "$vdf.before-nothoyo-sync" "$work/before.vdf"
 same "Star Rail's launch options" \
-  "NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 %command%" \
+  "NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
   "$(opts_of "$sr")"
 check "ZZZ, from drive D:, is added" test -n "$(id_of "$zzz")"
 same "HI3 isn't, as HoYoPlay doesn't list it" "" "$(id_of "$hyp/games/BH3 Game/BH3.exe")"
 same "Star Rail stays on HoYoPlay's tool" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$sr")")"
 same "ZZZ goes on its Rosetta 2 twin" np-ros "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
-same "the launch picker's markers" "hkrpg nap " "$(ls "$hyp/NotHoyo/installed" | tr '\n' ' ')"
+same "the launch picker's markers" "hkrpg hoyoplay nap " "$(ls "$hyp/NotHoyo/installed" | tr '\n' ' ')"
 check "check is happy now" nothoyo sync check "$hyp"
 # China's HoYoPlay keeps the same under miHoYo and 1_1.
 cp "$pfx/user.reg" "$work/user.reg"
 sed 's/Cognosphere\\\\HYP\\\\1_0/miHoYo\\\\HYP\\\\1_1/' "$work/user.reg" > "$pfx/user.reg"
 check "and with China's registry" nothoyo sync check "$hyp"
+# China's HoYoPlay marks its games for the picker's Chinese names instead.
+printf '[General]\ncps=hyp_mihoyo\n' > "$hyp/config.ini"
+nothoyo sync check "$hyp"
+same "China's markers" "hkrpg_cn hoyoplay_cn nap_cn " "$(ls "$hyp/NotHoyo/installed" | tr '\n' ' ')"
+rm "$hyp/config.ini"
+nothoyo sync check "$hyp"
+same "and global's back once it's global" "hkrpg hoyoplay nap " "$(ls "$hyp/NotHoyo/installed" | tr '\n' ' ')"
 cp "$work/user.reg" "$pfx/user.reg"
 cp "$vdf" "$work/after.vdf"
 nothoyo sync apply "$hyp" > /dev/null
@@ -121,7 +128,7 @@ fails_ok "but not on FEX" nothoyo dx12 ready "$zzz"
 nothoyo sync repair "$hyp" > /dev/null
 check "repair resets Star Rail" sh -c 'case "$1" in (*MINE*) exit 1 ;; (NOTPROTON_NOTHOYO_STARRAIL=1*) exit 0 ;; esac; exit 1' - "$(opts_of "$sr")"
 same "and leaves ZZZ, with NotHoyo off" "MINE=1 %command%" "$(opts_of "$zzz")"
-same "and resets HoYoPlay" "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 %command%" \
+same "and resets HoYoPlay" "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
   "$(opts_of "$hyp/launcher.exe")"
 same "and its tool" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
 
@@ -133,7 +140,7 @@ rm "$zzz"
 nothoyo sync apply "$hyp" > /dev/null
 same "Star Rail's shortcut is removed" "" "$(id_of "$sr")"
 check "ZZZ's stays" sh -c '"$1" shortcuts "$2" | grep -q ZenlessZoneZero' - "$helper" "$vdf"
-same "and only ZZZ's marker is left" "" "$(ls "$hyp/NotHoyo/installed")"
+same "and only HoYoPlay's own marker is left" hoyoplay "$(ls "$hyp/NotHoyo/installed")"
 same "HoYoPlay's and the player's own shortcuts stay, and ZZZ's" "3000000001 3000000002 $(id_of "$zzz")" "$(ids)"
 fails_ok "Star Rail's id is gone" sh -c 'case " $1 " in (*" $2 "*) exit 0 ;; esac; exit 1' - "$(ids)" "$sr_id"
 
@@ -207,6 +214,14 @@ same "a game on a tool that's still there keeps it" np-ros "$(tool_of "$(id_of "
 same "and ZZZ, with NotHoyo off, is left alone" notproton-fex-rosetta-0 "$(tool_of "$(id_of "$zzz")")"
 check "and it says what moved" grep -q "Honkai Impact 3rd's tool isn't installed anymore" "$work/stale.log"
 check "then nothing's left to do" nothoyo sync check "$hyp"
+# A tool Steam lost, as it can when it starts up just as the tool is set, is put back too.
+hi3_id=$(id_of "$hi3")
+/usr/bin/perl -0pi -e "s/\t*\"$hi3_id\"\s*\{[^}]*\}\s*//" "$steam/config/config.vdf"
+same "a lost tool is gone" "" "$(tool_of "$hi3_id" 2> /dev/null)"
+fails_ok "check sees it" nothoyo sync check "$hyp"
+nothoyo sync apply "$hyp" > "$work/lost.log"
+same "and puts it back" notproton-fex-rosetta-2 "$(tool_of "$hi3_id")"
+check "saying so" grep -q "Honkai Impact 3rd had no tool set" "$work/lost.log"
 
 # A game HoYoPlay moved keeps its shortcut, and with it its prefix and settings.
 pp_id=$(id_of "$pp")

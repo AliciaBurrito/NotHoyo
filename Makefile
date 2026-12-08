@@ -113,7 +113,7 @@ uninstall:
 
 # The tests that need only this Mac: no Wine, no Steam and no network after the first build. A test
 # that's missing a tool says so and is skipped. NOTPROTON_SRC is a NotProton checkout, for conf.sh.
-TESTS := steam hypstore games sync dx12 hosts update prelaunch install
+TESTS := text steam hypstore games sync dx12 hosts update prelaunch install
 NOTPROTON_SRC ?= Reference/NotProton
 
 test:

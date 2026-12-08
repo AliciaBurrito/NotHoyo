@@ -44,18 +44,23 @@ echo 1.3.0 > "$support/notproton/dylib.version"
 check "install the plugin" installer --plugin-only
 check "saying which version" grep -qx "NotHoyo $(cat "$root/VERSION") is installed." "$work/out"
 check "the conf is there" cmp -s "$plugins/nothoyo.conf" "$root/plugin/nothoyo.conf"
+check "with its Chinese translation" cmp -s "$plugins/translations/nothoyo/zh-Hans.lang" "$root/plugin/translations/nothoyo/zh-Hans.lang"
 check "the script is there" cmp -s "$plugins/nothoyo/nothoyo" "$root/tools/nothoyo"
 check "the patch is there" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
 same "and which release it came from" "$sha" "$(cat "$plugins/nothoyo/patch/release-sha256")"
 
 # An update keeps the patch it has, so it doesn't download it again.
 echo stale > "$plugins/nothoyo/stale-file"
+echo stale > "$plugins/translations/nothoyo/xx.lang"
+mkdir -p "$plugins/translations/other" && echo other > "$plugins/translations/other/it.lang"
 HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \
   sh "$release/install.sh" --plugin-only < /dev/null > "$work/out" 2>&1
 check "an update" grep -q "is installed" "$work/out"
 check "keeps the patch without downloading it" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
 check "and replaces the old files" test ! -e "$plugins/nothoyo/stale-file"
-same "leaving nothing half done" "nothoyo nothoyo.conf" "$(ls "$plugins" | tr '\n' ' ' | sed 's/ $//')"
+check "and drops a translation it no longer has" test ! -e "$plugins/translations/nothoyo/xx.lang"
+check "but not another plugin's" test -f "$plugins/translations/other/it.lang"
+same "leaving nothing half done" "nothoyo nothoyo.conf translations" "$(ls "$plugins" | tr '\n' ' ' | sed 's/ $//')"
 
 # A patch that isn't the expected file is refused, and the install stays as it was.
 echo other > "$plugins/nothoyo/patch/release-sha256"
@@ -63,7 +68,7 @@ HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/patch.zip" NOTHOYO_PATCH_SHA256=000
   sh "$release/install.sh" --plugin-only < /dev/null > "$work/out" 2>&1
 check "a wrong patch is refused" grep -q "isn't the expected file" "$work/out"
 check "and the install is kept" test -f "$plugins/nothoyo/nothoyo"
-same "with nothing left over" "nothoyo nothoyo.conf" "$(ls "$plugins" | tr '\n' ' ' | sed 's/ $//')"
+same "with nothing left over" "nothoyo nothoyo.conf translations" "$(ls "$plugins" | tr '\n' ' ' | sed 's/ $//')"
 echo "$sha" > "$plugins/nothoyo/patch/release-sha256"
 
 # A HoYoPlay shortcut the player renamed is still found, so no second one gets added.
@@ -150,7 +155,8 @@ printf '3000000001\t%s\n' "$hyp/launcher.exe" > "$support/NotHoyo/prefixes"
 check "--uninstall" installer --uninstall
 check "counts NotHoyo's shortcuts" grep -q "2 of your Steam shortcuts use NotHoyo" "$work/out"
 check "and warns about Star Rail's" grep -q "Star Rail won't start properly without NotHoyo" "$work/out"
-check "removes the plugin" test ! -e "$plugins/nothoyo" -a ! -e "$plugins/nothoyo.conf"
+check "removes the plugin" test ! -e "$plugins/nothoyo" -a ! -e "$plugins/nothoyo.conf" -a ! -e "$plugins/translations/nothoyo"
+check "and leaves other plugins' translations" test -f "$plugins/translations/other/it.lang"
 check "and what NotHoyo remembered" test ! -e "$support/NotHoyo"
 check "but keeps the shortcuts" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
 check "and says how much space the prefixes take" grep -q "Your games and their prefixes take up" "$work/out"
