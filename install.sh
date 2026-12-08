@@ -9,6 +9,7 @@ release_zip="https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/N
 patch_zip="${NOTHOYO_PATCH_ZIP:-https://github.com/AliciaBurrito/patch/releases/download/1.0/patch.zip}"
 patch_sha256="${NOTHOYO_PATCH_SHA256:-64003c07c2944254700fe7eed5ed7ba584ed723c9ec5e372b3f6a879050a73dd}"
 hoyoplay_setup="${NOTHOYO_HOYOPLAY_SETUP:-https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default}"
+hoyoplay_setup_cn="${NOTHOYO_HOYOPLAY_SETUP_CN:-https://hyp-webstatic.mihoyo.com/hyp-client/miHoYoLauncher_1.20.exe}"
 
 support="$HOME/Library/Application Support"
 plugins="$support/notproton/plugins"
@@ -21,6 +22,7 @@ reinstall=0
 repair=0
 logs=0
 prefixes=0
+region=""
 uninstall=0
 usage() {
   cat <<'USAGE'
@@ -28,6 +30,8 @@ usage() {
   install.sh --plugin-only   install the plugin and stop there
   install.sh --yes           say yes to every question
   install.sh --reinstall     install HoYoPlay again, into the prefix its shortcut already has
+  install.sh --global        install the global HoYoPlay without asking
+  install.sh --cn            install HoYoPlay for mainland China without asking
   install.sh --repair        put NotHoyo's Steam shortcuts back to their default options, and
                              add back games you removed from Steam
   install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a bug report
@@ -43,6 +47,8 @@ for arg in "$@"; do
     --plugin-only) plugin_only=1 ;;
     --yes) yes=1 ;;
     --reinstall) reinstall=1 ;;
+    --global) region=global ;;
+    --cn) region=cn ;;
     --repair) repair=1 ;;
     --logs) logs=1 ;;
     --prefixes) prefixes=1 ;;
@@ -346,9 +352,20 @@ if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
     say "Your $name shortcut is in Steam, but HoYoPlay itself isn't installed any more."
     ask "Install HoYoPlay again?" || exit 0
   fi
+  # Only asked on Macs set to mainland China, where it's the likely pick.
+  if [ -z "$region" ]; then
+    region=global
+    case "$(defaults read -g AppleLocale 2> /dev/null)" in
+      *_CN | *_CN@*)
+        say ""
+        ask "Install HoYoPlay for mainland China (米哈游启动器)? Say no for the global version." && region=cn ;;
+    esac
+  fi
+  [ "$region" = global ] || hoyoplay_setup=$hoyoplay_setup_cn
   say ""
   say "Downloading HoYoPlay..."
-  curl -fsSL "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" || die "couldn't download HoYoPlay"
+  curl -fsSL --retry 2 --connect-timeout 30 "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" \
+    || die "couldn't download HoYoPlay"
   say "Starting HoYoPlay's installer. Its window can take a minute or two to appear while"
   say "everything is set up, so leave this running."
   say "When it opens, proceed with installation. Once it's done,"
@@ -367,7 +384,7 @@ if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
   # HoYoPlay opens by itself once installed, and writes its log. Stopping the run once it's up
   # closes it. An earlier install's log doesn't count.
   while kill -0 "$setup" 2> /dev/null; do
-    if [ -n "$(find "$prefix"/pfx/drive_c/users/*/AppData/Roaming/Cognosphere/HYP/1_0/logs \
+    if [ -n "$(find "$prefix"/pfx/drive_c/users/*/AppData/Roaming/*/HYP/1_0/logs \
                  -name launcher.log -newer "$started" 2> /dev/null)" ]; then
       sleep 3
       kill "$setup" 2> /dev/null || true

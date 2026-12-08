@@ -94,6 +94,31 @@ mkdir -p "$support/NotHoyo"
 "$root/build/nothoyo-steam" add-shortcut "$config/shortcuts.vdf" 3000000002 "Honkai: Star Rail" \
   "$work/StarRail.exe" "$work" "NOTPROTON_NOTHOYO_STARRAIL=1 %command%"
 cp "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
+# Which HoYoPlay is downloaded: China's on a Mac set to mainland China, unless --global says
+# otherwise. Steam, macOS's region and HoYoPlay's setup are stand-ins.
+printf '#!/bin/sh\nexit 1\n' > "$work/fakebin/pgrep"
+printf '#!/bin/sh\necho "$FAKE_LOCALE"\n' > "$work/fakebin/defaults"
+printf '#!/bin/sh\n' > "$work/fakebin/osascript"
+chmod +x "$work/fakebin/pgrep" "$work/fakebin/defaults" "$work/fakebin/osascript"
+printf '#!/bin/sh\ncp "$2" "%s/setup-ran"\n' "$work" > "$steam/compatibilitytools.d/notproton-fex-1/run"
+echo global > "$work/global.exe"
+echo cn > "$work/cn.exe"
+setup() {
+  rm -f "$work/setup-ran"
+  FAKE_LOCALE=$1 NOTHOYO_HOYOPLAY_SETUP="file://$work/global.exe" \
+    NOTHOYO_HOYOPLAY_SETUP_CN="file://$work/cn.exe" installer --yes --reinstall ${2+"$2"}
+  cat "$work/setup-ran" 2> /dev/null
+}
+same "a Mac set to China gets China's HoYoPlay" cn "$(setup zh_CN)"
+same "unless --global says otherwise" global "$(setup zh_CN --global)"
+same "other Macs get the global one" global "$(setup en_US)"
+same "unless --cn says otherwise" cn "$(setup en_US --cn)"
+printf '#!/bin/sh\n' > "$steam/compatibilitytools.d/notproton-fex-1/run"
+"$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | grep -q StarRail \
+  || "$root/build/nothoyo-steam" add-shortcut "$config/shortcuts.vdf" 3000000002 "Honkai: Star Rail" \
+       "$work/StarRail.exe" "$work" "NOTPROTON_NOTHOYO_STARRAIL=1 %command%"
+cp "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
+
 printf '3000000001\t%s\n' "$hyp/launcher.exe" > "$support/NotHoyo/prefixes"
 check "--uninstall" installer --uninstall
 check "counts NotHoyo's shortcuts" grep -q "2 of your Steam shortcuts use NotHoyo" "$work/out"
@@ -108,6 +133,7 @@ fails_ok "--logs with nothing installed" installer --logs
 fails_ok "--prefixes with nothing installed" installer --prefixes
 check "--help" installer --help
 check "lists the options" grep -q -- "--uninstall" "$work/out"
+check "including the region" grep -q -- "--cn" "$work/out"
 fails_ok "an unknown option" installer --bogus
 check "points to --help" grep -q "Run it with --help" "$work/out"
 
