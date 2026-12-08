@@ -24,9 +24,52 @@ logs=0
 prefixes=0
 region=""
 uninstall=0
+# Says $1 in the Mac's language through nothoyo, once it's here, with {1}, {2} and so on filled
+# in. A subshell, so its variables don't clobber ours.
+files=""
+say() (
+  for nothoyo in "$files/plugins/nothoyo/nothoyo" "$plugins/nothoyo/nothoyo"; do
+    [ -f "$nothoyo" ] && sh "$nothoyo" text "$@" 2> /dev/null && return
+  done
+  msg=$1
+  shift
+  out=""
+  while :; do
+    case "$msg" in
+      *"{"[1-9]"}"*) ;;
+      *) break ;;
+    esac
+    before=${msg%%"{"[1-9]"}"*}
+    msg=${msg#"$before"}
+    n=${msg%%"}"*}
+    n=${n#"{"}
+    msg=${msg#*"}"}
+    if [ "$n" -le $# ]; then eval "value=\${$n}"; else value="{$n}"; fi
+    out=$out$before$value
+  done
+  printf '%s\n' "$out$msg"
+)
+die() { printf 'NotHoyo: %s\n' "$(say "$@")" >&2; exit 1; }
+
+# Ask on the terminal, since the script itself may be coming in on stdin. No terminal means no.
+ask() {
+  [ "$yes" = 1 ] && return 0
+  { printf '%s [Y/n] ' "$(say "$@")" > /dev/tty; } 2> /dev/null || return 1
+  read -r answer < /dev/tty || answer=""
+  case "$answer" in [nN]*) return 1 ;; esac
+}
+
+# The same, for something that shouldn't happen unless asked for. Only an answered yes counts,
+# and --yes doesn't.
+ask_no() {
+  [ "$yes" = 1 ] && return 1
+  { printf '%s [y/N] ' "$(say "$@")" > /dev/tty; } 2> /dev/null || return 1
+  read -r answer < /dev/tty || answer=""
+  case "$answer" in [yY]*) return 0 ;; *) return 1 ;; esac
+}
+
 usage() {
-  cat <<'USAGE'
-  install.sh                 install the plugin, then ask about the rest
+  say "  install.sh                 install the plugin, then ask about the rest
   install.sh --plugin-only   install the plugin and stop there
   install.sh --yes           say yes to every question
   install.sh --reinstall     install HoYoPlay again, into the prefix its shortcut already has
@@ -38,8 +81,7 @@ usage() {
   install.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are unused
   install.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and offering to
                              remove its Steam shortcuts
-  install.sh --help          show this
-USAGE
+  install.sh --help          show this"
 }
 
 for arg in "$@"; do
@@ -54,36 +96,16 @@ for arg in "$@"; do
     --prefixes) prefixes=1 ;;
     --uninstall) uninstall=1 ;;
     -h | --help) usage; exit 0 ;;
-    *) echo "install.sh doesn't know $arg. Run it with --help to see what it can do." >&2; exit 2 ;;
+    *) say "install.sh doesn't know {1}. Run it with --help to see what it can do." "$arg" >&2; exit 2 ;;
   esac
 done
 
-say() { printf '%s\n' "$*"; }
-die() { printf 'NotHoyo: %s\n' "$*" >&2; exit 1; }
-
-# Ask on the terminal, since the script itself may be coming in on stdin. No terminal means no.
-ask() {
-  [ "$yes" = 1 ] && return 0
-  { printf '%s [Y/n] ' "$1" > /dev/tty; } 2> /dev/null || return 1
-  read -r answer < /dev/tty || answer=""
-  case "$answer" in [nN]*) return 1 ;; esac
-}
-
-# The same, for something that shouldn't happen unless asked for. Only an answered yes counts,
-# and --yes doesn't.
-ask_no() {
-  [ "$yes" = 1 ] && return 1
-  { printf '%s [y/N] ' "$1" > /dev/tty; } 2> /dev/null || return 1
-  read -r answer < /dev/tty || answer=""
-  case "$answer" in [yY]*) return 0 ;; *) return 1 ;; esac
-}
-
 # Steam rewrites its shortcuts and settings when it quits, so it has to be closed to change them.
-# $1 says why. FALSE if the player would rather keep it open.
+# $1 asks to close it. FALSE if the player would rather keep it open.
 was_running=0
 close_steam() {
   pgrep -x steam_osx > /dev/null || return 0
-  ask "Steam needs to close to $1. Close it now?" || return 1
+  ask "$1" || return 1
   was_running=1
   osascript -e 'quit app "Steam"' > /dev/null 2>&1 || true
   i=0
@@ -135,10 +157,10 @@ if [ "$uninstall" = 1 ]; then
   fi
   kept=0
   if [ -s "$tmp/ours" ]; then
-    say "$(grep -c . "$tmp/ours") of your Steam shortcuts use NotHoyo."
+    say "{1} of your Steam shortcuts use NotHoyo." "$(grep -c . "$tmp/ours")"
     if ! ask_no "Remove them from Steam too? Their games and prefixes stay."; then
       kept=1
-    elif ! close_steam "remove them"; then
+    elif ! close_steam "Steam needs to close to remove them. Close it now?"; then
       die "Steam is still open, so nothing was removed. Run this again when it's closed."
     else
       while IFS='	' read -r vdf id opts; do
@@ -154,13 +176,20 @@ if [ "$uninstall" = 1 ]; then
   fi
   # The prefixes are kept, so list them now, while NotHoyo can still tell which are its own.
   [ ! -f "$plugins/nothoyo/nothoyo" ] || sh "$plugins/nothoyo/nothoyo" prefixes > "$tmp/prefixes" 2> /dev/null || true
+  # Kept so the rest is still translated.
+  if [ -f "$plugins/nothoyo/nothoyo" ]; then
+    mkdir -p "$tmp/words/plugins/nothoyo" "$tmp/words/plugins/translations"
+    cp "$plugins/nothoyo/nothoyo" "$tmp/words/plugins/nothoyo/"
+    [ ! -d "$plugins/translations/nothoyo" ] || cp -R "$plugins/translations/nothoyo" "$tmp/words/plugins/translations/"
+    files="$tmp/words"
+  fi
   # The conf goes first, so NotProton never sees it without its files.
   rm -f "$plugins/nothoyo.conf"
   rm -rf "$plugins/nothoyo" "$plugins/translations/nothoyo" "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo"
   rmdir "$plugins/translations" 2> /dev/null || true
   if [ "$kept" = 1 ]; then
-    say "NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts are kept,"
-    say "but they'll start without NotHoyo now."
+    say "NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts are kept,
+but they'll start without NotHoyo now."
     awk -F '\t' '(" " $3 " ") ~ / NOTPROTON_NOTHOYO_STARRAIL=1 / { found = 1 } END { exit !found }' "$tmp/ours" \
       && say "Star Rail won't start properly without NotHoyo, so remove its shortcut or install NotHoyo again."
   else
@@ -170,8 +199,13 @@ if [ "$uninstall" = 1 ]; then
   if [ -n "$ids" ]; then
     size=$(cd "$steam/steamapps/compatdata" && du -shc $ids 2> /dev/null | tail -n 1 | cut -f1)
     say ""
-    say "Your games and their prefixes take up ${size:-some space}. To free it, delete them from"
-    say "the Prefixes page in NotProton. HoYoPlay's prefix holds the games it installed."
+    if [ -n "$size" ]; then
+      say "Your games and their prefixes take up {1}. To free it, delete them from
+the Prefixes page in NotProton. HoYoPlay's prefix holds the games it installed." "$size"
+    else
+      say "To free the space your games and their prefixes take up, delete them from
+the Prefixes page in NotProton. HoYoPlay's prefix holds the games it installed."
+    fi
   fi
   [ "$was_running" = 0 ] || open -n -a Steam
   exit 0
@@ -186,7 +220,7 @@ case "$np_major$np_minor" in
   ''|*[!0-9]*) die "couldn't tell which NotProton version is installed. Open NotProton once, then run this again." ;;
 esac
 [ "$np_major" -gt 1 ] || { [ "$np_major" -eq 1 ] && [ "$np_minor" -ge 3 ]; } \
-  || die "NotHoyo needs NotProton 1.3.0 or newer, and $np_version is installed. Update NotProton, then run this again."
+  || die "NotHoyo needs NotProton 1.3.0 or newer, and {1} is installed. Update NotProton, then run this again." "$np_version"
 
 # The release next to this script, or the latest one from GitHub.
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || echo .)
@@ -235,13 +269,13 @@ if [ -d "$files/plugins/translations/nothoyo" ]; then
   cp -R "$files/plugins/translations/nothoyo" "$plugins/translations/"
 fi
 cp "$files/plugins/nothoyo.conf" "$plugins/nothoyo.conf"
-say "NotHoyo $(cat "$plugins/nothoyo/VERSION" 2> /dev/null) is installed."
+say "NotHoyo {1} is installed." "$(cat "$plugins/nothoyo/VERSION" 2> /dev/null)"
 
 nothoyo="$plugins/nothoyo/nothoyo"
 if ! sh "$nothoyo" hosts check; then
   say ""
-  say "Some HoYoverse games need certain analytics servers blocked before they'll start."
-  say "macOS will ask for your password."
+  say "Some HoYoverse games need certain analytics servers blocked before they'll start.
+macOS will ask for your password."
   if ask "Block them now?"; then
     sh "$nothoyo" hosts block && say "Blocked." || say "Not blocked. The games that need it will ask again when they start."
   fi
@@ -305,12 +339,12 @@ if [ -z "$hoyo_id" ] && [ -z "$region" ]; then
 fi
 if [ -n "$hoyo_id" ]; then
   have_hoyoplay=1
-  say "You already have a $name shortcut, so it's kept. Checking HoYoPlay and your games..."
+  say "You already have a {1} shortcut, so it's kept. Checking HoYoPlay and your games..." "$name"
 else
   say ""
-  say "NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on"
-  say "and library artwork added. Skip this if you'd rather set it up yourself."
-  ask "Set up $name in Steam?" || exit 0
+  say "NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on
+and library artwork added. Skip this if you'd rather set it up yourself."
+  ask "Set up {1} in Steam?" "$name" || exit 0
 fi
 
 # The NotProton tool to use: your Steam Play default if it's one, or else the newest one, by the
@@ -327,7 +361,7 @@ if [ -z "$tool" ]; then
       case "$(cat "$dir/flavor" 2>/dev/null)" in (fex) r=1 ;; (*) r=0 ;; esac
       printf '%s %s %s\n' "$(cat "$dir/build" 2>/dev/null || echo 0)" "$r" "$(basename "$dir")"
     done | sort -k1,1Vr -k2,2n -k3,3 | head -n 1 | cut -d' ' -f3)
-  [ -n "$tool" ] && [ -x "$tools/$tool/run" ] || die "NotProton's Steam Play tool isn't in $tools. Open NotProton once, then run this again."
+  [ -n "$tool" ] && [ -x "$tools/$tool/run" ] || die "NotProton's Steam Play tool isn't in {1}. Open NotProton once, then run this again." "$tools"
 fi
 
 compatdata="$steam/steamapps/compatdata"
@@ -378,13 +412,13 @@ installed=0
 [ -d "$prefix/pfx" ] && find_launcher && installed=1
 if [ "$installed" = 1 ] && [ "$reinstall" = 0 ]; then
   say ""
-  say "HoYoPlay is installed in $(dirname "$exe")."
+  say "HoYoPlay is installed in {1}." "$(dirname "$exe")"
   ask_no "Reinstall HoYoPlay anyway? This can fix it if it's misbehaving." && reinstall=1
 fi
 if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
   if [ "$installed" = 0 ] && [ "$have_hoyoplay" = 1 ]; then
     say ""
-    say "Your $name shortcut is in Steam, but HoYoPlay itself isn't installed any more."
+    say "Your {1} shortcut is in Steam, but HoYoPlay itself isn't installed any more." "$name"
     ask "Install HoYoPlay again?" || exit 0
   fi
   [ "$region" != cn ] || hoyoplay_setup=$hoyoplay_setup_cn
@@ -392,10 +426,10 @@ if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
   say "Downloading HoYoPlay..."
   curl -fsSL --retry 2 --connect-timeout 30 "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" \
     || die "couldn't download HoYoPlay"
-  say "Starting HoYoPlay's installer. Its window can take a minute or two to appear while"
-  say "everything is set up, so leave this running."
-  say "When it opens, proceed with installation. Once it's done,"
-  say "HoYoPlay will close by itself. From now on, you'll launch it from Steam."
+  say "Starting HoYoPlay's installer. Its window can take a minute or two to appear while
+everything is set up, so leave this running.
+When it opens, proceed with installation. Once it's done,
+HoYoPlay will close by itself. From now on, you'll launch it from Steam."
   mkdir -p "$prefix"
   started="$tmp/started"
   : > "$started"
@@ -431,7 +465,7 @@ if [ "$have_hoyoplay" = 1 ] && [ "$exe" = "$shortcut_exe" ] && [ "$repair" = 0 ]
   exit 0
 fi
 
-close_steam "update your library" || die "Steam is still open. Run this again when it's closed."
+close_steam "Steam needs to close to update your library. Close it now?" || die "Steam is still open. Run this again when it's closed."
 
 for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do
   [ -f "$f" ] && cp "$f" "$f.before-nothoyo"
@@ -439,14 +473,14 @@ done
 if [ "$have_hoyoplay" = 0 ]; then
   "$helper" add-shortcut "$config/shortcuts.vdf" "$appid" "$name" "$exe" "$(dirname "$exe")" \
     "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 %command%" \
-    || die "couldn't add $name to Steam"
+    || die "couldn't add {1} to Steam" "$name"
   "$helper" set-tool "$steam/config/config.vdf" "$appid" "$tool" \
-    || say "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."
-  say "$name is in your Steam library, with NotHoyo turned on."
+    || say "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam." "$name" "$tool"
+  say "{1} is in your Steam library, with NotHoyo turned on." "$name"
 elif [ "$exe" != "$shortcut_exe" ]; then
   "$helper" set-shortcut "$config/shortcuts.vdf" "$appid" Exe "\"$exe\"" \
     && "$helper" set-shortcut "$config/shortcuts.vdf" "$appid" StartDir "\"$(dirname "$exe")\"" \
-    && say "Your $name shortcut now points to $(dirname "$exe")."
+    && say "Your {1} shortcut now points to {2}." "$name" "$(dirname "$exe")"
 fi
 if [ "$repair" = 1 ]; then
   sh "$nothoyo" sync repair "$(dirname "$exe")" || say "Couldn't reset the shortcuts."

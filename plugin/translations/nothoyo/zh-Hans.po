@@ -1,0 +1,583 @@
+# NotHoyo's own words, in Simplified Chinese.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_Hans\n"
+
+#: install.sh
+msgid ""
+"  install.sh                 install the plugin, then ask about the rest\n"
+"  install.sh --plugin-only   install the plugin and stop there\n"
+"  install.sh --yes           say yes to every question\n"
+"  install.sh --reinstall     install HoYoPlay again, into the prefix its shortcut already has\n"
+"  install.sh --global        install the global HoYoPlay without asking\n"
+"  install.sh --cn            install HoYoPlay for mainland China without asking\n"
+"  install.sh --repair        put NotHoyo's Steam shortcuts back to their default options, and\n"
+"                             add back games you removed from Steam\n"
+"  install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a bug report\n"
+"  install.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are unused\n"
+"  install.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and offering to\n"
+"                             remove its Steam shortcuts\n"
+"  install.sh --help          show this"
+msgstr ""
+"  install.sh                 安装插件，然后询问其余设置\n"
+"  install.sh --plugin-only   仅安装插件\n"
+"  install.sh --yes           所有问题都回答“是”\n"
+"  install.sh --reinstall     重新安装 HoYoPlay，装回其快捷方式已有的游戏容器\n"
+"  install.sh --global        直接安装国际版 HoYoPlay，不再询问\n"
+"  install.sh --cn            直接安装中国大陆版 HoYoPlay，不再询问\n"
+"  install.sh --repair        将 NotHoyo 的 Steam 快捷方式恢复为默认选项，并重新添加你从 Steam 移除的游戏\n"
+"  install.sh --logs          将 NotHoyo 的日志打包成 zip 放到桌面，用于提交错误报告\n"
+"  install.sh --prefixes      列出 NotHoyo 的游戏容器、它们的大小以及哪些已不再使用\n"
+"  install.sh --uninstall     移除 NotHoyo，保留你的游戏和游戏容器，并询问是否移除其 Steam 快捷方式\n"
+"  install.sh --help          显示此帮助"
+
+#: install.sh
+msgid "install.sh doesn't know {1}. Run it with --help to see what it can do."
+msgstr "install.sh 不认识 {1}。使用 --help 运行可查看所有功能。"
+
+#: install.sh
+msgid "Steam didn't close. Quit it yourself, then run this again."
+msgstr "Steam 没有关闭。请手动退出 Steam，然后重新运行。"
+
+#: install.sh
+msgid "this is for macOS"
+msgstr "此程序仅适用于 macOS"
+
+#: install.sh
+msgid "NotHoyo isn't installed."
+msgstr "尚未安装 NotHoyo。"
+
+#: install.sh
+msgid "{1} of your Steam shortcuts use NotHoyo."
+msgstr "你有 {1} 个 Steam 快捷方式使用了 NotHoyo。"
+
+#: install.sh
+msgid "Remove them from Steam too? Their games and prefixes stay."
+msgstr "也要将它们从 Steam 中移除吗？其游戏和游戏容器会保留。"
+
+#: install.sh
+msgid "Steam needs to close to remove them. Close it now?"
+msgstr "需要关闭 Steam 才能移除它们。现在关闭吗？"
+
+#: install.sh
+msgid "Steam is still open, so nothing was removed. Run this again when it's closed."
+msgstr "Steam 仍在运行，因此没有移除任何内容。请在关闭 Steam 后重新运行。"
+
+#: install.sh
+msgid "Stop blocking HoYoverse's analytics servers too? You'll be asked for your password."
+msgstr "也要停止屏蔽 HoYoverse 的数据分析服务器吗？系统会要求你输入密码。"
+
+#: install.sh
+msgid "They're still blocked."
+msgstr "它们仍处于屏蔽状态。"
+
+#: install.sh
+msgid ""
+"NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts are kept,\n"
+"but they'll start without NotHoyo now."
+msgstr ""
+"NotHoyo 已卸载。你的游戏、游戏容器和 Steam 快捷方式都已保留，\n"
+"但今后启动时将不再使用 NotHoyo。"
+
+#: install.sh
+msgid "Star Rail won't start properly without NotHoyo, so remove its shortcut or install NotHoyo again."
+msgstr "没有 NotHoyo，崩坏：星穹铁道将无法正常启动。请移除其快捷方式，或重新安装 NotHoyo。"
+
+#: install.sh
+msgid "NotHoyo is uninstalled. Your games and their prefixes are kept."
+msgstr "NotHoyo 已卸载。你的游戏和游戏容器都已保留。"
+
+#: install.sh
+msgid ""
+"Your games and their prefixes take up {1}. To free it, delete them from\n"
+"the Prefixes page in NotProton. HoYoPlay's prefix holds the games it installed."
+msgstr ""
+"你的游戏和游戏容器占用了 {1}。如需释放空间，请在 NotProton 的“游戏容器”页面中删除它们。\n"
+"HoYoPlay 的游戏容器中包含它所安装的游戏。"
+
+#: install.sh
+msgid ""
+"To free the space your games and their prefixes take up, delete them from\n"
+"the Prefixes page in NotProton. HoYoPlay's prefix holds the games it installed."
+msgstr ""
+"如需释放游戏和游戏容器占用的空间，请在 NotProton 的“游戏容器”页面中删除它们。\n"
+"HoYoPlay 的游戏容器中包含它所安装的游戏。"
+
+#: install.sh
+msgid "NotProton isn't installed yet. Install it first, then run this again."
+msgstr "尚未安装 NotProton。请先安装它，然后重新运行。"
+
+#: install.sh
+msgid "couldn't tell which NotProton version is installed. Open NotProton once, then run this again."
+msgstr "无法确定已安装的 NotProton 版本。请先打开一次 NotProton，然后重新运行。"
+
+#: install.sh
+msgid "NotHoyo needs NotProton 1.3.0 or newer, and {1} is installed. Update NotProton, then run this again."
+msgstr "NotHoyo 需要 NotProton 1.3.0 或更高版本，而当前安装的是 {1}。请更新 NotProton，然后重新运行。"
+
+#: install.sh
+msgid "Downloading NotHoyo..."
+msgstr "正在下载 NotHoyo…"
+
+#: install.sh
+msgid "couldn't download NotHoyo"
+msgstr "无法下载 NotHoyo"
+
+#: install.sh
+msgid "the download doesn't look like a NotHoyo release"
+msgstr "下载的文件看起来不是 NotHoyo 的发布版本"
+
+#: install.sh
+msgid "Downloading the patch..."
+msgstr "正在下载补丁…"
+
+#: install.sh
+msgid "couldn't download the patch"
+msgstr "无法下载补丁"
+
+#: install.sh
+msgid "the patch download isn't the expected file, so nothing was changed"
+msgstr "下载的补丁与预期文件不符，因此没有做任何更改"
+
+#: install.sh
+msgid "NotHoyo {1} is installed."
+msgstr "NotHoyo {1} 已安装。"
+
+#: install.sh
+msgid ""
+"Some HoYoverse games need certain analytics servers blocked before they'll start.\n"
+"macOS will ask for your password."
+msgstr ""
+"部分 HoYoverse 游戏需要先屏蔽某些数据分析服务器才能启动。\n"
+"macOS 会要求你输入密码。"
+
+#: install.sh
+msgid "Block them now?"
+msgstr "现在屏蔽它们吗？"
+
+#: install.sh
+msgid "Blocked."
+msgstr "已屏蔽。"
+
+#: install.sh
+msgid "Not blocked. The games that need it will ask again when they start."
+msgstr "未屏蔽。需要屏蔽的游戏会在启动时再次询问。"
+
+#: install.sh
+msgid "Couldn't find your Steam account, so HoYoPlay wasn't added to Steam."
+msgstr "找不到你的 Steam 账户，因此没有将 HoYoPlay 添加到 Steam。"
+
+#: install.sh
+msgid "Install HoYoPlay for mainland China (米哈游启动器)? Say no for the global version."
+msgstr "安装中国大陆版 HoYoPlay（米哈游启动器）吗？选择“否”将安装国际版。"
+
+#: install.sh
+msgid "You already have a {1} shortcut, so it's kept. Checking HoYoPlay and your games..."
+msgstr "你已有 {1} 的快捷方式，因此会保留它。正在检查 HoYoPlay 和你的游戏…"
+
+#: install.sh
+msgid ""
+"NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on\n"
+"and library artwork added. Skip this if you'd rather set it up yourself."
+msgstr ""
+"NotHoyo 还可以安装 HoYoPlay 并将其添加到 Steam，同时启用 NotHoyo 并添加游戏库封面图。\n"
+"如果你想自己设置，可以跳过这一步。"
+
+#: install.sh
+msgid "Set up {1} in Steam?"
+msgstr "在 Steam 中设置 {1} 吗？"
+
+#: install.sh
+msgid "NotProton's Steam Play tool isn't in {1}. Open NotProton once, then run this again."
+msgstr "{1} 中找不到 NotProton 的 Steam Play 兼容工具。请先打开一次 NotProton，然后重新运行。"
+
+#: install.sh
+msgid "HoYoPlay is installed in {1}."
+msgstr "HoYoPlay 已安装在 {1}。"
+
+#: install.sh
+msgid "Reinstall HoYoPlay anyway? This can fix it if it's misbehaving."
+msgstr "仍要重新安装 HoYoPlay 吗？如果它运行异常，这样做可能会修复问题。"
+
+#: install.sh
+msgid "Your {1} shortcut is in Steam, but HoYoPlay itself isn't installed any more."
+msgstr "你的 {1} 快捷方式仍在 Steam 中，但 HoYoPlay 本身已不再安装。"
+
+#: install.sh
+msgid "Install HoYoPlay again?"
+msgstr "重新安装 HoYoPlay 吗？"
+
+#: install.sh
+msgid "Downloading HoYoPlay..."
+msgstr "正在下载 HoYoPlay…"
+
+#: install.sh
+msgid "couldn't download HoYoPlay"
+msgstr "无法下载 HoYoPlay"
+
+#: install.sh
+msgid ""
+"Starting HoYoPlay's installer. Its window can take a minute or two to appear while\n"
+"everything is set up, so leave this running.\n"
+"When it opens, proceed with installation. Once it's done,\n"
+"HoYoPlay will close by itself. From now on, you'll launch it from Steam."
+msgstr ""
+"正在启动 HoYoPlay 的安装程序。准备过程中，其窗口可能需要一两分钟才会出现，\n"
+"请保持此窗口运行。\n"
+"窗口打开后，请继续完成安装。安装完成后，\n"
+"HoYoPlay 会自动关闭。今后请从 Steam 启动它。"
+
+#: install.sh
+msgid "HoYoPlay didn't finish installing. Run this again to retry."
+msgstr "HoYoPlay 未能完成安装。请重新运行以重试。"
+
+#: install.sh
+msgid "HoYoPlay is installed."
+msgstr "HoYoPlay 已安装。"
+
+#: install.sh
+msgid "Your games are already in Steam, so nothing needs changing."
+msgstr "你的游戏已在 Steam 中，无需任何更改。"
+
+#: install.sh
+msgid "Steam needs to close to update your library. Close it now?"
+msgstr "需要关闭 Steam 才能更新你的游戏库。现在关闭吗？"
+
+#: install.sh
+msgid "Steam is still open. Run this again when it's closed."
+msgstr "Steam 仍在运行。请在关闭 Steam 后重新运行。"
+
+#: install.sh
+msgid "couldn't add {1} to Steam"
+msgstr "无法将 {1} 添加到 Steam"
+
+#: install.sh tools/nothoyo
+msgid "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam."
+msgstr "无法将 {1} 设为使用 {2}。请在 Steam 中的“属性 > 兼容性”里选择它。"
+
+#: install.sh tools/nothoyo
+msgid "{1} is in your Steam library, with NotHoyo turned on."
+msgstr "{1} 已添加到你的 Steam 游戏库，并已启用 NotHoyo。"
+
+#: install.sh
+msgid "Your {1} shortcut now points to {2}."
+msgstr "你的 {1} 快捷方式现在指向 {2}。"
+
+#: install.sh
+msgid "Couldn't reset the shortcuts."
+msgstr "无法重置快捷方式。"
+
+#: install.sh
+msgid "Couldn't add the games to Steam."
+msgstr "无法将游戏添加到 Steam。"
+
+#: tools/nothoyo
+msgid "No Rosetta 2 version of {1} is installed."
+msgstr "未安装 {1} 的 Rosetta 2 版本。"
+
+#: tools/nothoyo
+msgid "NotHoyo needs to block a few HoYoverse analytics servers so its games can run safely."
+msgstr "NotHoyo 需要屏蔽几个 HoYoverse 数据分析服务器，以便其游戏安全运行。"
+
+#: tools/nothoyo
+msgid "NotHoyo wants to stop blocking HoYoverse's analytics servers."
+msgstr "NotHoyo 想要停止屏蔽 HoYoverse 的数据分析服务器。"
+
+#: tools/nothoyo
+msgid "Saved {1}"
+msgstr "已保存 {1}"
+
+#: tools/nothoyo
+msgid "Unknown game"
+msgstr "未知游戏"
+
+#: tools/nothoyo
+msgid "never"
+msgstr "从未"
+
+#: tools/nothoyo
+msgid "NotHoyo's prefixes, in {1}:"
+msgstr "NotHoyo 的游戏容器，位于 {1}："
+
+#: tools/nothoyo
+msgid "last used {1}, in Steam"
+msgstr "上次使用：{1}，已在 Steam 中"
+
+#: tools/nothoyo
+msgid "last used {1}, no shortcut uses it any more"
+msgstr "上次使用：{1}，已没有快捷方式使用它"
+
+#: tools/nothoyo
+msgid "last used {1}, Steam's shortcuts couldn't be read"
+msgstr "上次使用：{1}，无法读取 Steam 的快捷方式"
+
+#: tools/nothoyo
+msgid "It holds the games HoYoPlay installed ({1})."
+msgstr "其中包含 HoYoPlay 安装的游戏（{1}）。"
+
+#: tools/nothoyo
+msgid "NotHoyo has no prefixes."
+msgstr "NotHoyo 没有任何游戏容器。"
+
+#: tools/nothoyo
+msgid ""
+"To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also deletes the\n"
+"games installed inside it."
+msgstr ""
+"如需删除，请使用 NotProton 的“游戏容器”页面。删除 HoYoPlay 的游戏容器\n"
+"也会删除安装在其中的游戏。"
+
+#: tools/nothoyo
+msgid "Updated to {1}."
+msgstr "已更新到 {1}。"
+
+#: tools/nothoyo
+msgid "There's no Rosetta 2 version of {1}, so {2} uses it as it is."
+msgstr "{1} 没有 Rosetta 2 版本，因此 {2} 将直接使用它。"
+
+#: tools/nothoyo
+msgid "Steam's shortcuts file in {1} can't be read, so nothing was changed."
+msgstr "无法读取 {1} 中的 Steam 快捷方式文件，因此没有做任何更改。"
+
+#: tools/nothoyo
+msgid "HoYoPlay isn't in Steam yet."
+msgstr "HoYoPlay 尚未添加到 Steam。"
+
+#: tools/nothoyo
+msgid "Steam's shortcuts file can't be read, so nothing was changed."
+msgstr "无法读取 Steam 的快捷方式文件，因此没有做任何更改。"
+
+#: tools/nothoyo
+msgid "{1} moved to {2}, and its shortcut followed."
+msgstr "{1} 已移动到 {2}，其快捷方式也已随之更新。"
+
+#: tools/nothoyo
+msgid "Couldn't download the artwork, so {1} has Steam's default look."
+msgstr "无法下载封面图，因此 {1} 将使用 Steam 的默认外观。"
+
+#: tools/nothoyo
+msgid "Removed a game from Steam that HoYoPlay no longer has."
+msgstr "已从 Steam 中移除 HoYoPlay 已不再拥有的游戏。"
+
+#: tools/nothoyo
+msgid "Couldn't add {1} to Steam."
+msgstr "无法将 {1} 添加到 Steam。"
+
+#: tools/nothoyo
+msgid "{1}'s tool isn't installed anymore, so it now uses {2}."
+msgstr "{1} 的兼容工具已不再安装，因此现在改用 {2}。"
+
+#: tools/nothoyo
+msgid "Couldn't reset {1}."
+msgstr "无法重置 {1}。"
+
+#: tools/nothoyo
+msgid "{1} is back to NotHoyo's defaults."
+msgstr "{1} 已恢复为 NotHoyo 的默认设置。"
+
+#: tools/nothoyo
+msgid "Steam is open, so nothing was changed."
+msgstr "Steam 正在运行，因此没有做任何更改。"
+
+#: tools/nothoyo
+msgid ""
+"NotHoyo {1} is available. You have {2}.\n"
+"\n"
+"{3}"
+msgstr ""
+"NotHoyo {1} 现已推出。你当前的版本是 {2}。\n"
+"\n"
+"{3}"
+
+#: tools/nothoyo
+msgid "Skip This Version"
+msgstr "跳过此版本"
+
+#: tools/nothoyo
+msgid "Later"
+msgstr "稍后"
+
+#: tools/nothoyo
+msgid "Update"
+msgstr "更新"
+
+#: tools/nothoyo
+msgid "NotHoyo couldn't update, so it's still {1}. Try again later, or run the installer again."
+msgstr "NotHoyo 未能更新，仍是 {1}。请稍后重试，或重新运行安装程序。"
+
+#: tools/nothoyo
+msgid "Steam didn't close, so nothing was changed."
+msgstr "Steam 没有关闭，因此没有做任何更改。"
+
+#: tools/nothoyo
+msgid "Zenless Zone Zero couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11."
+msgstr "无法将绝区零切换到 Rosetta 2 和 D3DMetal，因此它将以 DX11 启动。"
+
+#: tools/nothoyo
+msgid ""
+"A few HoYoverse analytics servers should be blocked while you play.\n"
+"\n"
+"NotHoyo can block them for you. macOS will ask for your password."
+msgstr ""
+"游戏运行期间，应屏蔽几个 HoYoverse 数据分析服务器。\n"
+"\n"
+"NotHoyo 可以帮你屏蔽它们。macOS 会要求你输入密码。"
+
+#: tools/nothoyo
+msgid "Not Now"
+msgstr "暂不"
+
+#: src/launcher/main.c tools/nothoyo
+msgid "Block Them"
+msgstr "屏蔽"
+
+#: tools/nothoyo
+msgid "OK"
+msgstr "好"
+
+#: src/launcher/main.c
+msgid "Couldn't start {1} (error {2})."
+msgstr "无法启动 {1}（错误 {2}）。"
+
+#: src/launcher/main.c
+msgid "Zenless Zone Zero couldn't be switched to DX12."
+msgstr "无法将绝区零切换到 DX12。"
+
+#: src/launcher/main.c
+msgid ""
+"Couldn't tell which version of {1} is installed, so it wasn't started.\n"
+"\n"
+"Open HoYoPlay and check the game is fully installed and up to date."
+msgstr ""
+"无法确定已安装的 {1} 版本，因此没有启动它。\n"
+"\n"
+"请打开 HoYoPlay，确认游戏已完整安装并为最新版本。"
+
+#: src/launcher/main.c
+msgid ""
+"{1} {2} is older than NotHoyo supports ({3} or newer), so it wasn't started.\n"
+"\n"
+"Update it in HoYoPlay."
+msgstr ""
+"{1} {2} 低于 NotHoyo 支持的版本（需要 {3} 或更高版本），因此没有启动它。\n"
+"\n"
+"请在 HoYoPlay 中更新它。"
+
+#: src/launcher/main.c
+msgid ""
+"{1} is missing, so {2} wasn't started.\n"
+"\n"
+"Run NotHoyo's installer again to fix this."
+msgstr ""
+"缺少 {1}，因此没有启动 {2}。\n"
+"\n"
+"请重新运行 NotHoyo 的安装程序来修复此问题。"
+
+#: src/launcher/main.c
+msgid "The analytics servers couldn't be blocked, so {1} wasn't started."
+msgstr "无法屏蔽数据分析服务器，因此没有启动 {1}。"
+
+#: src/launcher/main.c
+msgid "Couldn't start the patcher (error {1})."
+msgstr "无法启动补丁程序（错误 {1}）。"
+
+#: src/launcher/main.c
+msgid "The patcher couldn't start {1} (exit code {2})."
+msgstr "补丁程序无法启动 {1}（退出代码 {2}）。"
+
+#: src/launcher/main.c
+msgid ""
+"{1} is missing, so HoYoPlay wasn't started.\n"
+"\n"
+"Run NotHoyo's installer again to fix this."
+msgstr ""
+"缺少 {1}，因此没有启动 HoYoPlay。\n"
+"\n"
+"请重新运行 NotHoyo 的安装程序来修复此问题。"
+
+#: src/launcher/main.c
+msgid "Couldn't start HoYoPlay (error {1})."
+msgstr "无法启动 HoYoPlay（错误 {1}）。"
+
+#: src/launcher/main.c
+msgid ""
+"HoYoPlay started without NotHoyo's hook, so NotHoyo closed it. Without the hook, Start Game would launch games unpatched.\n"
+"\n"
+"Update NotProton, then run NotHoyo's installer again."
+msgstr ""
+"HoYoPlay 启动时没有加载 NotHoyo 的钩子，因此 NotHoyo 已将其关闭。没有钩子，“开始游戏”会在未打补丁的情况下启动游戏。\n"
+"\n"
+"请更新 NotProton，然后重新运行 NotHoyo 的安装程序。"
+
+#: src/launcher/main.c
+msgid "{1} couldn't be added to Steam."
+msgstr "无法将 {1} 添加到 Steam。"
+
+#: src/launcher/main.c
+msgid "Nothing to launch. nothoyo.exe expects a game exe."
+msgstr "没有可启动的内容。nothoyo.exe 需要一个游戏 exe。"
+
+#: src/launcher/main.c
+msgid "Couldn't make sense of the path {1}."
+msgstr "无法识别路径 {1}。"
+
+#: src/launcher/main.c
+msgid ""
+"Couldn't find {1} installed.\n"
+"\n"
+"Open HoYoPlay and check it's installed there."
+msgstr ""
+"找不到已安装的 {1}。\n"
+"\n"
+"请打开 HoYoPlay，确认它已在其中安装。"
+
+#: src/launcher/main.c
+msgid ""
+"Launch with DX12 is ticked, but Zenless Zone Zero's Steam shortcut can't run DX12. It needs Rosetta 2 and D3DMetal.\n"
+"\n"
+"NotHoyo can switch it, which restarts Steam."
+msgstr ""
+"已勾选“以 DX12 启动”，但绝区零的 Steam 快捷方式无法运行 DX12，它需要 Rosetta 2 和 D3DMetal。\n"
+"\n"
+"NotHoyo 可以为你切换，这会重新启动 Steam。"
+
+#: src/launcher/main.c
+msgid "Cancel"
+msgstr "取消"
+
+#: src/launcher/main.c
+msgid "Play in DX11"
+msgstr "以 DX11 游玩"
+
+#: src/launcher/main.c
+msgid "Switch and Play"
+msgstr "切换并游玩"
+
+#: src/launcher/main.c
+msgid ""
+"A few HoYoverse analytics servers need to be blocked before the game can run safely.\n"
+"\n"
+"NotHoyo can block them for you. macOS will ask for your password."
+msgstr ""
+"需要先屏蔽几个 HoYoverse 数据分析服务器，游戏才能安全运行。\n"
+"\n"
+"NotHoyo 可以帮你屏蔽它们。macOS 会要求你输入密码。"
+
+#: src/launcher/main.c
+msgid ""
+"{1} isn't in your Steam library yet.\n"
+"\n"
+"NotHoyo can add it now, which restarts Steam, and then start it or leave it for later."
+msgstr ""
+"{1} 尚未加入你的 Steam 游戏库。\n"
+"\n"
+"NotHoyo 现在可以添加它（这会重新启动 Steam），然后立即启动或留待以后。"
+
+#: src/launcher/main.c
+msgid "Add to Steam"
+msgstr "添加到 Steam"
+
+#: src/launcher/main.c
+msgid "Add and Play"
+msgstr "添加并游玩"

@@ -85,6 +85,7 @@ dist: all
 	cp $(BUILD)/libgstnothoyo.dylib "$(DIST)/plugins/nothoyo/gstreamer/"
 	mkdir -p "$(DIST)/plugins/translations"
 	cp -R plugin/translations/nothoyo "$(DIST)/plugins/translations/"
+	rm "$(DIST)/plugins/translations/nothoyo/nothoyo.pot"
 	cp plugin/nothoyo.conf "$(DIST)/plugins/"
 	cp install.sh "$(DIST)/"
 	cd $(BUILD)/dist && ditto -c -k --norsrc --noextattr --keepParent NotHoyo NotHoyo.zip
@@ -102,6 +103,9 @@ install: dist
 	     "$(PATCH_DIR)"/LICENSE.txt "$(DEV)/plugins/nothoyo/patch/"; \
 	fi
 	sh "$(DEV)/install.sh" --plugin-only
+
+pot:
+	perl tools/pot . > plugin/translations/nothoyo/nothoyo.pot
 
 uninstall:
 	rm -rf "$(INSTALL_DIR)" "$(PLUGINS)/nothoyo.conf" "$(PLUGINS)/translations/nothoyo"
@@ -146,6 +150,7 @@ help:
 	@echo "make                build everything into build/"
 	@echo "make install        build and install into NotProton (PATCH_DIR=<folder> for a local patcher)"
 	@echo "make uninstall      remove the installed plugin"
+	@echo "make pot            update the template for translating NotHoyo's own words"
 	@echo "make test           the tests that need only this Mac (NOTPROTON_SRC=<checkout> for conf.sh)"
 	@echo "make test-wine      the tests under Wine, with NotProton's runner (RUNNER=<CrossOver folder>)"
 	@echo "make test-cn        install the real China HoYoPlay under Wine; needs a click (SETUP=<exe>)"
@@ -153,4 +158,4 @@ help:
 	@echo "make check-tools    say which build tools are missing; brew bundle installs them"
 	@echo "make clean          remove build/"
 
-.PHONY: all check-tools dist install uninstall clean help test test-wine test-cn
+.PHONY: all check-tools dist install pot uninstall clean help test test-wine test-cn

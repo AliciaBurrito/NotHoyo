@@ -22,17 +22,25 @@ static BOOL dry_run(void) {
     return GetEnvironmentVariableW(L"NOTHOYO_DRY_RUN", value, 2) > 0;
 }
 
-static int fail(const wchar_t *fmt, ...) {
-    wchar_t msg[1024];
+#define fail(...) fail_with(__VA_ARGS__, NULL)
+static int fail_with(const wchar_t *message, ...) {
+    const wchar_t *values[5] = { NULL };
     va_list ap;
-    va_start(ap, fmt);
-    _vsnwprintf(msg, 1024, fmt, ap);
+    va_start(ap, message);
+    for (int i = 0; i < 4 && (values[i] = va_arg(ap, const wchar_t *)); i++) {}
     va_end(ap);
-    msg[1023] = 0;
 
+    wchar_t msg[1024];
+    unix_fill(msg, 1024, message, values);
     log_msg("refusing to launch: %ls", msg);
-    if (!dry_run()) unix_dialog(g_self_dir, msg, "stop", NULL, NULL, NULL);
+    if (!dry_run()) unix_dialog(g_self_dir, "stop", message, values, NULL, NULL, NULL);
     return 1;
+}
+
+static const wchar_t *number(DWORD n) {
+    static wchar_t s[16];
+    _snwprintf(s, 16, L"%lu", n);
+    return s;
 }
 
 static BOOL find_other_self(DWORD pid, const wchar_t *image, void *ctx) {
@@ -72,16 +80,16 @@ static int run_plain(const wchar_t *exe, const wchar_t *args) {
     _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" %ls", exe, args);
 
     HANDLE p = proc_start(cmd, dir, 0);
-    if (!p) return fail(L"Couldn't start %ls (error %lu).", exe, GetLastError());
+    if (!p) return fail(L"Couldn't start {1} (error {2}).", exe, number(GetLastError()));
     return wait_and_exit(p);
 }
 
 // Launch with DX12 is ticked, but ZZZ's own shortcut can't run it. -1 carries on in DX11.
 static int offer_dx12(const wchar_t *exe) {
     if (unix_nothoyo(g_self_dir, "dx12", "ready", exe)) return -1;
-    int pick = unix_dialog(g_self_dir, L"Launch with DX12 is ticked, but Zenless Zone Zero's Steam shortcut "
-                           L"can't run DX12. It needs Rosetta 2 and D3DMetal.\n\nNotHoyo can switch it, "
-                           L"which restarts Steam.", "note", "Cancel", "Play in DX11", "Switch and Play");
+    int pick = unix_dialog(g_self_dir, "note", L"Launch with DX12 is ticked, but Zenless Zone Zero's Steam "
+                           L"shortcut can't run DX12. It needs Rosetta 2 and D3DMetal.\n\nNotHoyo can switch "
+                           L"it, which restarts Steam.", NULL, "Cancel", "Play in DX11", "Switch and Play");
     if (pick == 2) {
         unix_nothoyo(g_self_dir, "dx12", "dx11", NULL);
         return -1;
@@ -142,12 +150,16 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
     char version[64];
     if (game->min_version) {
         if (!game_version(exe, version, sizeof(version)))
-            return fail(L"Couldn't tell which version of %ls is installed, so it wasn't started.\n\n"
+            return fail(L"Couldn't tell which version of {1} is installed, so it wasn't started.\n\n"
                         L"Open HoYoPlay and check the game is fully installed and up to date.", game->name);
         log_msg("%ls version is %s, need %s or newer", game->name, version, game->min_version);
-        if (version_compare(version, game->min_version) < 0)
-            return fail(L"%ls %hs is older than NotHoyo supports (%hs or newer), so it wasn't started.\n\n"
-                        L"Update it in HoYoPlay.", game->name, version, game->min_version);
+        if (version_compare(version, game->min_version) < 0) {
+            wchar_t have[64], need[64];
+            _snwprintf(have, 64, L"%hs", version);
+            _snwprintf(need, 64, L"%hs", game->min_version);
+            return fail(L"{1} {2} is older than NotHoyo supports ({3} or newer), so it wasn't started.\n\n"
+                        L"Update it in HoYoPlay.", game->name, have, need);
+        }
     }
 
     _snwprintf(patcher, MAX_PATH, L"%ls\\patch\\jadeite.exe", g_self_dir);
@@ -157,7 +169,7 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
         wchar_t f[MAX_PATH];
         _snwprintf(f, MAX_PATH, L"%ls\\%ls", dir, needed[i]);
         if (!path_is_file(f))
-            return fail(L"%ls is missing, so %ls wasn't started.\n\nRun NotHoyo's installer again to fix this.",
+            return fail(L"{1} is missing, so {2} wasn't started.\n\nRun NotHoyo's installer again to fix this.",
                         f, game->name);
     }
 
@@ -172,23 +184,23 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
 
     // The analytics servers are blocked in the Mac's /etc/hosts, which `nothoyo hosts` looks after.
     if (!unix_nothoyo(g_self_dir, "hosts", "check", NULL)) {
-        int block = unix_dialog(g_self_dir, L"A few HoYoverse analytics servers need to be blocked "
+        int block = unix_dialog(g_self_dir, "note", L"A few HoYoverse analytics servers need to be blocked "
                                 L"before the game can run safely.\n\nNotHoyo can block them for you. "
-                                L"macOS will ask for your password.", "note", "Cancel", "Block Them", NULL);
+                                L"macOS will ask for your password.", NULL, "Cancel", "Block Them", NULL);
         // Cancel was the player's choice, so there's nothing more to tell them.
         if (block != 2) {
             log_msg("the analytics servers weren't blocked, so %ls wasn't started", game->name);
             return 1;
         }
         if (!unix_nothoyo(g_self_dir, "hosts", "block", NULL))
-            return fail(L"The analytics servers couldn't be blocked, so %ls wasn't started.", game->name);
+            return fail(L"The analytics servers couldn't be blocked, so {1} wasn't started.", game->name);
     }
 
     fps_apply();
 
     // The patcher is a console program, so keep Wine from opening a console window for it.
     HANDLE p = proc_start(cmd, dir, CREATE_NO_WINDOW);
-    if (!p) return fail(L"Couldn't start the patcher (error %lu).", GetLastError());
+    if (!p) return fail(L"Couldn't start the patcher (error {1}).", number(GetLastError()));
 
     // The patcher only lives long enough to hand the game off.
     DWORD code = 0;
@@ -196,7 +208,7 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
     GetExitCodeProcess(p, &code);
     CloseHandle(p);
     if (code != 0 && code != STILL_ACTIVE)
-        return fail(L"The patcher couldn't start %ls (exit code %lu).", game->name, code);
+        return fail(L"The patcher couldn't start {1} (exit code {2}).", game->name, number(code));
 
     proc_wait_for_image(exe, 60000);
     update("offer");
@@ -270,7 +282,7 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     _snwprintf(dll, MAX_PATH, L"%ls\\nothoyo_hook.dll", g_self_dir);
     // Without the hook, Start Game would launch the game unpatched. Don't let that happen.
     if (!path_is_file(dll))
-        return fail(L"%ls is missing, so HoYoPlay wasn't started.\n\nRun NotHoyo's installer again to fix this.", dll);
+        return fail(L"{1} is missing, so HoYoPlay wasn't started.\n\nRun NotHoyo's installer again to fix this.", dll);
 
     log_msg("HoYoPlay at %ls", root);
     // The hook in HoYoPlay sends games back through us, so tell it where we are.
@@ -278,7 +290,7 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     game_dir_of(exe, dir);
     _snwprintf(cmd, CMDLINE_MAX, L"\"%ls\" %ls", exe, args);
     HANDLE p = proc_start(cmd, dir, 0);
-    if (!p) return fail(L"Couldn't start HoYoPlay (error %lu).", GetLastError());
+    if (!p) return fail(L"Couldn't start HoYoPlay (error {1}).", number(GetLastError()));
 
     // launcher.exe hands off to HYP.exe and leaves, so the tree is what we wait on.
     watch_ctx w = { .root = root };
@@ -312,13 +324,13 @@ static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *ro
     }
     if (!unix_nothoyo(g_self_dir, "open", NULL, exe)) {
         // Installed since NotHoyo last added shortcuts. Steam only takes new ones while closed.
-        wchar_t msg[512];
-        _snwprintf(msg, 512, L"%ls isn't in your Steam library yet.\n\nNotHoyo can add it now, which "
-                             L"restarts Steam, and then start it or leave it for later.", game->name);
-        int pick = unix_dialog(g_self_dir, msg, "note", "Cancel", "Add to Steam", "Add and Play");
+        const wchar_t *name[] = { game->name, NULL };
+        int pick = unix_dialog(g_self_dir, "note", L"{1} isn't in your Steam library yet.\n\nNotHoyo can add it "
+                               L"now, which restarts Steam, and then start it or leave it for later.", name,
+                               "Cancel", "Add to Steam", "Add and Play");
         if (pick < 2) return 1;
         if (!unix_nothoyo(g_self_dir, "sync", pick == 3 ? "now" : "add", exe))
-            return fail(L"%ls couldn't be added to Steam.", game->name);
+            return fail(L"{1} couldn't be added to Steam.", game->name);
         log_msg("adding %ls to Steam, which restarts it", game->name);
         return 0;
     }
@@ -355,7 +367,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
 
     if (wcscmp(raw, L"--nothoyo-dx12-gpus") == 0) return dx12_gpus();
     if (!raw[0]) return fail(L"Nothing to launch. nothoyo.exe expects a game exe.");
-    if (!path_to_dos(raw, exe, MAX_PATH)) return fail(L"Couldn't make sense of the path %ls.", raw);
+    if (!path_to_dos(raw, exe, MAX_PATH)) return fail(L"Couldn't make sense of the path {1}.", raw);
     log_msg("asked to launch %ls", exe);
     update("check");
 
@@ -374,7 +386,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
             game = game_find_installed(root, biz, exe, MAX_PATH);
         if (!game) {
             const game_info *known = game_from_biz(biz);
-            return fail(L"Couldn't find %ls installed.\n\nOpen HoYoPlay and check it's installed there.",
+            return fail(L"Couldn't find {1} installed.\n\nOpen HoYoPlay and check it's installed there.",
                         known ? known->name : biz);
         }
 

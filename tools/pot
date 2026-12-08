@@ -1,0 +1,99 @@
+#!/usr/bin/perl
+# Prints the template for translating NotHoyo's own words. `make pot` updates the copy.
+
+use strict;
+use warnings;
+
+my $root = shift // '.';
+my (@order, %files);
+
+sub add {
+    my ($msg, $file) = @_;
+    return if $msg eq '';
+    push @order, $msg unless $files{$msg};
+    $files{$msg}{$file} = 1;
+}
+
+sub slurp {
+    open my $f, '<:encoding(UTF-8)', "$root/$_[0]" or die "tools/pot: can't read $_[0]: $!\n";
+    local $/;
+    return <$f>;
+}
+
+# A quoted shell string, or undef if it has a variable in it.
+sub sh_string {
+    my $s = shift;
+    return $1 if $s =~ /^'(.*)'$/s;
+    $s =~ s/^"(.*)"$/$1/s;
+    return undef if $s =~ /(?<!\\)\$/;
+    $s =~ s/\\([\\"\$`])/$1/g;
+    return $s;
+}
+
+# Adjacent C string literals, joined.
+sub c_string {
+    my $s = '';
+    for my $part ($_[0] =~ /"((?:[^"\\]|\\.)*)"/g) {
+        $part =~ s/\\(.)/$1 eq 'n' ? "\n" : $1 eq 't' ? "\t" : $1/ge;
+        $s .= $part;
+    }
+    return $s;
+}
+
+my $str = q{(?:"(?:[^"\\\\]|\\\\.)*"|'[^']*')};
+
+for my $file ('install.sh', 'tools/nothoyo') {
+    my $src = slurp($file);
+    # say, die, ask and the rest take the message first.
+    while ($src =~ /\b(?:say|die|ask|ask_no|close_steam|text)\s+($str)/g) {
+        my $msg = sh_string($1);
+        add($msg, $file) if defined $msg;
+    }
+    # dialog <kind> <message> [value ...] -- [button ...]
+    while ($src =~ /\bdialog\s+(?:stop|caution|note)\s+($str)([^\n]*)/g) {
+        my ($msg, $rest) = (sh_string($1), $2);
+        add($msg, $file) if defined $msg;
+        next unless $rest =~ /\s--\s(.*)/;
+        for my $button ($1 =~ /($str)/g) {
+            my $b = sh_string($button);
+            add($b, $file) if defined $b;
+        }
+    }
+}
+# OK, the default button of a dialog.
+add('OK', 'tools/nothoyo');
+
+my $c = slurp('src/launcher/main.c');
+my $wide = q{L"(?:[^"\\\\]|\\\\.)*"};
+while ($c =~ /\bfail\s*\(\s*((?:$wide\s*)+)/g) {
+    add(c_string($1), 'src/launcher/main.c');
+}
+while ($c =~ /\bunix_dialog\s*\(\s*\w+\s*,\s*"\w+"\s*,\s*((?:$wide\s*)+),\s*\w+\s*,([^;]*)\)\s*;/g) {
+    my $buttons = $2;
+    add(c_string($1), 'src/launcher/main.c');
+    add(c_string($_), 'src/launcher/main.c') for $buttons =~ /("(?:[^"\\]|\\.)*")/g;
+}
+
+sub po_string {
+    my $s = shift;
+    $s =~ s/([\\"])/\\$1/g;
+    $s =~ s/\t/\\t/g;
+    return "\"$s\"" unless $s =~ /\n./;
+    # One line each, as gettext writes them.
+    my @lines = $s =~ /([^\n]*\n|[^\n]+$)/g;
+    s/\n/\\n/ for @lines;
+    return join "\n", '""', map { "\"$_\"" } @lines;
+}
+
+binmode STDOUT, ':encoding(UTF-8)';
+print <<'HEAD';
+# NotHoyo's own words. To translate them, copy this to your language's .po, like fr.po or
+# pt-BR.po, and fill in each msgstr. Empty ones stay English.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+HEAD
+for my $msg (@order) {
+    $msg =~ s/\n$//;
+    printf "\n#: %s\nmsgid %s\nmsgstr \"\"\n", join(' ', sort keys %{$files{$msg}}), po_string($msg);
+}

@@ -8,7 +8,8 @@
 #   nothoyo open <game exe>                    starts a game from its own Steam shortcut
 #   nothoyo update check|offer                 newer NotHoyo releases
 #   nothoyo hosts check|block|unblock          the analytics servers in /etc/hosts
-#   nothoyo dialog <message> <stop|caution|note> [button ...]
+#   nothoyo text <message> [value ...]         NotHoyo's words in the Mac's language
+#   nothoyo dialog <stop|caution|note> <message> [value ...] [-- button ...]
 #   nothoyo dx12 on|off|get|dx11|ready|untick  Zenless Zone Zero's DX12 choice
 #   nothoyo logs                               every NotHoyo log in a zip on the Desktop
 #   nothoyo prefixes                           NotHoyo's prefixes, and which are unused
@@ -43,18 +44,125 @@ detach() {
 }
 
 
-# --- dialog -------------------------------------------------------------------------------
-#
-# A macOS dialog, with NotProton's icon when NotProton.app is where it's usually installed. It
-# only looks for the icon file, so NotProton itself is never opened. Buttons go left to right,
-# the last is the default, and one named Cancel cancels. With none there's just OK. Prints the
-# button picked and returns 10 plus its place, so 11 for the first, or 1 when cancelled.
+# --- text ---------------------------------------------------------------------------------
+# NotHoyo's own words in the Mac's language, from the .po files. {1} and so on come from the values,
+# which end at --.
 
-dialog() {
-  msg=$1
-  kind=$2
-  shift 2
+# The .po for the first of the Mac's languages that has one.
+po_file() {
+  dir=${NOTHOYO_TRANSLATIONS:-$here/../translations/nothoyo}
+  [ -d "$dir" ] || return 0
+  langs=${NOTHOYO_LANGUAGES-$(defaults read -g AppleLanguages 2> /dev/null | tr -d ' "(),')}
+  name=$(ls "$dir" | LANGS="$langs" /usr/bin/awk '
+    /\.po$/ { t = tolower(substr($0, 1, length($0) - 3)); gsub(/_/, "-", t); have[t] = $0 }
+    END {
+      n = split(tolower(ENVIRON["LANGS"]), langs, /[ \t\n]+/)
+      for (i = 1; i <= n; i++) {
+        t = langs[i]
+        gsub(/_/, "-", t)
+        if (t == "") continue
+        # Chinese only matches within the same script.
+        if (t == "zh") t = "zh-hans"
+        else if (t ~ /^zh-(cn|sg)(-|$)/) t = "zh-hans-" substr(t, 4)
+        else if (t ~ /^zh-(tw|hk|mo)(-|$)/) t = "zh-hant-" substr(t, 4)
+        # English is the original, so it ends the search.
+        if (t ~ /^en(-|$)/) exit
+        # Then shorter forms of the tag, down to the language, or to the script for Chinese.
+        while (1) {
+          if (t in have) { print have[t]; exit }
+          if (t == "nb" && ("no" in have)) { print have["no"]; exit }
+          if (t == "no" && ("nb" in have)) { print have["nb"]; exit }
+          if (t !~ /-/ || t ~ /^zh-han[st]$/) break
+          sub(/-[^-]*$/, "", t)
+        }
+      }
+    }')
+  [ -z "$name" ] || printf '%s\n' "$dir/$name"
+}
+
+text() {
+  [ -n "${po_found-}" ] || { po=$(po_file); po_found=1; }
+  PO="$po" /usr/bin/awk '
+    function unquote(s,   out, c, i) {
+      sub(/^[ \t]*"/, "", s)
+      sub(/"[ \t]*$/, "", s)
+      out = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\" && i < length(s)) {
+          c = substr(s, ++i, 1)
+          if (c == "n") c = "\n"
+          else if (c == "t") c = "\t"
+        }
+        out = out c
+      }
+      return out
+    }
+    # Fuzzy translations are unchecked, so they stay English.
+    function keep() {
+      if (part == "str") {
+        if (id != "" && str != "" && !fuzzy) tr[id] = str
+        fuzzy = 0
+      }
+      part = ""
+    }
+    BEGIN {
+      po = ENVIRON["PO"]
+      while (po != "" && (getline line < po) > 0) {
+        sub(/\r$/, "", line)
+        if (line ~ /^msgid /) { keep(); part = "id"; id = unquote(substr(line, 7)) }
+        else if (line ~ /^msgstr /) { part = "str"; str = unquote(substr(line, 8)) }
+        else if (line ~ /^[ \t]*"/) {
+          if (part == "id") id = id unquote(line)
+          else if (part == "str") str = str unquote(line)
+        } else {
+          keep()
+          if (line ~ /^#,.*fuzzy/) fuzzy = 1
+        }
+      }
+      keep()
+
+      msg = ARGV[1]
+      if (msg in tr) msg = tr[msg]
+      last = ARGC
+      for (i = 2; i < ARGC; i++) if (ARGV[i] == "--") { last = i; break }
+      # In one pass, so values are only filled in once.
+      out = ""
+      while (match(msg, /[{][0-9]+[}]/)) {
+        n = substr(msg, RSTART + 1, RLENGTH - 2) + 1
+        out = out substr(msg, 1, RSTART - 1) (n < last ? ARGV[n] : substr(msg, RSTART, RLENGTH))
+        msg = substr(msg, RSTART + RLENGTH)
+      }
+      print out msg
+      exit
+    }' "$@"
+}
+
+
+# --- dialog -------------------------------------------------------------------------------
+# A macOS dialog with NotProton's icon, never opening NotProton. The last button is the default. Prints
+# the button picked, in English, and returns 10 plus its place, or 1 when cancelled.
+
+dialog() (
+  kind=$1
+  shift
+  msg=$(text "$@")
+  while [ $# -gt 0 ]; do
+    a=$1
+    shift
+    [ "$a" != -- ] || break
+  done
   [ $# -gt 0 ] || set -- OK
+
+  # The translated buttons go after the English ones.
+  count=$#
+  cancel=0
+  i=0
+  for b; do
+    i=$((i + 1))
+    [ "$b" != Cancel ] || cancel=$i
+    set -- "$@" "$(text "$b")"
+  done
 
   icon=""
   for app in /Applications/NotProton.app "$HOME/Applications/NotProton.app"; do
@@ -64,12 +172,13 @@ dialog() {
     fi
   done
 
-  picked=$(/usr/bin/osascript - "$msg" "$kind" "$icon" "$@" 2> /dev/null <<'EOF'
+  place=$(/usr/bin/osascript - "$msg" "$kind" "$icon" "$cancel" "$count" "$@" 2> /dev/null <<'EOF'
 on run argv
   set msg to item 1 of argv
   set dialogKind to item 2 of argv
   set iconPath to item 3 of argv
-  set btns to items 4 thru -1 of argv
+  set cancelPlace to (item 4 of argv) as integer
+  set btns to items (6 + (item 5 of argv)) thru -1 of argv
   if iconPath is not "" then
     set ic to (POSIX file iconPath) as alias
   else if dialogKind is "stop" then
@@ -79,26 +188,28 @@ on run argv
   else
     set ic to 1
   end if
-  if btns contains "Cancel" then
+  if cancelPlace > 0 then
     set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
-      cancel button "Cancel" with icon ic
+      cancel button (item cancelPlace of btns) with icon ic
   else
     set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
       with icon ic
   end if
-  return button returned of r
+  repeat with i from 1 to count of btns
+    if item i of btns is button returned of r then return i
+  end repeat
+  return 0
 end run
 EOF
   ) || return 1
 
-  printf '%s\n' "$picked"
-  place=11
-  for b in "$@"; do
-    [ "$b" = "$picked" ] && return "$place"
-    place=$((place + 1))
-  done
-  return 1
-}
+  case "$place" in
+    '' | *[!0-9]* | 0) return 1 ;;
+  esac
+  [ "$place" -le "$count" ] || return 1
+  eval "printf '%s\n' \"\${$place}\""
+  return $((10 + place))
+)
 
 
 # --- dx12 ---------------------------------------------------------------------------------
@@ -177,7 +288,7 @@ rosetta_of() {
 # Puts ZZZ's shortcut on Rosetta 2 and D3DMetal. Steam has to be closed.
 dx12_switch() {
   zzz_shortcut "$1" || return 1
-  tool=$(rosetta_of "$zzz_tool") || { echo "No Rosetta 2 version of $zzz_tool is installed." >&2; return 1; }
+  tool=$(rosetta_of "$zzz_tool") || { text "No Rosetta 2 version of {1} is installed." "$zzz_tool" >&2; return 1; }
   opts=$(printf '%s\n' "$zzz_opts" | sed -E 's/(^| )CX_GRAPHICS_BACKEND=[^ ]*//g; s/^ +//')
   "$helper" set-shortcut "$zzz_vdf" "$zzz_id" LaunchOptions "CX_GRAPHICS_BACKEND=d3dmetal $opts" \
     || return 1
@@ -277,7 +388,9 @@ as_admin() {
     /bin/sh -c "$(printf '%s' "$1" | sed 's/\\"/"/g')" >/dev/null 2>&1
     return
   fi
-  /usr/bin/osascript -e "do shell script \"$1\" with prompt \"$2\" with administrator privileges" \
+  # Translations can have quotes in them.
+  prompt=$(printf '%s' "$2" | sed 's/[\\"]/\\&/g')
+  /usr/bin/osascript -e "do shell script \"$1\" with prompt \"$prompt\" with administrator privileges" \
     >/dev/null 2>&1
 }
 
@@ -305,11 +418,11 @@ hosts_cmd() {
       lines="$lines echo '# NotHoyo end';"
       # A file without a final newline would join our first line onto its last.
       as_admin "$remove_ours && { test -z \\\"\$(/usr/bin/tail -c 1 $hosts_file)\\\" || echo; $lines } >> $hosts_file; $flush" \
-        "NotHoyo needs to block a few HoYoverse analytics servers so its games can run safely."
+        "$(text "NotHoyo needs to block a few HoYoverse analytics servers so its games can run safely.")"
       all_blocked ;;
     unblock)
       as_admin "$remove_ours; $flush" \
-        "NotHoyo wants to stop blocking HoYoverse's analytics servers."
+        "$(text "NotHoyo wants to stop blocking HoYoverse's analytics servers.")"
       ! grep -q '^# NotHoyo begin$' "$hosts_file" ;;
     *)
       echo "usage: nothoyo hosts check|block|unblock" >&2
@@ -360,7 +473,7 @@ logs_cmd() {
   zip="$HOME/Desktop/NotHoyo logs $(date '+%Y-%m-%d %H.%M').zip"
   (cd "$tmp" && ditto -c -k --norsrc --noextattr --keepParent "NotHoyo logs" "$zip") || { rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
-  echo "Saved $zip"
+  text "Saved {1}" "$zip"
   open -R "$zip" 2> /dev/null
   return 0
 }
@@ -404,31 +517,32 @@ prefixes_cmd() {
       exe=$(awk -F '\t' -v id="$id" '$1 == id { print $2; exit }' "$data_dir/prefixes" 2> /dev/null)
       [ -n "$exe" ] || exe=$(sed -n 's/^=== launching ([^)]*): .* \(\/.*\.exe\) ===$/\1/p' "$compat/$id/notproton-run.log" 2> /dev/null | tail -n 1)
     fi
-    game "$exe" 2> /dev/null || name="Unknown game"
+    game "$exe" 2> /dev/null || name=$(text "Unknown game")
     size=$(du -sh "$compat/$id" 2> /dev/null | cut -f1)
-    used=$(stat -f %Sm -t %Y-%m-%d "$compat/$id/notproton-run.log" 2> /dev/null || echo never)
-    [ "$found" = 1 ] || echo "NotHoyo's prefixes, in $compat:"
+    used=$(stat -f %Sm -t %Y-%m-%d "$compat/$id/notproton-run.log" 2> /dev/null || text "never")
+    [ "$found" = 1 ] || text "NotHoyo's prefixes, in {1}:" "$compat"
     found=1
     if [ "$in_steam" = 1 ]; then
-      status="in Steam"
+      status=$(text "last used {1}, in Steam" "$used")
     elif [ "$readable" = 1 ]; then
-      status="no shortcut uses it any more"
+      status=$(text "last used {1}, no shortcut uses it any more" "$used")
     else
-      status="Steam's shortcuts couldn't be read"
+      status=$(text "last used {1}, Steam's shortcuts couldn't be read" "$used")
     fi
-    printf '  %s  %s %6s  last used %s, %s\n' "$id" "$(pad "$name" 20)" "$size" "$used" "$status"
+    printf '  %s  %s %6s  %s\n' "$id" "$(pad "$name" 20)" "$size" "$status"
     case "$exe" in
       "$compat/$id/"*)
         [ "${exe##*/}" = launcher.exe ] && [ -d "$(dirname "$exe")/games" ] \
-          && echo "              It holds the games HoYoPlay installed ($(du -sh "$(dirname "$exe")/games" 2> /dev/null | cut -f1))." ;;
+          && printf '              %s\n' "$(text "It holds the games HoYoPlay installed ({1})." \
+               "$(du -sh "$(dirname "$exe")/games" 2> /dev/null | cut -f1)")" ;;
     esac
   done
   if [ "$found" = 0 ]; then
-    echo "NotHoyo has no prefixes."
+    text "NotHoyo has no prefixes."
     return 0
   fi
-  echo "To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also deletes the"
-  echo "games installed inside it."
+  text "To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also deletes the
+games installed inside it."
 }
 
 
@@ -485,11 +599,9 @@ update_ask() {
     echo "$NOTHOYO_UPDATE_ANSWER"
     return
   fi
-  msg="NotHoyo $1 is available. You have $2."
-  [ -z "$3" ] || msg="$msg
+  dialog note "NotHoyo {1} is available. You have {2}.
 
-$3"
-  dialog "$msg" note "Skip This Version" "Later" "Update"
+{3}" "$1" "$2" "$3" -- "Skip This Version" "Later" "Update"
 }
 
 update_cmd() {
@@ -529,9 +641,11 @@ update_cmd() {
                   > "$tmp/install.log" 2>&1; then
             rm -f "$state/available"
             [ -n "${NOTHOYO_UPDATE_ANSWER-}" ] \
-              || /usr/bin/osascript -e "display notification \"Updated to $version.\" with title \"NotHoyo\"" > /dev/null 2>&1
+              || /usr/bin/osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "NotHoyo"' \
+                   -e 'end run' "$(text "Updated to {1}." "$version")" > /dev/null 2>&1
           else
-            dialog "NotHoyo couldn't update, so it's still $current. Try again later, or run the installer again." caution > /dev/null
+            dialog caution "NotHoyo couldn't update, so it's still {1}. Try again later, or run the installer again." \
+              "$current" > /dev/null
           fi
           rm -rf "$tmp"
           ;;
@@ -690,7 +804,7 @@ game_tool() {
   fi
   [ -n "$1" ] || return 0
   rosetta_of "$1" && return
-  echo "There's no Rosetta 2 version of $1, so $name uses it as it is." >&2
+  text "There's no Rosetta 2 version of {1}, so {2} uses it as it is." "$1" "$name" >&2
   echo "$1"
 }
 
@@ -723,9 +837,9 @@ base_tool() {
 no_hoyoplay() {
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
     [ -f "$vdf" ] && ! "$helper" shortcuts "$vdf" > /dev/null 2>&1 \
-      && { echo "Steam's shortcuts file in $(dirname "$vdf") can't be read, so nothing was changed." >&2; return; }
+      && { text "Steam's shortcuts file in {1} can't be read, so nothing was changed." "$(dirname "$vdf")" >&2; return; }
   done
-  echo "HoYoPlay isn't in Steam yet." >&2
+  text "HoYoPlay isn't in Steam yet." >&2
 }
 
 # The Steam user with HoYoPlay's shortcut, and that shortcut's id and exe as Steam has it.
@@ -814,7 +928,7 @@ added_file() {
 plan() {
   # A shortcuts file that can't be read would look like one with no games in it.
   if ! list=$("$helper" shortcuts "$config/shortcuts.vdf" 2> /dev/null); then
-    echo "Steam's shortcuts file can't be read, so nothing was changed." >&2
+    text "Steam's shortcuts file can't be read, so nothing was changed." >&2
     return 1
   fi
   listed=$(installed | while IFS= read -r f; do real "$f"; done)
@@ -881,7 +995,7 @@ follow_moves() {
     game "$new"
     "$helper" set-shortcut "$config/shortcuts.vdf" "$id" Exe "\"$new\"" \
       && "$helper" set-shortcut "$config/shortcuts.vdf" "$id" StartDir "\"$(dirname "$new")\"" \
-      && echo "$name moved to $(dirname "$new"), and its shortcut followed." && moved=1
+      && text "{1} moved to {2}, and its shortcut followed." "$name" "$(dirname "$new")" && moved=1
   done
   [ -z "$moved" ]
 }
@@ -984,7 +1098,7 @@ art() {
         && sips --cropToHeightWidth 430 920 "$tmp/w.png" > /dev/null
     fi && cp "$tmp/w.png" "$grid/${1}.png"
   else
-    echo "Couldn't download the artwork, so $name has Steam's default look."
+    text "Couldn't download the artwork, so {1} has Steam's default look." "$name"
   fi
   rm -rf "$tmp"
 }
@@ -1020,7 +1134,7 @@ apply() {
     "$helper" remove-shortcut "$config/shortcuts.vdf" "$id" \
       && rm -f "$config/grid/${id}p.png" "$config/grid/${id}_hero.png" \
                "$config/grid/${id}_logo.png" "$config/grid/${id}.png" \
-      && echo "Removed a game from Steam that HoYoPlay no longer has."
+      && text "Removed a game from Steam that HoYoPlay no longer has."
   done
 
   regions=$(installed | grep -c '/BH3\.exe$')
@@ -1032,12 +1146,12 @@ apply() {
     fi
     id=$("$helper" shortcut-id "$exe" "$name")
     "$helper" add-shortcut "$config/shortcuts.vdf" "$id" "$name" "$exe" "$(dirname "$exe")" \
-      "$on $game_gfx %command%" || { echo "Couldn't add $name to Steam." >&2; continue; }
+      "$on $game_gfx %command%" || { text "Couldn't add {1} to Steam." "$name" >&2; continue; }
     t=$(game_tool "$tool")
     [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" \
-      || echo "Couldn't set $name to use $t. Pick it under Properties > Compatibility in Steam."
+      || text "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam." "$name" "$t"
     art "$id"
-    echo "$name is in your Steam library, with NotHoyo turned on."
+    text "{1} is in your Steam library, with NotHoyo turned on." "$name"
   done
 
   # Shortcuts left on a tool whose CrossOver was removed follow HoYoPlay's again.
@@ -1045,7 +1159,7 @@ apply() {
     game "$exe" || continue
     t=$(game_tool "$tool")
     [ -n "$t" ] && "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" \
-      && echo "$name's tool isn't installed anymore, so it now uses $t."
+      && text "{1}'s tool isn't installed anymore, so it now uses {2}." "$name" "$t"
   done
 
   plan && remember_added
@@ -1070,11 +1184,11 @@ repair() {
       case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     fi
     "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$on $game_gfx %command%" \
-      || { echo "Couldn't reset $name." >&2; continue; }
+      || { text "Couldn't reset {1}." "$name" >&2; continue; }
     t=$(game_tool "$tool")
     [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" > /dev/null 2>&1
     art "$id"
-    echo "$name is back to NotHoyo's defaults."
+    text "{1} is back to NotHoyo's defaults." "$name"
   done
 }
 
@@ -1100,11 +1214,11 @@ stop_hoyoplay() {
 sync_cmd() {
   case "$1" in
     apply)
-      steam_running && { echo "Steam is open, so nothing was changed." >&2; return 1; }
+      steam_running && { text "Steam is open, so nothing was changed." >&2; return 1; }
       find_hoyoplay "$2" || { no_hoyoplay; return 1; }
       locked apply ;;
     repair)
-      steam_running && { echo "Steam is open, so nothing was changed." >&2; return 1; }
+      steam_running && { text "Steam is open, so nothing was changed." >&2; return 1; }
       find_hoyoplay "$2" || { no_hoyoplay; return 1; }
       locked repair ;;
     check)
@@ -1142,7 +1256,7 @@ sync_cmd() {
         [ $((i % 5)) = 0 ] && osascript -e 'quit app "Steam"' > /dev/null 2>&1
         i=$((i + 1))
         if [ "$i" -gt 60 ]; then
-          dialog "Steam didn't close, so nothing was changed." caution > /dev/null
+          dialog caution "Steam didn't close, so nothing was changed." > /dev/null
           rm -f "$lock"
           return 1
         fi
@@ -1150,7 +1264,7 @@ sync_cmd() {
       done
       find_hoyoplay "$2" && locked apply
       if [ "$4" = dx12 ] && ! locked dx12_switch "$3"; then
-        dialog "Zenless Zone Zero couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11." caution > /dev/null
+        dialog caution "Zenless Zone Zero couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11." > /dev/null
       fi
       rm -f "$lock"
       # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
@@ -1197,9 +1311,9 @@ prelaunch() {
   # nothoyo.exe won't start Star Rail without the analytics servers blocked. NotProton starts
   # these games whatever this returns, so the most it can do is offer.
   if ! hosts_cmd check; then
-    dialog "A few HoYoverse analytics servers should be blocked while you play.
+    dialog note "A few HoYoverse analytics servers should be blocked while you play.
 
-NotHoyo can block them for you. macOS will ask for your password." note "Not Now" "Block Them" > /dev/null
+NotHoyo can block them for you. macOS will ask for your password." -- "Not Now" "Block Them" > /dev/null
     [ $? = 12 ] && hosts_cmd block && echo "nothoyo: blocked the analytics servers"
   fi
   sys32="$WINEPREFIX/drive_c/windows/system32"
@@ -1261,11 +1375,12 @@ case "$cmd" in
   open) open_game "$1" ;;
   update) update_cmd "$@" ;;
   hosts) hosts_cmd "$@" ;;
+  text) text "$@" ;;
   dialog) dialog "$@" ;;
   dx12) dx12_cmd "$@" ;;
   logs) logs_cmd ;;
   prefixes) prefixes_cmd ;;
   *)
-    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|dialog|dx12|logs|prefixes ..." >&2
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|logs|prefixes ..." >&2
     exit 2 ;;
 esac
