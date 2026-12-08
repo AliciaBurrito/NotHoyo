@@ -816,6 +816,13 @@ tool_gone() {
   esac
 }
 
+# Whether shortcut $1's tool is gone, or missing altogether. Steam can lose one set just as it
+# starts up.
+lost_tool() {
+  had=$("$helper" tool-of "$steam/config/config.vdf" "$1" 2> /dev/null)
+  [ -z "$had" ] || tool_gone "$had"
+}
+
 # The tool NotHoyo's shortcuts follow, HoYoPlay's or the Steam Play default. With neither, it
 # falls back to the newest NotProton tool by CrossOver build, Rosetta 2 first, as the installer
 # picks.
@@ -951,8 +958,7 @@ plan() {
     r=$(real "$exe")
     ours="$ours$r
 "
-    tool_gone "$("$helper" tool-of "$steam/config/config.vdf" "$id" 2> /dev/null)" \
-      && stale="$stale$id	$exe
+    lost_tool "$id" && stale="$stale$id	$exe
 "
     if have_registry; then
       case "$exe" in
@@ -965,8 +971,7 @@ plan() {
   done <<EOF
 $list
 EOF
-  tool_gone "$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null)" \
-    && stale="$stale$hoyo_id	$hoyo_exe
+  lost_tool "$hoyo_id" && stale="$stale$hoyo_id	$hoyo_exe
 "
   have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do [ -f "$exe" ] && real "$exe"; done)
   missing=""
@@ -1155,12 +1160,17 @@ apply() {
     text "{1} is in your Steam library, with NotHoyo turned on." "$name"
   done
 
-  # Shortcuts left on a tool whose CrossOver was removed follow HoYoPlay's again.
+  # Shortcuts left on a tool whose CrossOver was removed, or with none, follow HoYoPlay's again.
   printf '%s' "$stale" | while IFS='	' read -r id exe; do
     game "$exe" || continue
+    had=$("$helper" tool-of "$steam/config/config.vdf" "$id" 2> /dev/null)
     t=$(game_tool "$tool")
-    [ -n "$t" ] && "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" \
-      && text "{1}'s tool isn't installed anymore, so it now uses {2}." "$name" "$t"
+    [ -n "$t" ] && "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" || continue
+    if [ -n "$had" ]; then
+      text "{1}'s tool isn't installed anymore, so it now uses {2}." "$name" "$t"
+    else
+      text "{1} had no tool set, so it now uses {2}." "$name" "$t"
+    fi
   done
 
   plan && remember_added

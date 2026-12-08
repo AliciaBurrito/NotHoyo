@@ -378,6 +378,10 @@ msgid "{1}'s tool isn't installed anymore, so it now uses {2}."
 msgstr "{1} 的相容性工具已不再安裝，因此現在改用 {2}。"
 
 #: tools/nothoyo
+msgid "{1} had no tool set, so it now uses {2}."
+msgstr "{1} 未設定相容性工具，因此現在改用 {2}。"
+
+#: tools/nothoyo
 msgid "Couldn't reset {1}."
 msgstr "無法重設 {1}。"
 

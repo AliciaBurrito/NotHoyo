@@ -342,6 +342,10 @@ msgid "{1}'s tool isn't installed anymore, so it now uses {2}."
 msgstr ""
 
 #: tools/nothoyo
+msgid "{1} had no tool set, so it now uses {2}."
+msgstr ""
+
+#: tools/nothoyo
 msgid "Couldn't reset {1}."
 msgstr ""
 
