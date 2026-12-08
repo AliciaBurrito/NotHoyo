@@ -18,7 +18,7 @@ support="$home/Library/Application Support"
 plugins="$support/notproton/plugins"
 mkdir -p "$support/notproton" "$home/Desktop" "$work/fakebin"
 touch "$work/hosts"
-export NOTHOYO_HOSTS_FILE="$work/hosts" NOTHOYO_HOSTS_AS=sh
+export NOTHOYO_HOSTS_FILE="$work/hosts" NOTHOYO_HOSTS_AS=sh NOTHOYO_NO_ART=1
 sh "$root/tools/nothoyo" hosts block
 # Finder isn't opened for --logs.
 printf '#!/bin/sh\n' > "$work/fakebin/open"
@@ -106,13 +106,40 @@ echo cn > "$work/cn.exe"
 setup() {
   rm -f "$work/setup-ran"
   FAKE_LOCALE=$1 NOTHOYO_HOYOPLAY_SETUP="file://$work/global.exe" \
-    NOTHOYO_HOYOPLAY_SETUP_CN="file://$work/cn.exe" installer --yes --reinstall ${2+"$2"}
+    NOTHOYO_HOYOPLAY_SETUP_CN="file://$work/cn.exe" installer --yes ${2+"$2"}
   cat "$work/setup-ran" 2> /dev/null
 }
+# These only run with no HoYoPlay in Steam yet.
+cp "$config/shortcuts.vdf" "$work/with-hoyoplay.vdf"
+"$root/build/nothoyo-steam" remove-shortcut "$config/shortcuts.vdf" 3000000001
+cp "$config/shortcuts.vdf" "$work/without-hoyoplay.vdf"
 same "a Mac set to China gets China's HoYoPlay" cn "$(setup zh_CN)"
+cp "$work/without-hoyoplay.vdf" "$config/shortcuts.vdf"
 same "unless --global says otherwise" global "$(setup zh_CN --global)"
+cp "$work/without-hoyoplay.vdf" "$config/shortcuts.vdf"
 same "other Macs get the global one" global "$(setup en_US)"
+cp "$work/without-hoyoplay.vdf" "$config/shortcuts.vdf"
 same "unless --cn says otherwise" cn "$(setup en_US --cn)"
+cp "$work/with-hoyoplay.vdf" "$config/shortcuts.vdf"
+same "nor once HoYoPlay is in Steam" "" "$(setup zh_CN)"
+
+# China's HoYoPlay goes beside the global one, in a shortcut and prefix of its own.
+printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0] 1\n' > "$hyp/../../../user.reg"
+cat > "$steam/compatibilitytools.d/notproton-fex-1/run" << 'EOF2'
+#!/bin/sh
+mkdir -p "$STEAM_COMPAT_DATA_PATH/pfx/drive_c/Program Files/HoYoPlay"
+touch "$STEAM_COMPAT_DATA_PATH/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
+printf '[Software\\\\miHoYo\\\\HYP\\\\1_1] 1\n' > "$STEAM_COMPAT_DATA_PATH/pfx/user.reg"
+EOF2
+export NOTHOYO_HOYOPLAY_SETUP="file://$work/global.exe" NOTHOYO_HOYOPLAY_SETUP_CN="file://$work/cn.exe"
+check "--cn with the global HoYoPlay in Steam" installer --yes --cn
+cn_id=$("$root/build/nothoyo-steam" find-shortcut "$config/shortcuts.vdf" "米哈游启动器")
+check "adds 米哈游启动器" test -n "$cn_id"
+check "with a prefix of its own" test "$cn_id" != 3000000001 -a -f "$steam/steamapps/compatdata/$cn_id/pfx/user.reg"
+check "and keeps the global one" sh -c '"$1" shortcuts "$2" | cut -f1 | grep -qx 3000000001' - "$root/build/nothoyo-steam" "$config/shortcuts.vdf"
+check "a second run finds it" installer --yes --cn
+check "rather than installing it again" grep -q "You already have a 米哈游启动器 shortcut" "$work/out"
+"$root/build/nothoyo-steam" remove-shortcut "$config/shortcuts.vdf" "$cn_id"
 printf '#!/bin/sh\n' > "$steam/compatibilitytools.d/notproton-fex-1/run"
 "$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | grep -q StarRail \
   || "$root/build/nothoyo-steam" add-shortcut "$config/shortcuts.vdf" 3000000002 "Honkai: Star Rail" \

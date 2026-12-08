@@ -17,10 +17,18 @@ for t in np-fex:fex np-ros:rosetta; do
   echo 1 > "$steam/compatibilitytools.d/${t%%:*}/build"
 done
 
+# China's games, told apart by their config.ini.
+cn="$work/cn"
+mkdir -p "$cn"
+printf '[General]\ncps=hyp_mihoyo\n' > "$cn/config.ini"
+
 snapshot() {
-  for x in $exes launcher.exe; do
-    game "$x" || { echo "$x: no settings"; continue; }
-    echo "$x"
+  for x in $exes launcher.exe StarRail.exe:cn GenshinImpact.exe:cn ZenlessZoneZero.exe:cn \
+           BH3.exe:cn PetitPlanet.exe:cn launcher.exe:cn; do
+    case "$x" in
+      (*:cn) x="${x%:cn}"; game "$cn/$x" || continue; echo "$x (China)" ;;
+      (*) game "$x" || { echo "$x: no settings"; continue; }; echo "$x" ;;
+    esac
     echo "  name     $name"
     echo "  row      $row"
     echo "  biz      $biz"

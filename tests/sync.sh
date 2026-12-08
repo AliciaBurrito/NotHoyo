@@ -121,7 +121,7 @@ fails_ok "but not on FEX" nothoyo dx12 ready "$zzz"
 nothoyo sync repair "$hyp" > /dev/null
 check "repair resets Star Rail" sh -c 'case "$1" in (*MINE*) exit 1 ;; (NOTPROTON_NOTHOYO_STARRAIL=1*) exit 0 ;; esac; exit 1' - "$(opts_of "$sr")"
 same "and leaves ZZZ, with NotHoyo off" "MINE=1 %command%" "$(opts_of "$zzz")"
-same "and resets HoYoPlay" "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 %command%" \
+same "and resets HoYoPlay" "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 %command%" \
   "$(opts_of "$hyp/launcher.exe")"
 same "and its tool" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
 

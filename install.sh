@@ -261,13 +261,41 @@ if [ -z "$user" ] || [ ! -d "$steam/userdata/$user" ]; then
 fi
 config="$steam/userdata/$user/config"
 
+# China's HoYoPlay gets a shortcut and prefix of its own, under its own name, so it can sit
+# beside the global one.
+# Without --cn or --global, Macs set to mainland China are asked, unless one is in Steam already.
+[ "$region" != cn ] || name="米哈游启动器"
+
+# Whether the HoYoPlay shortcut with id $1 is for the region asked for, by its prefix's registry.
+# One not installed yet, or with no region asked for, counts.
+for_region() {
+  [ -f "$steam/steamapps/compatdata/$1/pfx/user.reg" ] || return 0
+  case "$region" in
+    cn) grep -q '^\[Software\\\\miHoYo\\\\HYP\\\\1_' "$steam/steamapps/compatdata/$1/pfx/user.reg" ;;
+    global) grep -q '^\[Software\\\\Cognosphere\\\\HYP\\\\1_' "$steam/steamapps/compatdata/$1/pfx/user.reg" ;;
+  esac
+}
+
 # When HoYoPlay is already a shortcut, skip its setup but still add shortcuts for any games
 # installed since. It's found by name, or by NotHoyo being on for it if it was renamed.
+find_hoyo() {
+  "$helper" find-shortcut "$config/shortcuts.vdf" "$name" 2> /dev/null && return
+  "$helper" shortcuts "$config/shortcuts.vdf" 2> /dev/null | awk -F '\t' '
+    $2 ~ /\/launcher\.exe$/ && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_HOYOPLAY=1 / { print $1 }' \
+    | while read -r id; do for_region "$id" && { echo "$id"; break; }; done
+}
 have_hoyoplay=0
-hoyo_id=$("$helper" find-shortcut "$config/shortcuts.vdf" "$name" 2> /dev/null \
-  || "$helper" shortcuts "$config/shortcuts.vdf" 2> /dev/null | awk -F '\t' '
-       $2 ~ /\/launcher\.exe$/ && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_HOYOPLAY=1 / { print $1; exit }' \
-  || true)
+hoyo_id=$(find_hoyo || true)
+if [ -z "$hoyo_id" ] && [ -z "$region" ]; then
+  case "$(defaults read -g AppleLocale 2> /dev/null)" in
+    *_CN | *_CN@*)
+      say ""
+      if ask "Install HoYoPlay for mainland China (米哈游启动器)? Say no for the global version."; then
+        region=cn
+        name="米哈游启动器"
+      fi ;;
+  esac
+fi
 if [ -n "$hoyo_id" ]; then
   have_hoyoplay=1
   say "You already have a $name shortcut, so it's kept. Checking HoYoPlay and your games..."
@@ -352,16 +380,7 @@ if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
     say "Your $name shortcut is in Steam, but HoYoPlay itself isn't installed any more."
     ask "Install HoYoPlay again?" || exit 0
   fi
-  # Only asked on Macs set to mainland China, where it's the likely pick.
-  if [ -z "$region" ]; then
-    region=global
-    case "$(defaults read -g AppleLocale 2> /dev/null)" in
-      *_CN | *_CN@*)
-        say ""
-        ask "Install HoYoPlay for mainland China (米哈游启动器)? Say no for the global version." && region=cn ;;
-    esac
-  fi
-  [ "$region" = global ] || hoyoplay_setup=$hoyoplay_setup_cn
+  [ "$region" != cn ] || hoyoplay_setup=$hoyoplay_setup_cn
   say ""
   say "Downloading HoYoPlay..."
   curl -fsSL --retry 2 --connect-timeout 30 "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" \
@@ -412,7 +431,7 @@ for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do
 done
 if [ "$have_hoyoplay" = 0 ]; then
   "$helper" add-shortcut "$config/shortcuts.vdf" "$appid" "$name" "$exe" "$(dirname "$exe")" \
-    "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 %command%" \
+    "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 %command%" \
     || die "couldn't add $name to Steam"
   "$helper" set-tool "$steam/config/config.vdf" "$appid" "$tool" \
     || say "Couldn't set $name to use $tool. Pick it under Properties > Compatibility in Steam."

@@ -26,7 +26,8 @@ same "the rest of the file is as it was" "$(cat "$work/original")" "$(cat "$host
 
 # Someone else's lines count too, but only ones that send the host nowhere.
 for h in log-upload-os.hoyoverse.com sg-public-data-api.hoyoverse.com overseauspider.yuanshen.com \
-         log-upload.mihoyo.com public-data-api.mihoyo.com uspider.yuanshen.com globaldp-prod-os01.starrails.com; do
+         log-upload.mihoyo.com public-data-api.mihoyo.com uspider.yuanshen.com globaldp-prod-os01.starrails.com \
+         globaldp-prod-cn01.bhsr.com; do
   printf '127.0.0.1 %s\n::1 %s\n' "$h" "$h"
 done > "$hosts"
 check "blocked by lines of the player's own" nothoyo hosts check

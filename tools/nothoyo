@@ -243,7 +243,7 @@ dx12_cmd() {
 
 hosts_file=${NOTHOYO_HOSTS_FILE:-/etc/hosts}
 
-# Analytics servers, global then China. Blocking Star Rail's dispatch server stops it crashing
+# Analytics servers, global then China. Blocking Star Rail's dispatch servers stops it crashing
 # at launch in Rosetta prefixes, and logging in still works.
 servers="log-upload-os.hoyoverse.com
 sg-public-data-api.hoyoverse.com
@@ -251,7 +251,8 @@ overseauspider.yuanshen.com
 log-upload.mihoyo.com
 public-data-api.mihoyo.com
 uspider.yuanshen.com
-globaldp-prod-os01.starrails.com"
+globaldp-prod-os01.starrails.com
+globaldp-prod-cn01.bhsr.com"
 
 # Whether a host has a line sending it nowhere, for one address family.
 blocked_over() {
@@ -396,7 +397,7 @@ prefixes_cmd() {
       exe=$(awk -F '\t' -v id="$id" '$1 == id { print $2; exit }' "$data_dir/prefixes" 2> /dev/null)
       [ -n "$exe" ] || exe=$(sed -n 's/^=== launching ([^)]*): .* \(\/.*\.exe\) ===$/\1/p' "$compat/$id/notproton-run.log" 2> /dev/null | tail -n 1)
     fi
-    game "${exe##*/}" 2> /dev/null || name="Unknown game"
+    game "$exe" 2> /dev/null || name="Unknown game"
     size=$(du -sh "$compat/$id" 2> /dev/null | cut -f1)
     used=$(stat -f %Sm -t %Y-%m-%d "$compat/$id/notproton-run.log" 2> /dev/null || echo never)
     [ "$found" = 1 ] || echo "NotHoyo's prefixes, in $compat:"
@@ -569,21 +570,33 @@ sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 # Everything NotHoyo sets up for a game, by its exe: its name, its plugin row, HoYoPlay's short
 # name for it (what Steam's launch picker passes to nothoyo.exe), its artwork, and what its
 # shortcut starts with. The artwork is Steam's own for games on Steam, else SteamGridDB's. The
-# wide cover is the Steam header, or cut from the background without one.
+# wide cover is the Steam header, or cut from the background without one. Given the exe's path,
+# China's games get China's artwork, told apart by their config.ini.
 game() {
-  wide="" video_fix="" dlss="" rosetta="" backend=dxmt
-  case "$1" in
+  wide="" video_fix="" dlss="" rosetta="" backend=dxmt china=""
+  set -- "${1#\"}"
+  set -- "${1%\"}"
+  case "$1" in (*/*) grep -qs '^cps=hyp_mihoyo' "${1%/*}/config.ini" && china=1 ;; esac
+  case "${1##*/}" in
     StarRail.exe)
       name="Honkai: Star Rail" row=NOTPROTON_NOTHOYO_STARRAIL biz=hkrpg video_fix=1 dlss=1
-      cover=$cdn/grid/14219e4acfc4c50d323a47c2a6994299.png
+      cover=$cdn/grid/7de88187918ddefb552555ae0a7fc9b6.png
       hero=$cdn/hero/6f61e7cf378ca73c9e07a049dbde7ba3.png
-      logo=$cdn/logo/804bfd285116c91c935176b2b199894d.png ;;
+      logo=$cdn/logo/804bfd285116c91c935176b2b199894d.png
+      if [ -n "$china" ]; then
+        cover=$cdn/grid/c8e5bc7a5af6276972f539c449bfeae5.jpg
+        logo=$cdn/logo/46ea705a8b490eb87ce405797eced93e.png
+      fi ;;
     GenshinImpact.exe|YuanShen.exe)
       # A FEX bug freezes it while it loads.
       name="Genshin Impact" row=NOTPROTON_NOTHOYO_GENSHIN biz=hk4e rosetta=1
       cover=$cdn/grid/128c4e5468edba9fb15b643d4c71dca2.png
       hero=$cdn/hero/226982ab9123047f22996f01ae642335.png
-      logo=$cdn/logo/944eefd22dfe99fe7631b8ecc732c7cf.png ;;
+      logo=$cdn/logo/944eefd22dfe99fe7631b8ecc732c7cf.png
+      if [ -n "$china" ] || [ "${1##*/}" = YuanShen.exe ]; then
+        cover=$cdn/grid/e8e98025305be35bfdbea13282b28aac.jpg
+        logo=$cdn/logo/40b1b5b40b318a2d24bcb77cf2435664.png
+      fi ;;
     ZenlessZoneZero.exe)
       # DX12 needs D3DMetal, which needs Rosetta 2.
       name="Zenless Zone Zero" row=NOTPROTON_NOTHOYO_ZENLESS biz=nap dlss=1 rosetta=1 backend=d3dmetal
@@ -591,23 +604,39 @@ game() {
       cover=$a/bae92fe95e33651e06bf6fdaa877bcf44ac11918/library_capsule_2x.jpg
       hero=$a/c1b97d591e5c5ccc4e6dccba52bd2119db0d21ac/library_hero_2x.jpg
       logo=$a/3c36d08a02d5f822dba9f2da44b06e0e98a3fa4d/logo_2x.png
-      wide=$a/be0ca488708c4eda6668b031a99880dfd250de92/header_2x.jpg ;;
+      wide=$a/be0ca488708c4eda6668b031a99880dfd250de92/header_2x.jpg
+      if [ -n "$china" ]; then
+        cover=$a/8cb11f8041f830d14b7d8288cc166608802dc939/library_capsule_schinese_2x.jpg
+        logo=$a/1e0c83485a1048d8bfcad1daa4bc7eb1ce402d41/logo_schinese_2x.png
+        wide=$a/f12d6c666480cddcac7e9bc9f190942a1d4dbde0/header_alt_assets_3_schinese_2x.jpg
+      fi ;;
     BH3.exe)
       # The same FEX bug as Genshin.
       name="Honkai Impact 3rd" row=NOTPROTON_NOTHOYO_HONKAI3 biz=bh3 video_fix=1 rosetta=1
       a="$steam_cdn/1671200"
-      cover=$a/library_600x900_2x.jpg hero=$a/library_hero_2x.jpg logo=$a/logo_2x.png wide=$a/header.jpg ;;
+      cover=$a/library_600x900_2x.jpg hero=$a/library_hero_2x.jpg logo=$a/logo_2x.png wide=$a/header.jpg
+      # Steam has no Chinese artwork for it, so the wide cover is cut from the background.
+      if [ -n "$china" ]; then
+        cover=$cdn/grid/0b3b149db6897e8b374ddf180d4e9521.jpg
+        logo=$cdn/logo/38ee6a1e32fb38c76d0d621f8a11cbd7.png
+        wide=""
+      fi ;;
     PetitPlanet.exe)
       # It makes threads often, and each one is slow to start under FEX.
       name="Petit Planet" row=NOTPROTON_NOTHOYO_PETITPLANET biz=hyg video_fix=1 dlss=1 rosetta=1
       cover=$cdn/grid/b0b4eb564334d66967173c69e9b31572.png
       hero=$cdn/hero/a38fdf88677c4b3458f109b11838a5c2.png
-      logo=$cdn/logo/d945f6524dccaaf95dd00ef2280b6c4f.png ;;
+      logo=$cdn/logo/d945f6524dccaaf95dd00ef2280b6c4f.png
+      [ -z "$china" ] || logo=$cdn/logo/536441c217ea25bbc9bdc9cb30895054.png ;;
     launcher.exe)
       name="HoYoPlay" row=NOTPROTON_NOTHOYO_HOYOPLAY biz=""
       cover=$cdn/grid/a9fc8e69fb59a5e3edda06e56129b1e6.png
       hero=$cdn/hero/21ad4f972f2471315fb7099e2ab30a53.png
-      logo=$cdn/logo/69857e4ffd74f3f24ee2966e851720bf.png ;;
+      logo=$cdn/logo/69857e4ffd74f3f24ee2966e851720bf.png
+      if [ -n "$china" ]; then
+        cover=$cdn/grid/e3b0d7af30c31ccfa49e4d35d3edf6ab.png
+        logo=$cdn/logo/51c5be208099ef8eed867de4bc616e7b.png
+      fi ;;
     *) return 1 ;;
   esac
 
@@ -621,7 +650,7 @@ game() {
   fi
   # DLSS for both backends, so it stays on if the backend is switched.
   [ -z "$dlss" ] || game_gfx="$game_gfx D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1"
-  [ "$row" = NOTPROTON_NOTHOYO_HOYOPLAY ] || game_gfx="$game_gfx WINEMSYNC=1"
+  game_gfx="$game_gfx WINEMSYNC=1"
   return 0
 }
 
@@ -782,7 +811,7 @@ plan() {
   # A here-document, since a pipe would run the loop in a subshell and lose what it found.
   while IFS='	' read -r id exe opts; do
     case " $exes " in (*" ${exe##*/} "*) ;; (*) continue ;; esac
-    game "${exe##*/}"
+    game "$exe"
     case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     if [ ! -f "$exe" ]; then
       unplugged "$exe" || { gone="$gone$id
@@ -862,7 +891,7 @@ remember_prefixes() {
   now=$("$helper" shortcuts "$config/shortcuts.vdf" 2> /dev/null | while IFS='	' read -r id exe opts; do
     if [ "$id" = "$hoyo_id" ]; then
       printf '%s\t%s\n' "$id" "$exe"
-    elif game "${exe##*/}"; then
+    elif game "$exe"; then
       case " $opts " in (*" $row=1 "*) printf '%s\t%s\n' "$id" "$exe" ;; esac
     fi
   done)
@@ -890,7 +919,7 @@ forget_added() {
 mark_installed() {
   marks="$(dirname "$hoyo_exe")/NotHoyo/installed"
   mkdir -p "$marks" 2> /dev/null || return 0
-  have_biz=$(installed | while IFS= read -r f; do game "${f##*/}" && echo "$biz"; done | sort -u)
+  have_biz=$(installed | while IFS= read -r f; do game "$f" && echo "$biz"; done | sort -u)
   for x in $exes; do
     game "$x"
     if printf '%s\n' "$have_biz" | grep -qx "$biz"; then
@@ -977,7 +1006,7 @@ apply() {
 
   regions=$(installed | grep -c '/BH3\.exe$')
   printf '%s' "$missing" | while IFS= read -r exe; do
-    game "${exe##*/}" || continue
+    game "$exe" || continue
     if [ "$biz" = bh3 ] && [ "$regions" -gt 1 ]; then
       area=$(region "$exe")
       [ -z "$area" ] || name="$name ($area)"
@@ -994,7 +1023,7 @@ apply() {
 
   # Shortcuts left on a tool whose CrossOver was removed follow HoYoPlay's again.
   printf '%s' "$stale" | while IFS='	' read -r id exe; do
-    game "${exe##*/}" || continue
+    game "$exe" || continue
     t=$(game_tool "$tool")
     [ -n "$t" ] && "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" \
       && echo "$name's tool isn't installed anymore, so it now uses $t."
@@ -1003,7 +1032,7 @@ apply() {
   plan && remember_added
   remember_prefixes
 
-  if [ ! -f "$config/grid/${hoyo_id}p.png" ] && game launcher.exe; then
+  if [ ! -f "$config/grid/${hoyo_id}p.png" ] && game "$hoyo_exe"; then
     art "$hoyo_id"
   fi
 }
@@ -1016,9 +1045,9 @@ repair() {
   cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
   "$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r id exe opts; do
     if [ "$id" = "$hoyo_id" ]; then
-      game launcher.exe
+      game "$exe"
     else
-      game "${exe##*/}" || continue
+      game "$exe" || continue
       case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     fi
     "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$on $game_gfx %command%" \
