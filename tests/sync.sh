@@ -100,6 +100,11 @@ same "Star Rail stays on HoYoPlay's tool" np-fex "$("$helper" tool-of "$steam/co
 same "ZZZ goes on its Rosetta 2 twin" np-ros "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
 same "the launch picker's markers" "hkrpg nap " "$(ls "$hyp/NotHoyo/installed" | tr '\n' ' ')"
 check "check is happy now" nothoyo sync check "$hyp"
+# China's HoYoPlay keeps the same under miHoYo and 1_1.
+cp "$pfx/user.reg" "$work/user.reg"
+sed 's/Cognosphere\\\\HYP\\\\1_0/miHoYo\\\\HYP\\\\1_1/' "$work/user.reg" > "$pfx/user.reg"
+check "and with China's registry" nothoyo sync check "$hyp"
+cp "$work/user.reg" "$pfx/user.reg"
 cp "$vdf" "$work/after.vdf"
 nothoyo sync apply "$hyp" > /dev/null
 check "a second apply changes nothing" cmp -s "$vdf" "$work/after.vdf"

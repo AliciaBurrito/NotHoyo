@@ -57,9 +57,13 @@ BOOL is_hoyoplay_exe(const wchar_t *path) {
     return hoyoplay_root(path, root, MAX_PATH);
 }
 
-// HoYoPlay keeps its own folder and each game's in the registry: global under Cognosphere,
-// China under miHoYo.
-static const wchar_t *HYP_KEYS[] = { L"Software\\Cognosphere\\HYP\\1_0", L"Software\\miHoYo\\HYP\\1_0" };
+// HoYoPlay keeps its own folder and each game's in the registry: global under Cognosphere 1_0,
+// China under miHoYo 1_1.
+static const wchar_t *HYP_KEYS[] = {
+    L"Software\\Cognosphere\\HYP\\1_0", L"Software\\miHoYo\\HYP\\1_1",
+    L"Software\\Cognosphere\\HYP\\1_1", L"Software\\miHoYo\\HYP\\1_0",
+};
+#define HYP_KEY_COUNT (sizeof(HYP_KEYS) / sizeof(HYP_KEYS[0]))
 
 static BOOL reg_folder(const wchar_t *key, const wchar_t *value, wchar_t *out, size_t out_len) {
     DWORD len = (DWORD)(out_len * sizeof(wchar_t));
@@ -73,7 +77,7 @@ static BOOL reg_folder(const wchar_t *key, const wchar_t *value, wchar_t *out, s
 }
 
 BOOL hoyoplay_installed_root(wchar_t *out, size_t out_len) {
-    for (int k = 0; k < 2; k++)
+    for (size_t k = 0; k < HYP_KEY_COUNT; k++)
         if (reg_folder(HYP_KEYS[k], L"InstallPath", out, out_len)) return TRUE;
     return FALSE;
 }
@@ -83,7 +87,7 @@ BOOL hoyoplay_installed_root(wchar_t *out, size_t out_len) {
 static const game_info *game_from_registry(const wchar_t *biz, wchar_t *out, size_t out_len,
                                            BOOL *known) {
     *known = FALSE;
-    for (int k = 0; k < 2; k++) {
+    for (size_t k = 0; k < HYP_KEY_COUNT; k++) {
         HKEY h;
         if (RegOpenKeyExW(HKEY_CURRENT_USER, HYP_KEYS[k], 0, KEY_READ, &h) != ERROR_SUCCESS) continue;
         *known = TRUE;

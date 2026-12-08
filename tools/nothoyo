@@ -132,7 +132,7 @@ hyp_store() {
     done | head -n 1
     return 0
   fi
-  for db in "$1"/drive_c/users/*/AppData/Roaming/*/HYP/1_0/fedata/"Local Storage"/leveldb; do
+  for db in "$1"/drive_c/users/*/AppData/Roaming/*/HYP/1_*/fedata/"Local Storage"/leveldb; do
     [ -f "$db/CURRENT" ] && { echo "$db"; return 0; }
   done
   return 1
@@ -729,7 +729,7 @@ real() {
 registry_dirs() {
   [ -n "$pfx" ] && [ -f "$pfx/user.reg" ] || return 0
   awk '
-    /^\[/ { hyp = ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_0\\\\[^]]+\]/); next }
+    /^\[/ { hyp = ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_[0-9]+\\\\[^]]+\]/); next }
     hyp && /^"GameInstallPath"="/ {
       v = $0; sub(/^"GameInstallPath"="/, "", v); sub(/"$/, "", v); gsub(/\\\\|\//, "/", v)
       if (v ~ /^[A-Za-z]:/) print tolower(substr(v, 1, 1)) "\t" substr(v, 3)
@@ -745,7 +745,7 @@ registry_dirs() {
 
 # Whether HoYoPlay's registry is there to say which games it has.
 have_registry() {
-  [ -n "$pfx" ] && grep -Eq '^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_0\]' "$pfx/user.reg" 2> /dev/null
+  [ -n "$pfx" ] && grep -Eq '^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_[0-9]+\]' "$pfx/user.reg" 2> /dev/null
 }
 
 # Every installed game's exe, counting only the ones HoYoPlay lists, even if other games' files

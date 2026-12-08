@@ -18,6 +18,6 @@ fi
 pfx=$1
 shift
 
-exec env WINEPREFIX="$pfx" CX_ROOT="$r" WINESERVER="$r/bin/wineserver-x86" WINEDEBUG=-all \
+exec env -u NoDefaultCurrentDirectoryInExePath WINEPREFIX="$pfx" CX_ROOT="$r" WINESERVER="$r/bin/wineserver-x86" WINEDEBUG=-all \
   WINEDLLPATH="$r/lib/wine/x86_64-windows:$r/lib/wine/x86_64-unix" \
   "$r/lib/wine/x86_64-unix/wine" "$@"

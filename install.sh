@@ -308,7 +308,7 @@ exe="$prefix/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 find_launcher() {
   [ -f "$exe" ] && return 0
   dir=$(awk '
-    /^\[/ { hyp = ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_0\]/); next }
+    /^\[/ { hyp = ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_[0-9]+\]/); next }
     hyp && /^"InstallPath"="/ {
       v = $0; sub(/^"InstallPath"="/, "", v); sub(/"$/, "", v); gsub(/\\\\|\//, "/", v)
       if (v ~ /^[A-Za-z]:/) { print tolower(substr(v, 1, 1)) "\t" substr(v, 3); exit }
@@ -375,7 +375,8 @@ if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
   : > "$started"
   (
     cd "$tmp"
-    exec env STEAM_COMPAT_DATA_PATH="$prefix" \
+    # Some terminals set this, and Wine passes it on. China's setup then can't find its own 7z.exe.
+    exec env -u NoDefaultCurrentDirectoryInExePath STEAM_COMPAT_DATA_PATH="$prefix" \
       STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam/Steam.AppBundle/Steam/Contents/MacOS" \
       STEAM_COMPAT_INSTALL_PATH="$tmp" STEAM_COMPAT_APP_ID=0 \
       "$tools/$tool/run" waitforexitandrun "$tmp/HoYoPlaySetup.exe" > /dev/null 2>&1
@@ -384,7 +385,7 @@ if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
   # HoYoPlay opens by itself once installed, and writes its log. Stopping the run once it's up
   # closes it. An earlier install's log doesn't count.
   while kill -0 "$setup" 2> /dev/null; do
-    if [ -n "$(find "$prefix"/pfx/drive_c/users/*/AppData/Roaming/*/HYP/1_0/logs \
+    if [ -n "$(find "$prefix"/pfx/drive_c/users/*/AppData/Roaming/*/HYP/1_*/logs \
                  -name launcher.log -newer "$started" 2> /dev/null)" ]; then
       sleep 3
       kill "$setup" 2> /dev/null || true

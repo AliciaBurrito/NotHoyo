@@ -129,6 +129,13 @@ test-wine:
 	NOTHOYO_RUNNER="$(RUNNER)" sh tests/run.sh
 	NOTHOYO_RUNNER="$(RUNNER)" sh tests/gst.sh
 
+# The real China HoYoPlay, installed under Wine with install.sh --cn. Needs a click in its
+# setup, so it isn't part of test. SETUP is its exe, downloaded the first time if not given.
+SETUP ?=
+
+test-cn:
+	RUNNER="$(RUNNER)" sh tests/cn.sh $(SETUP)
+
 clean:
 	rm -rf $(BUILD)
 
@@ -138,8 +145,9 @@ help:
 	@echo "make uninstall      remove the installed plugin"
 	@echo "make test           the tests that need only this Mac (NOTPROTON_SRC=<checkout> for conf.sh)"
 	@echo "make test-wine      the tests under Wine, with NotProton's runner (RUNNER=<CrossOver folder>)"
+	@echo "make test-cn        install the real China HoYoPlay under Wine; needs a click (SETUP=<exe>)"
 	@echo "make dist           NotHoyo.zip and install.sh for a release, in build/dist"
 	@echo "make check-tools    say which build tools are missing; brew bundle installs them"
 	@echo "make clean          remove build/"
 
-.PHONY: all check-tools dist install uninstall clean help test test-wine
+.PHONY: all check-tools dist install uninstall clean help test test-wine test-cn
