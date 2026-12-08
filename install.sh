@@ -472,7 +472,7 @@ for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do
 done
 if [ "$have_hoyoplay" = 0 ]; then
   "$helper" add-shortcut "$config/shortcuts.vdf" "$appid" "$name" "$exe" "$(dirname "$exe")" \
-    "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 %command%" \
+    "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
     || die "couldn't add {1} to Steam" "$name"
   "$helper" set-tool "$steam/config/config.vdf" "$appid" "$tool" \
     || say "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam." "$name" "$tool"

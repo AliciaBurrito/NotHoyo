@@ -779,7 +779,8 @@ game() {
   fi
   # DLSS for both backends, so it stays on if the backend is switched.
   [ -z "$dlss" ] || game_gfx="$game_gfx D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1"
-  game_gfx="$game_gfx WINEMSYNC=1"
+  # Game Mode starves the in-game browser, so puzzle drags get lost.
+  game_gfx="$game_gfx WINEMSYNC=1 NOTPROTON_GAME_MODE=0"
   return 0
 }
 
