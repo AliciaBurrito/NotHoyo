@@ -370,6 +370,13 @@ logs_cmd() {
 # Lists NotHoyo's prefixes with their size, last use, and whether a shortcut still uses them. Deleting
 # is left to NotProton's Prefixes page.
 
+# Pads to a width in columns, counting Chinese characters as two.
+pad() {
+  /usr/bin/perl -CSA -e '$s = shift; $w = 0;
+    $w += /\p{East_Asian_Width=W}|\p{East_Asian_Width=F}/ ? 2 : 1 for split //, $s;
+    print $s, " " x ($w < $ARGV[0] ? $ARGV[0] - $w : 0)' "$1" "$2"
+}
+
 prefixes_cmd() {
   compat="$steam/steamapps/compatdata"
   readable=1
@@ -409,7 +416,7 @@ prefixes_cmd() {
     else
       status="Steam's shortcuts couldn't be read"
     fi
-    printf '  %s  %-20s %6s  last used %s, %s\n' "$id" "$name" "$size" "$used" "$status"
+    printf '  %s  %s %6s  last used %s, %s\n' "$id" "$(pad "$name" 20)" "$size" "$used" "$status"
     case "$exe" in
       "$compat/$id/"*)
         [ "${exe##*/}" = launcher.exe ] && [ -d "$(dirname "$exe")/games" ] \
@@ -571,7 +578,7 @@ sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 # name for it (what Steam's launch picker passes to nothoyo.exe), its artwork, and what its
 # shortcut starts with. The artwork is Steam's own for games on Steam, else SteamGridDB's. The
 # wide cover is the Steam header, or cut from the background without one. Given the exe's path,
-# China's games get China's artwork, told apart by their config.ini.
+# China's games get their Chinese names and China's artwork, told apart by their config.ini.
 game() {
   wide="" video_fix="" dlss="" rosetta="" backend=dxmt china=""
   set -- "${1#\"}"
@@ -584,6 +591,7 @@ game() {
       hero=$cdn/hero/6f61e7cf378ca73c9e07a049dbde7ba3.png
       logo=$cdn/logo/804bfd285116c91c935176b2b199894d.png
       if [ -n "$china" ]; then
+        name="崩坏：星穹铁道"
         cover=$cdn/grid/c8e5bc7a5af6276972f539c449bfeae5.jpg
         logo=$cdn/logo/46ea705a8b490eb87ce405797eced93e.png
       fi ;;
@@ -594,6 +602,7 @@ game() {
       hero=$cdn/hero/226982ab9123047f22996f01ae642335.png
       logo=$cdn/logo/944eefd22dfe99fe7631b8ecc732c7cf.png
       if [ -n "$china" ] || [ "${1##*/}" = YuanShen.exe ]; then
+        name="原神"
         cover=$cdn/grid/e8e98025305be35bfdbea13282b28aac.jpg
         logo=$cdn/logo/40b1b5b40b318a2d24bcb77cf2435664.png
       fi ;;
@@ -606,6 +615,7 @@ game() {
       logo=$a/3c36d08a02d5f822dba9f2da44b06e0e98a3fa4d/logo_2x.png
       wide=$a/be0ca488708c4eda6668b031a99880dfd250de92/header_2x.jpg
       if [ -n "$china" ]; then
+        name="绝区零"
         cover=$a/8cb11f8041f830d14b7d8288cc166608802dc939/library_capsule_schinese_2x.jpg
         logo=$a/1e0c83485a1048d8bfcad1daa4bc7eb1ce402d41/logo_schinese_2x.png
         wide=$a/f12d6c666480cddcac7e9bc9f190942a1d4dbde0/header_alt_assets_3_schinese_2x.jpg
@@ -617,6 +627,7 @@ game() {
       cover=$a/library_600x900_2x.jpg hero=$a/library_hero_2x.jpg logo=$a/logo_2x.png wide=$a/header.jpg
       # Steam has no Chinese artwork for it, so the wide cover is cut from the background.
       if [ -n "$china" ]; then
+        name="崩坏3"
         cover=$cdn/grid/0b3b149db6897e8b374ddf180d4e9521.jpg
         logo=$cdn/logo/38ee6a1e32fb38c76d0d621f8a11cbd7.png
         wide=""
@@ -627,13 +638,17 @@ game() {
       cover=$cdn/grid/b0b4eb564334d66967173c69e9b31572.png
       hero=$cdn/hero/a38fdf88677c4b3458f109b11838a5c2.png
       logo=$cdn/logo/d945f6524dccaaf95dd00ef2280b6c4f.png
-      [ -z "$china" ] || logo=$cdn/logo/536441c217ea25bbc9bdc9cb30895054.png ;;
+      if [ -n "$china" ]; then
+        name="星布谷地"
+        logo=$cdn/logo/536441c217ea25bbc9bdc9cb30895054.png
+      fi ;;
     launcher.exe)
       name="HoYoPlay" row=NOTPROTON_NOTHOYO_HOYOPLAY biz=""
       cover=$cdn/grid/a9fc8e69fb59a5e3edda06e56129b1e6.png
       hero=$cdn/hero/21ad4f972f2471315fb7099e2ab30a53.png
       logo=$cdn/logo/69857e4ffd74f3f24ee2966e851720bf.png
       if [ -n "$china" ]; then
+        name="米哈游启动器"
         cover=$cdn/grid/e3b0d7af30c31ccfa49e4d35d3edf6ab.png
         logo=$cdn/logo/51c5be208099ef8eed867de4bc616e7b.png
       fi ;;
@@ -863,7 +878,7 @@ follow_moves() {
     new=$(printf '%s' "$missing" | awk -v x="/$x" 'substr($0, length($0) - length(x) + 1) == x')
     [ "$(printf '%s\n' "$old" | grep -c .)" = 1 ] && [ "$(printf '%s\n' "$new" | grep -c .)" = 1 ] || continue
     id=${old%%	*}
-    game "$x"
+    game "$new"
     "$helper" set-shortcut "$config/shortcuts.vdf" "$id" Exe "\"$new\"" \
       && "$helper" set-shortcut "$config/shortcuts.vdf" "$id" StartDir "\"$(dirname "$new")\"" \
       && echo "$name moved to $(dirname "$new"), and its shortcut followed." && moved=1
@@ -915,17 +930,21 @@ forget_added() {
 }
 
 # Steam's launch picker only offers a game while a file it names exists in HoYoPlay's folder,
-# and a game can be installed anywhere, so each installed game gets a marker there.
+# and a game can be installed anywhere, so each installed game gets a marker there. China's
+# HoYoPlay has its own, which the picker lists under the games' Chinese names.
 mark_installed() {
   marks="$(dirname "$hoyo_exe")/NotHoyo/installed"
   mkdir -p "$marks" 2> /dev/null || return 0
+  mine="" other=_cn
+  game "$hoyo_exe" && [ -n "$china" ] && mine=_cn other=""
   have_biz=$(installed | while IFS= read -r f; do game "$f" && echo "$biz"; done | sort -u)
   for x in $exes; do
     game "$x"
+    rm -f "$marks/$biz$other"
     if printf '%s\n' "$have_biz" | grep -qx "$biz"; then
-      [ -f "$marks/$biz" ] || : > "$marks/$biz"
+      [ -f "$marks/$biz$mine" ] || : > "$marks/$biz$mine"
     else
-      rm -f "$marks/$biz"
+      rm -f "$marks/$biz$mine"
     fi
   done
 }
