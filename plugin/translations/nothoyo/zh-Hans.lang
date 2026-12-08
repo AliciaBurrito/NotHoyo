@@ -1,0 +1,56 @@
+# NotHoyo for NotProton, in Simplified Chinese.
+
+[NOTPROTON_NOTHOYO_HOYOPLAY]
+label       = 启用 NotHoyo
+launch      = 崩坏：星穹铁道 = NotHoyo/installed/hkrpg = --nothoyo-game=hkrpg
+launch      = 原神 = NotHoyo/installed/hk4e = --nothoyo-game=hk4e
+launch      = 绝区零 = NotHoyo/installed/nap = --nothoyo-game=nap
+launch      = 崩坏3 = NotHoyo/installed/bh3 = --nothoyo-game=bh3
+launch      = 星布谷地 = NotHoyo/installed/hyg = --nothoyo-game=hyg
+
+[NOTPROTON_NOTHOYO_STARRAIL]
+label       = 启用 NotHoyo
+
+[NOTPROTON_NOTHOYO_STARRAIL_FPS]
+label       = 120 帧支持
+description = 将游戏的帧率上限提高到 120。在游戏中保存一次图形设置后生效。
+
+[NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES]
+label       = 视频播放修复
+description = 修复播放时黑屏的视频。
+
+[NOTPROTON_NOTHOYO_GENSHIN]
+label       = 启用 NotHoyo
+
+[NOTPROTON_NOTHOYO_GENSHIN_ARM64]
+label       = ARM64 游戏容器兼容方案
+description = 绕过 FEX 在 ARM64 游戏容器中导致游戏加载时卡住的问题。加载会变得很慢，因此建议改用 Rosetta。
+
+[NOTPROTON_NOTHOYO_GENSHIN_HDR]
+label       = HDR 支持
+description = 启用游戏隐藏的 HDR 支持。
+
+[NOTPROTON_NOTHOYO_ZENLESS]
+label       = 启用 NotHoyo
+
+[NOTPROTON_NOTHOYO_HONKAI3]
+label       = 启用 NotHoyo
+
+[NOTPROTON_NOTHOYO_HONKAI3_ARM64]
+label       = ARM64 游戏容器兼容方案
+description = 绕过 FEX 在 ARM64 游戏容器中导致游戏加载时卡住的问题。加载会变得很慢，因此建议改用 Rosetta。
+
+[NOTPROTON_NOTHOYO_HONKAI3_CUTSCENES]
+label       = 视频播放修复
+description = 修复播放时黑屏的视频。
+
+[NOTPROTON_NOTHOYO_PETITPLANET]
+label       = 启用 NotHoyo
+
+[NOTPROTON_NOTHOYO_PETITPLANET_CUTSCENES]
+label       = 视频播放修复
+description = 修复播放时黑屏的视频。
+
+[NOTPROTON_NOTHOYO_NO_UPDATES]
+label       = 隐藏更新通知
+description = 从此快捷方式开始游戏时，NotHoyo 不再询问新版本。如需更新，请重新运行安装程序。

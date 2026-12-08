@@ -156,7 +156,8 @@ if [ "$uninstall" = 1 ]; then
   [ ! -f "$plugins/nothoyo/nothoyo" ] || sh "$plugins/nothoyo/nothoyo" prefixes > "$tmp/prefixes" 2> /dev/null || true
   # The conf goes first, so NotProton never sees it without its files.
   rm -f "$plugins/nothoyo.conf"
-  rm -rf "$plugins/nothoyo" "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo"
+  rm -rf "$plugins/nothoyo" "$plugins/translations/nothoyo" "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo"
+  rmdir "$plugins/translations" 2> /dev/null || true
   if [ "$kept" = 1 ]; then
     say "NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts are kept,"
     say "but they'll start without NotHoyo now."
@@ -227,6 +228,12 @@ rm -rf "$plugins/nothoyo.old"
 [ ! -d "$plugins/nothoyo" ] || mv "$plugins/nothoyo" "$plugins/nothoyo.old"
 mv "$plugins/nothoyo.new" "$plugins/nothoyo"
 rm -rf "$plugins/nothoyo.old"
+# The translations NotProton shows in the player's language. Ones this release no longer ships are removed.
+rm -rf "$plugins/translations/nothoyo"
+if [ -d "$files/plugins/translations/nothoyo" ]; then
+  mkdir -p "$plugins/translations"
+  cp -R "$files/plugins/translations/nothoyo" "$plugins/translations/"
+fi
 cp "$files/plugins/nothoyo.conf" "$plugins/nothoyo.conf"
 say "NotHoyo $(cat "$plugins/nothoyo/VERSION" 2> /dev/null) is installed."
 

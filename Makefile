@@ -83,6 +83,8 @@ dist: all
 	   tools/nothoyo VERSION "$(DIST)/plugins/nothoyo/"
 	mkdir -p "$(DIST)/plugins/nothoyo/gstreamer"
 	cp $(BUILD)/libgstnothoyo.dylib "$(DIST)/plugins/nothoyo/gstreamer/"
+	mkdir -p "$(DIST)/plugins/translations"
+	cp -R plugin/translations/nothoyo "$(DIST)/plugins/translations/"
 	cp plugin/nothoyo.conf "$(DIST)/plugins/"
 	cp install.sh "$(DIST)/"
 	cd $(BUILD)/dist && ditto -c -k --norsrc --noextattr --keepParent NotHoyo NotHoyo.zip
@@ -102,7 +104,8 @@ install: dist
 	sh "$(DEV)/install.sh" --plugin-only
 
 uninstall:
-	rm -rf "$(INSTALL_DIR)" "$(PLUGINS)/nothoyo.conf"
+	rm -rf "$(INSTALL_DIR)" "$(PLUGINS)/nothoyo.conf" "$(PLUGINS)/translations/nothoyo"
+	rmdir "$(PLUGINS)/translations" 2> /dev/null || true
 
 # The tests that need only this Mac: no Wine, no Steam and no network after the first build. A test
 # that's missing a tool says so and is skipped. NOTPROTON_SRC is a NotProton checkout, for conf.sh.
