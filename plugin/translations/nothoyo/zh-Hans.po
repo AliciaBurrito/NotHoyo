@@ -426,8 +426,8 @@ msgid "Steam didn't close, so nothing was changed."
 msgstr "Steam 没有关闭，因此没有做任何更改。"
 
 #: tools/nothoyo
-msgid "Zenless Zone Zero couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11."
-msgstr "无法将绝区零切换到 Rosetta 2 和 D3DMetal，因此它将以 DX11 启动。"
+msgid "{1} couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11."
+msgstr "无法将 {1} 切换到 Rosetta 2 和 D3DMetal，因此它将以 DX11 启动。"
 
 #: tools/nothoyo
 msgid ""
@@ -456,8 +456,8 @@ msgid "Couldn't start {1} (error {2})."
 msgstr "无法启动 {1}（错误 {2}）。"
 
 #: src/launcher/main.c
-msgid "Zenless Zone Zero couldn't be switched to DX12."
-msgstr "无法将绝区零切换到 DX12。"
+msgid "{1} couldn't be switched to DX12."
+msgstr "无法将 {1} 切换到 DX12。"
 
 #: src/launcher/main.c
 msgid ""
@@ -549,11 +549,11 @@ msgstr ""
 
 #: src/launcher/main.c
 msgid ""
-"Launch with DX12 is ticked, but Zenless Zone Zero's Steam shortcut can't run DX12. It needs Rosetta 2 and D3DMetal.\n"
+"Launch with DX12 is ticked, but {1}'s Steam shortcut can't run DX12. It needs Rosetta 2 and D3DMetal.\n"
 "\n"
 "NotHoyo can switch it, which restarts Steam."
 msgstr ""
-"已勾选“以 DX12 启动”，但绝区零的 Steam 快捷方式无法运行 DX12，它需要 Rosetta 2 和 D3DMetal。\n"
+"已勾选“以 DX12 启动”，但 {1} 的 Steam 快捷方式无法运行 DX12，它需要 Rosetta 2 和 D3DMetal。\n"
 "\n"
 "NotHoyo 可以为你切换，这会重新启动 Steam。"
 

@@ -16,6 +16,7 @@ typedef struct {
     const wchar_t *biz;          // Hoyo's own short name, what --nothoyo-game takes
     const wchar_t *exe;          // file name only
     const wchar_t *name;
+    const wchar_t *name_cn;      // the name China's HoYoPlay shows
     BOOL needs_patch;
     const char *min_version;     // oldest game_version we're happy to launch, NULL for any
 } game_info;
@@ -30,6 +31,9 @@ const game_info *game_from_exe(const wchar_t *path);
 
 // The game HoYoPlay knows by this short name, e.g. hkrpg. NULL if it isn't one of ours.
 const game_info *game_from_biz(const wchar_t *biz);
+
+// The game's name as its HoYoPlay shows it, going by the config.ini in dir.
+const wchar_t *game_name(const game_info *game, const wchar_t *dir);
 
 // HoYoPlay's own launcher, either the launcher.exe stub or HYP.exe in a version folder.
 BOOL is_hoyoplay_exe(const wchar_t *path);

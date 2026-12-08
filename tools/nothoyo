@@ -1276,7 +1276,9 @@ sync_cmd() {
       done
       find_hoyoplay "$2" && locked apply
       if [ "$4" = dx12 ] && ! locked dx12_switch "$3"; then
-        dialog caution "Zenless Zone Zero couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11." > /dev/null
+        game "$3"
+        dialog caution "{1} couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11." "$name" \
+          > /dev/null
       fi
       rm -f "$lock"
       # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.

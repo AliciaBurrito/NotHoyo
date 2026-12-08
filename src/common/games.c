@@ -5,12 +5,12 @@
 
 // SR 3.8.0 and up work with the same patcher.
 static const game_info GAMES[] = {
-    { GAME_HSR,     L"hkrpg", L"StarRail.exe",        L"Honkai: Star Rail", TRUE,  "3.8.0" },
-    { GAME_GENSHIN, L"hk4e",  L"GenshinImpact.exe",   L"Genshin Impact",    FALSE, NULL },
-    { GAME_GENSHIN, L"hk4e",  L"YuanShen.exe",        L"Genshin Impact",    FALSE, NULL },
-    { GAME_ZZZ,     L"nap",   L"ZenlessZoneZero.exe", L"Zenless Zone Zero", FALSE, NULL },
-    { GAME_HI3,     L"bh3",   L"BH3.exe",             L"Honkai Impact 3rd", FALSE, NULL },
-    { GAME_PETIT,   L"hyg",   L"PetitPlanet.exe",     L"Petit Planet",      FALSE, NULL },
+    { GAME_HSR,     L"hkrpg", L"StarRail.exe",        L"Honkai: Star Rail", L"崩坏：星穹铁道", TRUE,  "3.8.0" },
+    { GAME_GENSHIN, L"hk4e",  L"GenshinImpact.exe",   L"Genshin Impact",    L"原神", FALSE, NULL },
+    { GAME_GENSHIN, L"hk4e",  L"YuanShen.exe",        L"Genshin Impact",    L"原神", FALSE, NULL },
+    { GAME_ZZZ,     L"nap",   L"ZenlessZoneZero.exe", L"Zenless Zone Zero", L"绝区零", FALSE, NULL },
+    { GAME_HI3,     L"bh3",   L"BH3.exe",             L"Honkai Impact 3rd", L"崩坏3", FALSE, NULL },
+    { GAME_PETIT,   L"hyg",   L"PetitPlanet.exe",     L"Petit Planet",      L"星布谷地", FALSE, NULL },
 };
 
 const game_info *game_from_exe(const wchar_t *path) {
@@ -19,6 +19,14 @@ const game_info *game_from_exe(const wchar_t *path) {
         if (_wcsicmp(name, GAMES[i].exe) == 0) return &GAMES[i];
     }
     return NULL;
+}
+
+const wchar_t *game_name(const game_info *game, const wchar_t *dir) {
+    wchar_t ini[MAX_PATH], cps[32];
+    _snwprintf(ini, MAX_PATH, L"%ls\\config.ini", dir);
+    GetPrivateProfileStringW(L"General", L"cps", L"", cps, 32, ini);
+    BOOL china = _wcsicmp(game->exe, L"YuanShen.exe") == 0 || wcscmp(cps, L"hyp_mihoyo") == 0;
+    return china ? game->name_cn : game->name;
 }
 
 const game_info *game_from_biz(const wchar_t *biz) {
