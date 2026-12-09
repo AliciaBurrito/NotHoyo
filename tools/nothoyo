@@ -7,7 +7,7 @@
 #   nothoyo sync now|add|dx12 <game exe>       game shortcuts, kept in step with HoYoPlay
 #   nothoyo open <game exe>                    starts a game from its own Steam shortcut
 #   nothoyo update check|offer                 newer NotHoyo releases
-#   nothoyo hosts check|block|unblock          the analytics servers in /etc/hosts
+#   nothoyo hosts unblock                      removes an older version's /etc/hosts block
 #   nothoyo text <message> [value ...]         NotHoyo's words in the Mac's language
 #   nothoyo dialog <stop|caution|note> <message> [value ...] [-- button ...]
 #   nothoyo dx12 on|off|get|dx11|ready|untick  Zenless Zone Zero's DX12 choice
