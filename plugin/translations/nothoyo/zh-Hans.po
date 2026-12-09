@@ -48,36 +48,44 @@ msgid "this is for macOS"
 msgstr "此程序仅适用于 macOS"
 
 #: install.sh
-msgid "NotHoyo and HoYoPlay are already set up. What would you like to do?"
-msgstr "NotHoyo 和 HoYoPlay 均已设置好。你想做什么？"
+msgid "NotHoyo and {1} are already set up. What would you like to do?"
+msgstr "NotHoyo 和 {1} 均已设置好。你想做什么？"
 
 #: install.sh
-msgid "Update NotHoyo and add any new games to Steam"
-msgstr "更新 NotHoyo，并将新游戏添加到 Steam"
+msgid "This is for 米哈游启动器. For the global HoYoPlay, run this again with --global."
+msgstr "以下操作针对米哈游启动器。如需管理国际版 HoYoPlay，请使用 --global 重新运行此脚本。"
+
+#: install.sh
+msgid "This is for the global HoYoPlay. For 米哈游启动器, run this again with --cn."
+msgstr "以下操作针对国际版 HoYoPlay。如需管理米哈游启动器，请使用 --cn 重新运行此脚本。"
+
+#: install.sh
+msgid "Update NotHoyo (default)"
+msgstr "更新 NotHoyo（默认）"
 
 #: install.sh
 msgid "Reinstall HoYoPlay"
 msgstr "重新安装 HoYoPlay"
 
 #: install.sh
-msgid "Add HoYoPlay for mainland China (米哈游启动器)"
-msgstr "添加中国大陆版 HoYoPlay（米哈游启动器）"
+msgid "Install HoYoPlay for mainland China (米哈游启动器)"
+msgstr "安装中国大陆版 HoYoPlay（米哈游启动器）"
 
 #: install.sh
-msgid "Add the global HoYoPlay"
-msgstr "添加国际版 HoYoPlay"
+msgid "Install the global HoYoPlay"
+msgstr "安装国际版 HoYoPlay"
 
 #: install.sh
-msgid "Reset NotHoyo's Steam shortcuts, and add back games you removed"
-msgstr "将 NotHoyo 的 Steam 快捷方式恢复为默认选项，并重新添加你移除的游戏"
+msgid "Repair NotHoyo's Steam shortcuts"
+msgstr "修复 NotHoyo 的 Steam 快捷方式"
 
 #: install.sh
-msgid "List NotHoyo's prefixes and their sizes"
-msgstr "列出 NotHoyo 的游戏容器及其大小"
+msgid "List NotHoyo's prefixes"
+msgstr "列出 NotHoyo 的游戏容器"
 
 #: install.sh
-msgid "Put NotHoyo's logs in a zip on your Desktop, for a bug report"
-msgstr "将 NotHoyo 的日志打包成 zip 放到桌面，用于提交错误报告"
+msgid "Copy NotHoyo's logs to your Desktop"
+msgstr "将 NotHoyo 的日志复制到桌面"
 
 #: install.sh
 msgid "Uninstall NotHoyo"
@@ -193,16 +201,24 @@ msgid "the patch download isn't the expected file, so nothing was changed"
 msgstr "下载的补丁与预期文件不符，因此没有做任何更改"
 
 #: install.sh
-msgid "NotHoyo {1} is installed."
-msgstr "NotHoyo {1} 已安装。"
+msgid "NotHoyo {1} has been installed."
+msgstr "已安装 NotHoyo {1}。"
+
+#: install.sh
+msgid "NotHoyo {1} is already installed."
+msgstr "NotHoyo {1} 已经安装。"
+
+#: install.sh
+msgid "NotHoyo has been updated from {1} to {2}."
+msgstr "NotHoyo 已从 {1} 更新到 {2}。"
+
+#: install.sh
+msgid "NotHoyo has been updated to {1}."
+msgstr "NotHoyo 已更新到 {1}。"
 
 #: install.sh
 msgid "Couldn't find your Steam account, so HoYoPlay wasn't added to Steam."
 msgstr "找不到你的 Steam 账户，因此没有将 HoYoPlay 添加到 Steam。"
-
-#: install.sh
-msgid "Install HoYoPlay for mainland China (米哈游启动器)? Say no for the global version."
-msgstr "安装中国大陆版 HoYoPlay（米哈游启动器）吗？选择“否”将安装国际版。"
 
 #: install.sh
 msgid "You already have a {1} shortcut, so it's kept. Checking HoYoPlay and your games..."
@@ -218,6 +234,14 @@ msgstr ""
 "如果你想自己设置，可以跳过这一步。"
 
 #: install.sh
+msgid ""
+"As this Mac's region is mainland China, this is China's HoYoPlay, 米哈游启动器.\n"
+"For the global HoYoPlay, run this again with --global."
+msgstr ""
+"由于这台 Mac 的地区设置为中国大陆，将安装中国大陆版 HoYoPlay（米哈游启动器）。\n"
+"如需国际版 HoYoPlay，请使用 --global 重新运行此脚本。"
+
+#: install.sh
 msgid "Set up {1} in Steam?"
 msgstr "在 Steam 中设置 {1} 吗？"
 
@@ -228,12 +252,8 @@ msgstr ""
 "然后重新运行。"
 
 #: install.sh
-msgid "HoYoPlay is installed in {1}."
-msgstr "HoYoPlay 已安装在 {1}。"
-
-#: install.sh
-msgid "Reinstall HoYoPlay anyway? This can fix it if it's misbehaving."
-msgstr "仍要重新安装 HoYoPlay 吗？如果它运行异常，这样做可能会修复问题。"
+msgid "HoYoPlay isn't installed any more, so its games can't be repaired. Run this again and choose Reinstall HoYoPlay."
+msgstr "HoYoPlay 已不再安装，因此无法修复其游戏。请重新运行此脚本，然后选择“重新安装 HoYoPlay”。"
 
 #: install.sh
 msgid "Your {1} shortcut is in Steam, but HoYoPlay itself isn't installed any more."
@@ -316,20 +336,28 @@ msgid "NotHoyo wants to stop blocking HoYoverse's analytics servers."
 msgstr "NotHoyo 想要停止屏蔽 HoYoverse 的数据分析服务器。"
 
 #: tools/nothoyo
-msgid "Saved {1}"
-msgstr "已保存 {1}"
+msgid "Saved your logs to your Desktop as \"{1}\". Attach it to your bug report."
+msgstr "日志已保存到桌面，文件名为“{1}”。请将其附加到你的错误报告中。"
 
 #: tools/nothoyo
 msgid "Unknown game"
 msgstr "未知游戏"
 
 #: tools/nothoyo
-msgid "never"
-msgstr "从未"
+msgid "NotHoyo's prefixes:"
+msgstr "NotHoyo 的游戏容器："
 
 #: tools/nothoyo
-msgid "NotHoyo's prefixes, in {1}:"
-msgstr "NotHoyo 的游戏容器，位于 {1}："
+msgid "never used, in Steam"
+msgstr "从未使用，已在 Steam 中"
+
+#: tools/nothoyo
+msgid "never used, no shortcut uses it any more"
+msgstr "从未使用，已没有快捷方式使用它"
+
+#: tools/nothoyo
+msgid "never used, Steam's shortcuts couldn't be read"
+msgstr "从未使用，无法读取 Steam 的快捷方式"
 
 #: tools/nothoyo
 msgid "last used {1}, in Steam"

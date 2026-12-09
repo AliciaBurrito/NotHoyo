@@ -422,7 +422,7 @@ logs_cmd() {
   zip="$HOME/Desktop/NotHoyo logs $(date '+%Y-%m-%d %H.%M').zip"
   (cd "$tmp" && ditto -c -k --norsrc --noextattr --keepParent "NotHoyo logs" "$zip") || { rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
-  text "Saved {1}" "$zip"
+  text "Saved your logs to your Desktop as \"{1}\". Attach it to your bug report." "$(basename "$zip")"
   open -R "$zip" 2> /dev/null
   return 0
 }
@@ -468,10 +468,18 @@ prefixes_cmd() {
     fi
     game "$exe" 2> /dev/null || name=$(text "Unknown game")
     size=$(du -sh "$compat/$id" 2> /dev/null | cut -f1)
-    used=$(stat -f %Sm -t %Y-%m-%d "$compat/$id/notproton-run.log" 2> /dev/null || text "never")
-    [ "$found" = 1 ] || text "NotHoyo's prefixes, in {1}:" "$compat"
+    used=$(stat -f %Sm -t %Y-%m-%d "$compat/$id/notproton-run.log" 2> /dev/null || true)
+    [ "$found" = 1 ] || { text "NotHoyo's prefixes:"; echo; }
     found=1
-    if [ "$in_steam" = 1 ]; then
+    if [ -z "$used" ]; then
+      if [ "$in_steam" = 1 ]; then
+        status=$(text "never used, in Steam")
+      elif [ "$readable" = 1 ]; then
+        status=$(text "never used, no shortcut uses it any more")
+      else
+        status=$(text "never used, Steam's shortcuts couldn't be read")
+      fi
+    elif [ "$in_steam" = 1 ]; then
       status=$(text "last used {1}, in Steam" "$used")
     elif [ "$readable" = 1 ]; then
       status=$(text "last used {1}, no shortcut uses it any more" "$used")
@@ -483,13 +491,14 @@ prefixes_cmd() {
       "$compat/$id/"*)
         [ "${exe##*/}" = launcher.exe ] && [ -d "$(dirname "$exe")/games" ] \
           && printf '              %s\n' "$(text "It holds the games HoYoPlay installed ({1})." \
-               "$(du -sh "$(dirname "$exe")/games" 2> /dev/null | cut -f1)")" ;;
+               "$(du -sh "$(dirname "$exe")/games" 2> /dev/null | cut -f1 | tr -d ' ')")" ;;
     esac
   done
   if [ "$found" = 0 ]; then
     text "NotHoyo has no prefixes."
     return 0
   fi
+  echo
   text "To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also deletes the
 games installed inside it."
 }

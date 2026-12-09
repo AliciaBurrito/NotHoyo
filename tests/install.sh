@@ -40,7 +40,7 @@ check "before anything is installed" test ! -e "$plugins/nothoyo"
 
 echo 1.3.0 > "$support/notproton/dylib.version"
 check "install the plugin" installer --plugin-only
-check "saying which version" grep -qx "NotHoyo $(cat "$root/VERSION") is installed." "$work/out"
+check "saying which version" grep -qx "NotHoyo $(cat "$root/VERSION") has been installed." "$work/out"
 check "the conf is there" cmp -s "$plugins/nothoyo.conf" "$root/plugin/nothoyo.conf"
 check "with its Chinese translation" cmp -s "$plugins/translations/nothoyo/zh-Hans.lang" "$root/plugin/translations/nothoyo/zh-Hans.lang"
 check "the script is there" cmp -s "$plugins/nothoyo/nothoyo" "$root/tools/nothoyo"
@@ -53,9 +53,12 @@ echo stale > "$plugins/translations/nothoyo/xx.lang"
 mkdir -p "$plugins/translations/other" && echo other > "$plugins/translations/other/it.lang"
 HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \
   sh "$release/install.sh" --plugin-only < /dev/null > "$work/out" 2>&1
-check "an update" grep -q "is installed" "$work/out"
+check "the same version again" grep -qx "NotHoyo $(cat "$root/VERSION") is already installed." "$work/out"
 check "keeps the patch without downloading it" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
 check "and replaces the old files" test ! -e "$plugins/nothoyo/stale-file"
+echo 0.0.1 > "$plugins/nothoyo/VERSION"
+check "an update" installer --plugin-only
+check "says which version it came from" grep -qx "NotHoyo has been updated from 0.0.1 to $(cat "$root/VERSION")." "$work/out"
 check "and drops a translation it no longer has" test ! -e "$plugins/translations/nothoyo/xx.lang"
 check "but not another plugin's" test -f "$plugins/translations/other/it.lang"
 same "leaving nothing half done" "nothoyo nothoyo.conf translations" "$(ls "$plugins" | tr '\n' ' ' | sed 's/ $//')"
@@ -90,18 +93,27 @@ check "finds it" grep -q "You already have a HoYoPlay shortcut" "$work/out"
 check "and leaves Steam's shortcuts alone" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
 
 # With no options once everything is set up, a menu of what --help lists.
-menu() { NOTHOYO_MENU_ANSWER=$1 installer; }
+menu() { answer=$1; shift; NOTHOYO_MENU_ANSWER=$answer installer "$@"; }
 check "the menu's Quit" menu 8
 check "shows the menu" grep -q "already set up. What would you like to do?" "$work/out"
-check "offering China's HoYoPlay" grep -q "^  3  Add HoYoPlay for mainland China" "$work/out"
-check "but not the global one it has" sh -c '! grep -q "Add the global HoYoPlay" "$1"' - "$work/out"
-check "and quits without installing" sh -c '! grep -q "is installed" "$1"' - "$work/out"
+check "with a blank line above and below the list" sh -c \
+  'grep -A1 "What would you like to do" "$1" | tail -n 1 | grep -qx "" && grep -A1 "^  8  Quit" "$1" | tail -n 1 | grep -qx ""' - "$work/out"
+check "offering China's HoYoPlay" grep -q "^  3  Install HoYoPlay for mainland China" "$work/out"
+check "but not the global one it has" sh -c '! grep -q "Install the global HoYoPlay" "$1"' - "$work/out"
+check "and quits without installing" sh -c '! grep -Eq "has been installed|is already installed|has been updated" "$1"' - "$work/out"
 check "the menu's prefixes" menu 5
-check "goes straight there" sh -c '! grep -q "is installed" "$1"' - "$work/out"
+check "goes straight there" sh -c '! grep -Eq "has been installed|is already installed|has been updated" "$1"' - "$work/out"
 check "the menu's update" menu 1
 check "updates" grep -q "You already have a HoYoPlay shortcut" "$work/out"
 fails_ok "a choice it doesn't have" menu 9
+check "--global with the global HoYoPlay" menu 8 --global
+check "shows the menu too" grep -q "NotHoyo and HoYoPlay are already set up" "$work/out"
+menu 8 --cn
+check "but not --cn without China's" sh -c '! grep -q "What would you like to do" "$1"' - "$work/out"
 check "and leaves Steam's shortcuts alone" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
+check "the menu's repair" menu 4
+check "resets the shortcuts" grep -q "back to NotHoyo's defaults" "$work/out"
+cp "$work/shortcuts-before.vdf" "$config/shortcuts.vdf"
 
 check "--prefixes" installer --prefixes
 check "--logs" installer --logs
@@ -131,10 +143,12 @@ cp "$config/shortcuts.vdf" "$work/with-hoyoplay.vdf"
 "$root/build/nothoyo-steam" remove-shortcut "$config/shortcuts.vdf" 3000000001
 cp "$config/shortcuts.vdf" "$work/without-hoyoplay.vdf"
 same "a Mac set to China gets China's HoYoPlay" cn "$(setup zh_CN)"
+check "saying why, and how to get the global one" grep -q "run this again with --global" "$work/out"
 cp "$work/without-hoyoplay.vdf" "$config/shortcuts.vdf"
 same "unless --global says otherwise" global "$(setup zh_CN --global)"
 cp "$work/without-hoyoplay.vdf" "$config/shortcuts.vdf"
 same "other Macs get the global one" global "$(setup en_US)"
+check "without a word about China's" sh -c '! grep -q "mainland China" "$1"' - "$work/out"
 cp "$work/without-hoyoplay.vdf" "$config/shortcuts.vdf"
 same "unless --cn says otherwise" cn "$(setup en_US --cn)"
 cp "$work/with-hoyoplay.vdf" "$config/shortcuts.vdf"
@@ -156,6 +170,12 @@ check "with a prefix of its own" test "$cn_id" != 3000000001 -a -f "$steam/steam
 check "and keeps the global one" sh -c '"$1" shortcuts "$2" | cut -f1 | grep -qx 3000000001' - "$root/build/nothoyo-steam" "$config/shortcuts.vdf"
 check "a second run finds it" installer --yes --cn
 check "rather than installing it again" grep -q "You already have a 米哈游启动器 shortcut" "$work/out"
+check "with both, the menu" menu 7
+check "is for the global one" grep -q "This is for the global HoYoPlay. For 米哈游启动器, run this again with --cn." "$work/out"
+check "and offers neither region" sh -c '! grep -q "^  [0-9]  Install" "$1"' - "$work/out"
+check "and with --cn" menu 7 --cn
+check "is for China's" grep -q "NotHoyo and 米哈游启动器 are already set up" "$work/out"
+check "saying how to get to the global one" grep -q "run this again with --global" "$work/out"
 "$root/build/nothoyo-steam" remove-shortcut "$config/shortcuts.vdf" "$cn_id"
 printf '#!/bin/sh\n' > "$steam/compatibilitytools.d/notproton-fex-1/run"
 "$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | grep -q StarRail \

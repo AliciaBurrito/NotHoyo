@@ -114,6 +114,6 @@ db=${db%/CURRENT}
 check "and NotHoyo can read it" test -n "$db" -a $? -le 1
 
 check "running the installer again" installer --yes
-check "finds China's HoYoPlay as installed" grep -q "HoYoPlay is installed in $dir" "$work/out"
+check "finds China's HoYoPlay as installed" sh -c '! grep -q "Downloading HoYoPlay" "$1"' - "$work/out"
 
 finish

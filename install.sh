@@ -84,17 +84,19 @@ usage() {
   install.sh --help          show this"
 }
 
+# Whether anything but a region was asked for, which skips the menu.
+options=0
 for arg in "$@"; do
   case "$arg" in
-    --plugin-only) plugin_only=1 ;;
-    --yes) yes=1 ;;
-    --reinstall) reinstall=1 ;;
+    --plugin-only) plugin_only=1; options=1 ;;
+    --yes) yes=1; options=1 ;;
+    --reinstall) reinstall=1; options=1 ;;
     --global) region=global ;;
     --cn) region=cn ;;
-    --repair) repair=1 ;;
-    --logs) logs=1 ;;
-    --prefixes) prefixes=1 ;;
-    --uninstall) uninstall=1 ;;
+    --repair) repair=1; options=1 ;;
+    --logs) logs=1; options=1 ;;
+    --prefixes) prefixes=1; options=1 ;;
+    --uninstall) uninstall=1; options=1 ;;
     -h | --help) usage; exit 0 ;;
     *) say "install.sh doesn't know {1}. Run it with --help to see what it can do." "$arg" >&2; exit 2 ;;
   esac
@@ -147,33 +149,52 @@ hoyoplays() {
   done | sort -u
 }
 
-# Run with no options once NotHoyo and HoYoPlay are set up, it asks what to do from what --help
-# lists. Tests answer with NOTHOYO_MENU_ANSWER.
-if [ $# = 0 ] && [ -f "$plugins/nothoyo/nothoyo" ] \
+# Run with no options, or only --cn or --global, once NotHoyo and that HoYoPlay are set up, it
+# asks what to do from what --help lists. Tests answer with NOTHOYO_MENU_ANSWER.
+if [ "$options" = 0 ] && [ -f "$plugins/nothoyo/nothoyo" ] \
    && { [ -n "${NOTHOYO_MENU_ANSWER-}" ] || { : < /dev/tty; } 2> /dev/null; }; then
   have=$(hoyoplays)
+  # A region without its HoYoPlay yet goes on to set it up instead.
+  [ -z "$region" ] || printf '%s\n' "$have" | grep -qx "$region" || have=""
   if [ -n "$have" ]; then
+    # With only China's HoYoPlay, the menu is about that one.
+    [ -n "$region" ] || [ "$have" != cn ] || region=cn
+    # The other region's HoYoPlay is offered when there's only one.
     actions="update reinstall"
     case "$have" in *cn*) ;; *) actions="$actions cn" ;; esac
     case "$have" in *global*) ;; *) actions="$actions global" ;; esac
     actions="$actions repair prefixes logs uninstall quit"
-    say "NotHoyo and HoYoPlay are already set up. What would you like to do?"
+    if [ "$region" = cn ]; then
+      say "NotHoyo and {1} are already set up. What would you like to do?" "米哈游启动器"
+    else
+      say "NotHoyo and {1} are already set up. What would you like to do?" "HoYoPlay"
+    fi
+    # With both, say which one this is about and how to get to the other.
+    if [ "$(printf '%s\n' "$have" | wc -l | tr -d ' ')" = 2 ]; then
+      if [ "$region" = cn ]; then
+        say "This is for 米哈游启动器. For the global HoYoPlay, run this again with --global."
+      else
+        say "This is for the global HoYoPlay. For 米哈游启动器, run this again with --cn."
+      fi
+    fi
+    say ""
     n=0
     for a in $actions; do
       n=$((n + 1))
       case "$a" in
-        update) label=$(say "Update NotHoyo and add any new games to Steam") ;;
+        update) label=$(say "Update NotHoyo (default)") ;;
         reinstall) label=$(say "Reinstall HoYoPlay") ;;
-        cn) label=$(say "Add HoYoPlay for mainland China (米哈游启动器)") ;;
-        global) label=$(say "Add the global HoYoPlay") ;;
-        repair) label=$(say "Reset NotHoyo's Steam shortcuts, and add back games you removed") ;;
-        prefixes) label=$(say "List NotHoyo's prefixes and their sizes") ;;
-        logs) label=$(say "Put NotHoyo's logs in a zip on your Desktop, for a bug report") ;;
+        cn) label=$(say "Install HoYoPlay for mainland China (米哈游启动器)") ;;
+        global) label=$(say "Install the global HoYoPlay") ;;
+        repair) label=$(say "Repair NotHoyo's Steam shortcuts") ;;
+        prefixes) label=$(say "List NotHoyo's prefixes") ;;
+        logs) label=$(say "Copy NotHoyo's logs to your Desktop") ;;
         uninstall) label=$(say "Uninstall NotHoyo") ;;
         quit) label=$(say "Quit") ;;
       esac
       printf '  %s  %s\n' "$n" "$label"
     done
+    say ""
     while :; do
       if [ -n "${NOTHOYO_MENU_ANSWER-}" ]; then
         choice=$NOTHOYO_MENU_ANSWER
@@ -188,8 +209,6 @@ if [ $# = 0 ] && [ -f "$plugins/nothoyo/nothoyo" ] \
       esac
       [ -z "${NOTHOYO_MENU_ANSWER-}" ] || exit 2
     done
-    # With only China's HoYoPlay, the rest is about that one.
-    [ "$have" != cn ] || region=cn
     case "$(echo $actions | cut -d' ' -f"$choice")" in
       reinstall) reinstall=1 ;;
       cn) region=cn ;;
@@ -206,12 +225,16 @@ fi
 
 if [ "$logs" = 1 ]; then
   [ -f "$plugins/nothoyo/nothoyo" ] || die "NotHoyo isn't installed."
-  exec sh "$plugins/nothoyo/nothoyo" logs
+  sh "$plugins/nothoyo/nothoyo" logs || exit
+  say ""
+  exit 0
 fi
 
 if [ "$prefixes" = 1 ]; then
   [ -f "$plugins/nothoyo/nothoyo" ] || die "NotHoyo isn't installed."
-  exec sh "$plugins/nothoyo/nothoyo" prefixes
+  sh "$plugins/nothoyo/nothoyo" prefixes || exit
+  say ""
+  exit 0
 fi
 
 if [ "$uninstall" = 1 ]; then
@@ -227,7 +250,10 @@ if [ "$uninstall" = 1 ]; then
     done > "$tmp/ours"
   fi
   kept=0
+  # Each step is set apart by a blank line, but not before the first.
+  spoke=0
   if [ -s "$tmp/ours" ]; then
+    spoke=1
     say "{1} of your Steam shortcuts use NotHoyo." "$(grep -c . "$tmp/ours")"
     if ! ask_no "Remove them from Steam too? Their games and prefixes stay."; then
       kept=1
@@ -243,6 +269,8 @@ if [ "$uninstall" = 1 ]; then
   fi
   # Older versions blocked the analytics servers in /etc/hosts.
   if [ -f "$plugins/nothoyo/nothoyo" ] && grep -q '^# NotHoyo begin$' "${NOTHOYO_HOSTS_FILE:-/etc/hosts}" 2> /dev/null; then
+    [ "$spoke" = 0 ] || say ""
+    spoke=1
     ask_no "Stop blocking HoYoverse's analytics servers too? You'll be asked for your password." \
       && { sh "$plugins/nothoyo/nothoyo" hosts unblock || say "They're still blocked."; }
   fi
@@ -259,6 +287,7 @@ if [ "$uninstall" = 1 ]; then
   rm -f "$plugins/nothoyo.conf"
   rm -rf "$plugins/nothoyo" "$plugins/translations/nothoyo" "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo"
   rmdir "$plugins/translations" 2> /dev/null || true
+  [ "$spoke" = 0 ] || say ""
   if [ "$kept" = 1 ]; then
     say "NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts are kept,
 but they'll start without NotHoyo now."
@@ -309,6 +338,11 @@ else
   [ -f "$files/plugins/nothoyo.conf" ] || die "the download doesn't look like a NotHoyo release"
 fi
 
+# Which NotHoyo was here before, if any, to say whether this installed, updated or kept it.
+had=0
+[ ! -f "$plugins/nothoyo.conf" ] || had=1
+was=$(cat "$plugins/nothoyo/VERSION" 2> /dev/null || true)
+
 # Built beside the old plugin and swapped in when complete. The conf goes last, so NotProton
 # never sees it without its files.
 mkdir -p "$plugins"
@@ -341,7 +375,16 @@ if [ -d "$files/plugins/translations/nothoyo" ]; then
   cp -R "$files/plugins/translations/nothoyo" "$plugins/translations/"
 fi
 cp "$files/plugins/nothoyo.conf" "$plugins/nothoyo.conf"
-say "NotHoyo {1} is installed." "$(cat "$plugins/nothoyo/VERSION" 2> /dev/null)"
+now=$(cat "$plugins/nothoyo/VERSION" 2> /dev/null || true)
+if [ "$had" = 0 ]; then
+  say "NotHoyo {1} has been installed." "$now"
+elif [ "$was" = "$now" ]; then
+  say "NotHoyo {1} is already installed." "$now"
+elif [ -n "$was" ]; then
+  say "NotHoyo has been updated from {1} to {2}." "$was" "$now"
+else
+  say "NotHoyo has been updated to {1}." "$now"
+fi
 nothoyo="$plugins/nothoyo/nothoyo"
 
 [ "$plugin_only" = 0 ] || exit 0
@@ -360,6 +403,7 @@ user=$(awk '
 ' "$steam/config/loginusers.vdf" 2>/dev/null || true)
 [ -n "$user" ] && user=$((user - 76561197960265728))
 if [ -z "$user" ] || [ ! -d "$steam/userdata/$user" ]; then
+  say ""
   say "Couldn't find your Steam account, so HoYoPlay wasn't added to Steam."
   exit 0
 fi
@@ -367,7 +411,8 @@ config="$steam/userdata/$user/config"
 
 # China's HoYoPlay gets a shortcut and prefix of its own, under its own name, so it can sit
 # beside the global one.
-# Without --cn or --global, Macs set to mainland China are asked, unless one is in Steam already.
+# Without --cn or --global, it goes by the Mac's region: China's on Macs set to mainland China,
+# otherwise the global one.
 [ "$region" != cn ] || name="米哈游启动器"
 
 # Whether the HoYoPlay shortcut with id $1 is for the region asked for, by its prefix's registry.
@@ -390,23 +435,28 @@ find_hoyo() {
 }
 have_hoyoplay=0
 hoyo_id=$(find_hoyo || true)
+by_region=0
 if [ -z "$hoyo_id" ] && [ -z "$region" ]; then
   case "$(defaults read -g AppleLocale 2> /dev/null)" in
     *_CN | *_CN@*)
-      say ""
-      if ask "Install HoYoPlay for mainland China (米哈游启动器)? Say no for the global version."; then
-        region=cn
-        name="米哈游启动器"
-      fi ;;
+      region=cn
+      name="米哈游启动器"
+      by_region=1 ;;
   esac
 fi
 if [ -n "$hoyo_id" ]; then
   have_hoyoplay=1
+  say ""
   say "You already have a {1} shortcut, so it's kept. Checking HoYoPlay and your games..." "$name"
 else
   say ""
   say "NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on
 and library artwork added. Skip this if you'd rather set it up yourself."
+  if [ "$by_region" = 1 ]; then
+    say ""
+    say "As this Mac's region is mainland China, this is China's HoYoPlay, 米哈游启动器.
+For the global HoYoPlay, run this again with --global."
+  fi
   ask "Set up {1} in Steam?" "$name" || exit 0
 fi
 
@@ -468,18 +518,13 @@ if [ "$have_hoyoplay" = 1 ]; then
   exe=$shortcut_exe
 fi
 
-# Same prefix every time, so an earlier setup's HoYoPlay may still be there. Without its prefix
-# HoYoPlay has lost its settings, so it counts as gone even if its files are elsewhere.
-# Installing it again over itself can fix a broken install, so that's offered too.
+# Same prefix every time, so an earlier HoYoPlay may still be there. Without its prefix it has lost its
+# settings, so it counts as gone. Installing over it only happens with --reinstall or the menu.
 installed=0
 [ -d "$prefix/pfx" ] && find_launcher && installed=1
-if [ "$installed" = 1 ] && [ "$reinstall" = 0 ]; then
-  say ""
-  say "HoYoPlay is installed in {1}." "$(dirname "$exe")"
-  ask_no "Reinstall HoYoPlay anyway? This can fix it if it's misbehaving." && reinstall=1
-fi
 if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
   if [ "$installed" = 0 ] && [ "$have_hoyoplay" = 1 ]; then
+    [ "$repair" = 0 ] || die "HoYoPlay isn't installed any more, so its games can't be repaired. Run this again and choose Reinstall HoYoPlay."
     say ""
     say "Your {1} shortcut is in Steam, but HoYoPlay itself isn't installed any more." "$name"
     ask "Install HoYoPlay again?" || exit 0
@@ -489,6 +534,7 @@ if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
   say "Downloading HoYoPlay..."
   curl -fsSL --retry 2 --connect-timeout 30 "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" \
     || die "couldn't download HoYoPlay"
+  say ""
   say "Starting HoYoPlay's installer. Its window can take a minute or two to appear while
 everything is set up, so leave this running.
 When it opens, proceed with installation. Once it's done,
@@ -518,16 +564,19 @@ HoYoPlay will close by itself. From now on, you'll launch it from Steam."
   done
   wait "$setup" 2> /dev/null || true
   find_launcher || die "HoYoPlay didn't finish installing. Run this again to retry."
+  say ""
   say "HoYoPlay is installed."
 fi
 
 # Nothing to add, remove, move or reset, so Steam can stay open.
 if [ "$have_hoyoplay" = 1 ] && [ "$exe" = "$shortcut_exe" ] && [ "$repair" = 0 ] \
    && sh "$nothoyo" sync check "$(dirname "$exe")"; then
+  say ""
   say "Your games are already in Steam, so nothing needs changing."
   exit 0
 fi
 
+say ""
 close_steam "Steam needs to close to update your library. Close it now?" || die "Steam is still open. Run this again when it's closed."
 
 for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do

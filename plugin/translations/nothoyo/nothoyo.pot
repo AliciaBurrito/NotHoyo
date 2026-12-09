@@ -34,11 +34,19 @@ msgid "this is for macOS"
 msgstr ""
 
 #: install.sh
-msgid "NotHoyo and HoYoPlay are already set up. What would you like to do?"
+msgid "NotHoyo and {1} are already set up. What would you like to do?"
 msgstr ""
 
 #: install.sh
-msgid "Update NotHoyo and add any new games to Steam"
+msgid "This is for 米哈游启动器. For the global HoYoPlay, run this again with --global."
+msgstr ""
+
+#: install.sh
+msgid "This is for the global HoYoPlay. For 米哈游启动器, run this again with --cn."
+msgstr ""
+
+#: install.sh
+msgid "Update NotHoyo (default)"
 msgstr ""
 
 #: install.sh
@@ -46,23 +54,23 @@ msgid "Reinstall HoYoPlay"
 msgstr ""
 
 #: install.sh
-msgid "Add HoYoPlay for mainland China (米哈游启动器)"
+msgid "Install HoYoPlay for mainland China (米哈游启动器)"
 msgstr ""
 
 #: install.sh
-msgid "Add the global HoYoPlay"
+msgid "Install the global HoYoPlay"
 msgstr ""
 
 #: install.sh
-msgid "Reset NotHoyo's Steam shortcuts, and add back games you removed"
+msgid "Repair NotHoyo's Steam shortcuts"
 msgstr ""
 
 #: install.sh
-msgid "List NotHoyo's prefixes and their sizes"
+msgid "List NotHoyo's prefixes"
 msgstr ""
 
 #: install.sh
-msgid "Put NotHoyo's logs in a zip on your Desktop, for a bug report"
+msgid "Copy NotHoyo's logs to your Desktop"
 msgstr ""
 
 #: install.sh
@@ -168,15 +176,23 @@ msgid "the patch download isn't the expected file, so nothing was changed"
 msgstr ""
 
 #: install.sh
-msgid "NotHoyo {1} is installed."
+msgid "NotHoyo {1} has been installed."
+msgstr ""
+
+#: install.sh
+msgid "NotHoyo {1} is already installed."
+msgstr ""
+
+#: install.sh
+msgid "NotHoyo has been updated from {1} to {2}."
+msgstr ""
+
+#: install.sh
+msgid "NotHoyo has been updated to {1}."
 msgstr ""
 
 #: install.sh
 msgid "Couldn't find your Steam account, so HoYoPlay wasn't added to Steam."
-msgstr ""
-
-#: install.sh
-msgid "Install HoYoPlay for mainland China (米哈游启动器)? Say no for the global version."
 msgstr ""
 
 #: install.sh
@@ -190,6 +206,12 @@ msgid ""
 msgstr ""
 
 #: install.sh
+msgid ""
+"As this Mac's region is mainland China, this is China's HoYoPlay, 米哈游启动器.\n"
+"For the global HoYoPlay, run this again with --global."
+msgstr ""
+
+#: install.sh
 msgid "Set up {1} in Steam?"
 msgstr ""
 
@@ -198,11 +220,7 @@ msgid "NotProton's Steam Play tool isn't in {1}. Open NotProton once, then run t
 msgstr ""
 
 #: install.sh
-msgid "HoYoPlay is installed in {1}."
-msgstr ""
-
-#: install.sh
-msgid "Reinstall HoYoPlay anyway? This can fix it if it's misbehaving."
+msgid "HoYoPlay isn't installed any more, so its games can't be repaired. Run this again and choose Reinstall HoYoPlay."
 msgstr ""
 
 #: install.sh
@@ -282,7 +300,7 @@ msgid "NotHoyo wants to stop blocking HoYoverse's analytics servers."
 msgstr ""
 
 #: tools/nothoyo
-msgid "Saved {1}"
+msgid "Saved your logs to your Desktop as \"{1}\". Attach it to your bug report."
 msgstr ""
 
 #: tools/nothoyo
@@ -290,11 +308,19 @@ msgid "Unknown game"
 msgstr ""
 
 #: tools/nothoyo
-msgid "never"
+msgid "NotHoyo's prefixes:"
 msgstr ""
 
 #: tools/nothoyo
-msgid "NotHoyo's prefixes, in {1}:"
+msgid "never used, in Steam"
+msgstr ""
+
+#: tools/nothoyo
+msgid "never used, no shortcut uses it any more"
+msgstr ""
+
+#: tools/nothoyo
+msgid "never used, Steam's shortcuts couldn't be read"
 msgstr ""
 
 #: tools/nothoyo
