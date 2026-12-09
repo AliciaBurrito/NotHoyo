@@ -84,6 +84,23 @@ check "HoYoPlay without the hook is closed" has "$log" "refusing to launch: HoYo
 check "the hook is in HoYoPlay the first time" has "$fake" "hook is loaded"
 check "and not the second" has "$fake" "hook isn't loaded"
 
+# The block's build for the tests adds a .test name and says when it answers, since this Mac's
+# /etc/hosts may block the real ones. Wine loads it the way NotProton's Rosetta runners do.
+echo "== the analytics block"
+x86_64-w64-mingw32-gcc -O2 -o "$work/wlookup.exe" "$root/tests/block/wlookup.c" -lws2_32 -ldnsapi || exit 1
+clang -O1 -arch arm64 -arch x86_64 -dynamiclib -fvisibility=hidden -lresolv -DBLOCK_TEST_HOST='"blocked.nothoyo.test"' \
+  -o "$work/block.dylib" "$root/src/block/nothoyo-block.c" || exit 1
+blocked() { NOTHOYO_INSERT="$work/block.dylib" "$wine" "$pfx" "$work/wlookup.exe" "$@" 2> "$work/block.err" | tr -d '\r'; }
+same "a game's lookup gets both kinds of address" "0.0.0.0:443 [::]:443" "$(blocked getaddrinfo blocked.nothoyo.test)"
+same "an old-style one gets 0.0.0.0" "0.0.0.0" "$(blocked gethostbyname blocked.nothoyo.test)"
+same "so does one from a process the game starts" "0.0.0.0:443 [::]:443" "$(blocked child getaddrinfo blocked.nothoyo.test)"
+# Without the block this would ask a real DNS server, so it only runs once the block is in.
+if grep -q "answered blocked.nothoyo.test" "$work/block.err"; then
+  same "Windows' DNS API finds no such name" "error 9003" "$(blocked dns blocked.nothoyo.test)"
+  check "and the block is what said so" grep -q "answered blocked.nothoyo.test" "$work/block.err"
+fi
+same "other names are looked up as usual" "127.0.0.1:443 [::1]:443" "$(blocked getaddrinfo localhost)"
+
 if [ "$fails" -ne 0 ]; then
   echo "== nothoyo.log"
   cat "$log"

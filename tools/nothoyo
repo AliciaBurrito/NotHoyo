@@ -344,43 +344,10 @@ dx12_cmd() {
 
 
 # --- hosts --------------------------------------------------------------------------------
-#
-# HoYoverse's analytics servers stay out of reach in /etc/hosts. Star Rail won't start without
-# the block, and the other games ask for it as they start. Wine resolves through macOS and
-# ignores the prefix's own hosts file, hence /etc/hosts.
-#   check    returns 0 only when every host is blocked over IPv4 and IPv6
-#   block    asks for an admin password and (re)writes our block
-#   unblock  asks for an admin password and removes our block
+# Older versions blocked the analytics servers in /etc/hosts. The block library does that now, so this
+# only takes the old block out, asking for an admin password.
 
 hosts_file=${NOTHOYO_HOSTS_FILE:-/etc/hosts}
-
-# Analytics servers, global then China. Blocking Star Rail's dispatch servers stops it crashing
-# at launch in Rosetta prefixes, and logging in still works.
-servers="log-upload-os.hoyoverse.com
-sg-public-data-api.hoyoverse.com
-overseauspider.yuanshen.com
-log-upload.mihoyo.com
-public-data-api.mihoyo.com
-uspider.yuanshen.com
-globaldp-prod-os01.starrails.com
-globaldp-prod-cn01.bhsr.com"
-
-# Whether a host has a line sending it nowhere, for one address family.
-blocked_over() {
-  awk -v host="$1" -v family="$2" '
-    { sub(/#.*/, "") }
-    family == 4 && $1 != "0.0.0.0" && $1 != "127.0.0.1" { next }
-    family == 6 && $1 != "::" && $1 != "::1" { next }
-    { for (i = 2; i <= NF; i++) if (tolower($i) == host) found = 1 }
-    END { exit found ? 0 : 1 }
-  ' "$hosts_file" 2>/dev/null
-}
-
-all_blocked() {
-  for host in $servers; do
-    blocked_over "$host" 4 && blocked_over "$host" 6 || return 1
-  done
-}
 
 as_admin() {
   # Tests run the line as themselves, against a copy.
@@ -395,39 +362,21 @@ as_admin() {
 }
 
 hosts_cmd() {
-  # Drops our block. If its end line was edited away, only our own lines go, not the rest of the
-  # file. Written back in place, so a hosts file that's a link stays one.
-  ours=" $(printf '%s ' $servers)"
+  [ "$1" = unblock ] || { echo "usage: nothoyo hosts unblock" >&2; return 2; }
+  # If the end line was edited away, only lines blocking HoYoverse's domains go, not the rest of
+  # the file. Written back in place, so a hosts file that's a link stays one.
+  ours=" hoyoverse.com mihoyo.com yuanshen.com starrails.com bhsr.com "
   # One line, as it goes through AppleScript.
   prog="\$0 == \\\"# NotHoyo begin\\\" { open = 1; n = 0; next }"
   prog="$prog open && \$0 == \\\"# NotHoyo end\\\" { open = 0; next }"
   prog="$prog open { kept[++n] = \$0; next } { print }"
-  prog="$prog END { for (i = 1; i <= n; i++) { split(kept[i], f, \\\" \\\");"
-  prog="$prog if (!((f[1] == \\\"0.0.0.0\\\" || f[1] == \\\"::\\\") && index(ours, \\\" \\\" f[2] \\\" \\\"))) print kept[i] } }"
+  prog="$prog END { for (i = 1; i <= n; i++) { split(kept[i], f, \\\" \\\"); k = split(f[2], d, \\\".\\\");"
+  prog="$prog if (!((f[1] == \\\"0.0.0.0\\\" || f[1] == \\\"::\\\") && index(ours, \\\" \\\" d[k-1] \\\".\\\" d[k] \\\" \\\"))) print kept[i] } }"
   remove_ours="/usr/bin/awk -v ours='$ours' '$prog' $hosts_file > $hosts_file.nothoyo-tmp"
   remove_ours="$remove_ours && /bin/cat $hosts_file.nothoyo-tmp > $hosts_file; /bin/rm -f $hosts_file.nothoyo-tmp"
   flush="/usr/bin/dscacheutil -flushcache; /usr/bin/killall -HUP mDNSResponder"
-  case "$1" in
-    check)
-      all_blocked ;;
-    block)
-      lines="echo '# NotHoyo begin';"
-      for host in $servers; do
-        lines="$lines echo '0.0.0.0 $host'; echo ':: $host';"
-      done
-      lines="$lines echo '# NotHoyo end';"
-      # A file without a final newline would join our first line onto its last.
-      as_admin "$remove_ours && { test -z \\\"\$(/usr/bin/tail -c 1 $hosts_file)\\\" || echo; $lines } >> $hosts_file; $flush" \
-        "$(text "NotHoyo needs to block a few HoYoverse analytics servers so its games can run safely.")"
-      all_blocked ;;
-    unblock)
-      as_admin "$remove_ours; $flush" \
-        "$(text "NotHoyo wants to stop blocking HoYoverse's analytics servers.")"
-      ! grep -q '^# NotHoyo begin$' "$hosts_file" ;;
-    *)
-      echo "usage: nothoyo hosts check|block|unblock" >&2
-      return 2 ;;
-  esac
+  as_admin "$remove_ours; $flush" "$(text "NotHoyo wants to stop blocking HoYoverse's analytics servers.")"
+  ! grep -q '^# NotHoyo begin$' "$hosts_file"
 }
 
 
@@ -1322,14 +1271,6 @@ prelaunch() {
   fi
   game_files "$1"
   update_cmd check
-  # nothoyo.exe won't start Star Rail without the analytics servers blocked. NotProton starts
-  # these games whatever this returns, so the most it can do is offer.
-  if ! hosts_cmd check; then
-    dialog note "A few HoYoverse analytics servers should be blocked while you play.
-
-NotHoyo can block them for you. macOS will ask for your password." -- "Not Now" "Block Them" > /dev/null
-    [ $? = 12 ] && hosts_cmd block && echo "nothoyo: blocked the analytics servers"
-  fi
   sys32="$WINEPREFIX/drive_c/windows/system32"
   if [ -n "$driver" ] && [ -f "$dir/HoYoKProtect.sys" ] && [ -d "$sys32" ]; then
     cp -f "$dir/HoYoKProtect.sys" "$sys32/HoYoKProtect.sys" \

@@ -1,10 +1,6 @@
 #!/bin/sh
-# Runs a Windows program in a prefix with the newest runner NotProton has installed, on Rosetta 2.
-# The default wrapper for tests/run.sh. Set NOTHOYO_RUNNER to a runner's CrossOver folder to
-# pick another.
-#
-#   tests/wine.sh <prefix> <exe> [args]
-#   tests/wine.sh --runner    prints the runner's folder
+# Runs a Windows program in a prefix with NotProton's newest runner, on Rosetta 2, for tests/run.sh.
+# NOTHOYO_RUNNER picks another runner and NOTHOYO_INSERT a library to load. --runner prints its folder.
 
 r=${NOTHOYO_RUNNER:-}
 if [ -z "$r" ]; then
@@ -18,6 +14,7 @@ fi
 pfx=$1
 shift
 
-exec env -u NoDefaultCurrentDirectoryInExePath WINEPREFIX="$pfx" CX_ROOT="$r" WINESERVER="$r/bin/wineserver-x86" WINEDEBUG=-all \
+# env is one of macOS's own programs, so a library to insert has to be one of its arguments.
+exec env -u NoDefaultCurrentDirectoryInExePath ${NOTHOYO_INSERT:+DYLD_INSERT_LIBRARIES="$NOTHOYO_INSERT"} WINEPREFIX="$pfx" CX_ROOT="$r" WINESERVER="$r/bin/wineserver-x86" WINEDEBUG=-all \
   WINEDLLPATH="$r/lib/wine/x86_64-windows:$r/lib/wine/x86_64-unix" \
   "$r/lib/wine/x86_64-unix/wine" "$@"

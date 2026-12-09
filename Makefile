@@ -9,17 +9,23 @@ PLUGINS     := $(HOME)/Library/Application Support/notproton/plugins
 INSTALL_DIR := $(PLUGINS)/nothoyo
 PATCH_DIR ?=
 
-all: check-tools $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam $(BUILD)/libgstnothoyo.dylib
+all: check-tools $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam $(BUILD)/libgstnothoyo.dylib \
+     $(BUILD)/nothoyo_block.dylib
 
 $(BUILD)/nothoyo.exe: src/launcher/*.c src/launcher/*.h src/common/*.c src/common/*.h | $(BUILD)
-	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) $(LDFLAGS)
+	$(CC) $(CFLAGS) -mwindows -o $@ src/launcher/*.c $(COMMON) $(LDFLAGS) -lws2_32
 
 $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -shared -o $@ src/hook/*.c $(COMMON) $(LDFLAGS)
 
-# The Steam helper runs on the Mac, on either kind of chip, for the installer and the scripts.
+# The Steam helper runs on the Mac, natively or under Rosetta 2, for the installer and the scripts.
 $(BUILD)/nothoyo-steam: src/steam/*.c src/steam/*.h | $(BUILD)
 	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o $@ src/steam/*.c
+
+# The analytics block, loaded into the game's Wine processes under Rosetta 2 or FEX.
+$(BUILD)/nothoyo_block.dylib: src/block/nothoyo-block.c src/common/blocked.h | $(BUILD)
+	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -dynamiclib \
+	  -fvisibility=hidden -lresolv -o $@ $<
 
 # The video playback fix. It's built on old headers and links no GStreamer library, so it works
 # with any runner's GStreamer.
@@ -79,7 +85,7 @@ DIST := $(BUILD)/dist/NotHoyo
 dist: all
 	rm -rf $(BUILD)/dist
 	mkdir -p "$(DIST)/plugins/nothoyo"
-	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam \
+	cp $(BUILD)/nothoyo.exe $(BUILD)/nothoyo_hook.dll $(BUILD)/nothoyo-steam $(BUILD)/nothoyo_block.dylib \
 	   tools/nothoyo VERSION "$(DIST)/plugins/nothoyo/"
 	mkdir -p "$(DIST)/plugins/nothoyo/gstreamer"
 	cp $(BUILD)/libgstnothoyo.dylib "$(DIST)/plugins/nothoyo/gstreamer/"
@@ -113,7 +119,7 @@ uninstall:
 
 # The tests that need only this Mac: no Wine, no Steam and no network after the first build. A test
 # that's missing a tool says so and is skipped. NOTPROTON_SRC is a NotProton checkout, for conf.sh.
-TESTS := text steam hypstore games sync dx12 hosts update prelaunch install
+TESTS := text block steam hypstore games sync dx12 hosts update prelaunch install
 NOTPROTON_SRC ?= Reference/NotProton
 
 test:

@@ -5,6 +5,7 @@
 #include "fps.h"
 #include "games.h"
 #include "log.h"
+#include "lookup.h"
 #include "paths.h"
 #include "process.h"
 #include "unix.h"
@@ -190,19 +191,11 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
         return run_plain(exe, args);
     }
 
-    // The analytics servers are blocked in the Mac's /etc/hosts, which `nothoyo hosts` looks after.
-    if (!unix_nothoyo(g_self_dir, "hosts", "check", NULL)) {
-        int block = unix_dialog(g_self_dir, "note", L"A few HoYoverse analytics servers need to be blocked "
-                                L"before the game can run safely.\n\nNotHoyo can block them for you. "
-                                L"macOS will ask for your password.", NULL, "Cancel", "Block Them", NULL);
-        // Cancel was the player's choice, so there's nothing more to tell them.
-        if (block != 2) {
-            log_msg("the analytics servers weren't blocked, so %ls wasn't started", name);
-            return 1;
-        }
-        if (!unix_nothoyo(g_self_dir, "hosts", "block", NULL))
-            return fail(L"The analytics servers couldn't be blocked, so {1} wasn't started.", name);
-    }
+    // NotProton loads the block library into the game's processes. Should that ever stop, the game
+    // would reach the analytics servers, so it isn't started.
+    if (!lookup_blocked())
+        return fail(L"NotHoyo couldn't block HoYoverse's analytics servers, so {1} wasn't started. "
+                    L"Reinstalling NotHoyo may fix this.", name);
 
     fps_apply();
 

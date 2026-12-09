@@ -11,15 +11,13 @@ needs_full_build
 make -C "$root" -s dist > /dev/null || exit 1
 release="$root/build/dist/NotHoyo"
 
-# A home with NotProton, and the analytics servers already blocked in a hosts file of our own,
-# so nothing asks for a password.
+# A home with NotProton, and a hosts file of our own so the real one is never read.
 home="$work/home"
 support="$home/Library/Application Support"
 plugins="$support/notproton/plugins"
 mkdir -p "$support/notproton" "$home/Desktop" "$work/fakebin"
 touch "$work/hosts"
 export NOTHOYO_HOSTS_FILE="$work/hosts" NOTHOYO_HOSTS_AS=sh NOTHOYO_NO_ART=1
-sh "$root/tools/nothoyo" hosts block
 # Finder isn't opened for --logs.
 printf '#!/bin/sh\n' > "$work/fakebin/open"
 chmod +x "$work/fakebin/open"

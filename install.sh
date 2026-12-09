@@ -170,7 +170,8 @@ if [ "$uninstall" = 1 ]; then
       done < "$tmp/ours"
     fi
   fi
-  if [ -f "$plugins/nothoyo/nothoyo" ] && grep -q '^# NotHoyo begin$' /etc/hosts 2> /dev/null; then
+  # Older versions blocked the analytics servers in /etc/hosts.
+  if [ -f "$plugins/nothoyo/nothoyo" ] && grep -q '^# NotHoyo begin$' "${NOTHOYO_HOSTS_FILE:-/etc/hosts}" 2> /dev/null; then
     ask_no "Stop blocking HoYoverse's analytics servers too? You'll be asked for your password." \
       && { sh "$plugins/nothoyo/nothoyo" hosts unblock || say "They're still blocked."; }
   fi
@@ -270,16 +271,7 @@ if [ -d "$files/plugins/translations/nothoyo" ]; then
 fi
 cp "$files/plugins/nothoyo.conf" "$plugins/nothoyo.conf"
 say "NotHoyo {1} is installed." "$(cat "$plugins/nothoyo/VERSION" 2> /dev/null)"
-
 nothoyo="$plugins/nothoyo/nothoyo"
-if ! sh "$nothoyo" hosts check; then
-  say ""
-  say "Some HoYoverse games need certain analytics servers blocked before they'll start.
-macOS will ask for your password."
-  if ask "Block them now?"; then
-    sh "$nothoyo" hosts block && say "Blocked." || say "Not blocked. The games that need it will ask again when they start."
-  fi
-fi
 
 [ "$plugin_only" = 0 ] || exit 0
 

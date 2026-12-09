@@ -25,15 +25,13 @@ if [ ! -f "$cn_setup" ]; then
 fi
 cn_setup=$(cd "$(dirname "$cn_setup")" && pwd -P)/$(basename "$cn_setup")
 
-# A home with NotProton, the analytics servers already blocked in a hosts file of our own, and
-# Steam closed.
+# A home with NotProton, a hosts file of our own so the real one is never read, and Steam closed.
 home="$work/home"
 support="$home/Library/Application Support"
 mkdir -p "$support/notproton" "$work/fakebin"
 echo 1.3.0 > "$support/notproton/dylib.version"
 touch "$work/hosts"
 export NOTHOYO_HOSTS_FILE="$work/hosts" NOTHOYO_HOSTS_AS=sh
-sh "$root/tools/nothoyo" hosts block
 printf '#!/bin/sh\nexit 1\n' > "$work/fakebin/pgrep"
 printf '#!/bin/sh\n' > "$work/fakebin/osascript"
 chmod +x "$work/fakebin/pgrep" "$work/fakebin/osascript"

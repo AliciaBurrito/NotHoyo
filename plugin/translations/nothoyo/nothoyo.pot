@@ -128,24 +128,6 @@ msgid "NotHoyo {1} is installed."
 msgstr ""
 
 #: install.sh
-msgid ""
-"Some HoYoverse games need certain analytics servers blocked before they'll start.\n"
-"macOS will ask for your password."
-msgstr ""
-
-#: install.sh
-msgid "Block them now?"
-msgstr ""
-
-#: install.sh
-msgid "Blocked."
-msgstr ""
-
-#: install.sh
-msgid "Not blocked. The games that need it will ask again when they start."
-msgstr ""
-
-#: install.sh
 msgid "Couldn't find your Steam account, so HoYoPlay wasn't added to Steam."
 msgstr ""
 
@@ -249,10 +231,6 @@ msgstr ""
 
 #: tools/nothoyo
 msgid "No Rosetta 2 version of {1} is installed."
-msgstr ""
-
-#: tools/nothoyo
-msgid "NotHoyo needs to block a few HoYoverse analytics servers so its games can run safely."
 msgstr ""
 
 #: tools/nothoyo
@@ -389,21 +367,6 @@ msgid "{1} couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX1
 msgstr ""
 
 #: tools/nothoyo
-msgid ""
-"A few HoYoverse analytics servers should be blocked while you play.\n"
-"\n"
-"NotHoyo can block them for you. macOS will ask for your password."
-msgstr ""
-
-#: tools/nothoyo
-msgid "Not Now"
-msgstr ""
-
-#: src/launcher/main.c tools/nothoyo
-msgid "Block Them"
-msgstr ""
-
-#: tools/nothoyo
 msgid "OK"
 msgstr ""
 
@@ -437,7 +400,7 @@ msgid ""
 msgstr ""
 
 #: src/launcher/main.c
-msgid "The analytics servers couldn't be blocked, so {1} wasn't started."
+msgid "NotHoyo couldn't block HoYoverse's analytics servers, so {1} wasn't started. Reinstalling NotHoyo may fix this."
 msgstr ""
 
 #: src/launcher/main.c
@@ -502,13 +465,6 @@ msgstr ""
 
 #: src/launcher/main.c
 msgid "Switch and Play"
-msgstr ""
-
-#: src/launcher/main.c
-msgid ""
-"A few HoYoverse analytics servers need to be blocked before the game can run safely.\n"
-"\n"
-"NotHoyo can block them for you. macOS will ask for your password."
 msgstr ""
 
 #: src/launcher/main.c

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks what `nothoyo prelaunch` and `postexit` do around a game and around HoYoPlay, with a
-# made-up prefix and game folder. The analytics servers count as blocked, so no dialog shows.
+# made-up prefix and game folder.
 set -u
 suite=prelaunch
 . "$(dirname "$0")/lib.sh"
@@ -9,12 +9,7 @@ mkdir -p "$work/bin"
 cp "$root/tools/nothoyo" "$work/bin/"
 nothoyo() { sh "$work/bin/nothoyo" "$@"; }
 
-# Every server blocked, in a hosts file of our own. Without that, prelaunch would ask about it
-# in a real dialog, so the test stops there.
-touch "$work/hosts"
-export HOME="$work/home" NOTHOYO_HOSTS_FILE="$work/hosts" NOTHOYO_HOSTS_AS=sh NOTPROTON_NOTHOYO_NO_UPDATES=1
-nothoyo hosts block
-nothoyo hosts check || { echo "FAIL: couldn't block the servers in the test's hosts file"; exit 1; }
+export HOME="$work/home" NOTPROTON_NOTHOYO_NO_UPDATES=1
 export WINEPREFIX="$work/pfx"
 mkdir -p "$WINEPREFIX/drive_c/windows/system32"
 

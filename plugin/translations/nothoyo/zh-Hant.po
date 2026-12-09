@@ -151,26 +151,6 @@ msgid "NotHoyo {1} is installed."
 msgstr "NotHoyo {1} 已安裝。"
 
 #: install.sh
-msgid ""
-"Some HoYoverse games need certain analytics servers blocked before they'll start.\n"
-"macOS will ask for your password."
-msgstr ""
-"部分 HoYoverse 遊戲需要先封鎖某些數據分析伺服器才能啟動。\n"
-"macOS 會要求你輸入密碼。"
-
-#: install.sh
-msgid "Block them now?"
-msgstr "現在封鎖它們嗎？"
-
-#: install.sh
-msgid "Blocked."
-msgstr "已封鎖。"
-
-#: install.sh
-msgid "Not blocked. The games that need it will ask again when they start."
-msgstr "未封鎖。需要封鎖的遊戲會在啟動時再次詢問。"
-
-#: install.sh
 msgid "Couldn't find your Steam account, so HoYoPlay wasn't added to Steam."
 msgstr "找不到你的 Steam 帳戶，因此沒有將 HoYoPlay 加入 Steam。"
 
@@ -284,10 +264,6 @@ msgstr "無法將遊戲加入 Steam。"
 #: tools/nothoyo
 msgid "No Rosetta 2 version of {1} is installed."
 msgstr "未安裝 {1} 的 Rosetta 2 版本。"
-
-#: tools/nothoyo
-msgid "NotHoyo needs to block a few HoYoverse analytics servers so its games can run safely."
-msgstr "NotHoyo 需要封鎖幾個 HoYoverse 數據分析伺服器，以便其遊戲安全執行。"
 
 #: tools/nothoyo
 msgid "NotHoyo wants to stop blocking HoYoverse's analytics servers."
@@ -428,24 +404,6 @@ msgid "{1} couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX1
 msgstr "無法將 {1} 切換到 Rosetta 2 和 D3DMetal，因此它將以 DX11 啟動。"
 
 #: tools/nothoyo
-msgid ""
-"A few HoYoverse analytics servers should be blocked while you play.\n"
-"\n"
-"NotHoyo can block them for you. macOS will ask for your password."
-msgstr ""
-"遊戲執行期間，應封鎖幾個 HoYoverse 數據分析伺服器。\n"
-"\n"
-"NotHoyo 可以幫你封鎖它們。macOS 會要求你輸入密碼。"
-
-#: tools/nothoyo
-msgid "Not Now"
-msgstr "暫不"
-
-#: src/launcher/main.c tools/nothoyo
-msgid "Block Them"
-msgstr "封鎖"
-
-#: tools/nothoyo
 msgid "OK"
 msgstr "好"
 
@@ -488,8 +446,8 @@ msgstr ""
 "請重新執行 NotHoyo 的安裝程式來修正此問題。"
 
 #: src/launcher/main.c
-msgid "The analytics servers couldn't be blocked, so {1} wasn't started."
-msgstr "無法封鎖數據分析伺服器，因此沒有啟動 {1}。"
+msgid "NotHoyo couldn't block HoYoverse's analytics servers, so {1} wasn't started. Reinstalling NotHoyo may fix this."
+msgstr "NotHoyo 無法封鎖 HoYoverse 的數據分析伺服器，因此沒有啟動 {1}。重新安裝 NotHoyo 或許可以解決。"
 
 #: src/launcher/main.c
 msgid "Couldn't start the patcher (error {1})."
@@ -566,16 +524,6 @@ msgstr "以 DX11 遊玩"
 #: src/launcher/main.c
 msgid "Switch and Play"
 msgstr "切換並遊玩"
-
-#: src/launcher/main.c
-msgid ""
-"A few HoYoverse analytics servers need to be blocked before the game can run safely.\n"
-"\n"
-"NotHoyo can block them for you. macOS will ask for your password."
-msgstr ""
-"需要先封鎖幾個 HoYoverse 數據分析伺服器，遊戲才能安全執行。\n"
-"\n"
-"NotHoyo 可以幫你封鎖它們。macOS 會要求你輸入密碼。"
 
 #: src/launcher/main.c
 msgid ""
