@@ -30,8 +30,16 @@ description = 绕过 FEX 在 ARM64 游戏容器中导致游戏加载时卡住的
 label       = HDR 支持
 description = 启用游戏隐藏的 HDR 支持。
 
+[NOTPROTON_NOTHOYO_GENSHIN_TIMEOUT]
+label       = 连接超时修复
+description = 通过增大游戏连接服务器超时时间的内存数值，防止在 Rosetta 2 下启动时崩溃。仅在遇到连接问题时使用。
+
 [NOTPROTON_NOTHOYO_ZENLESS]
 label       = 启用 NotHoyo
+
+[NOTPROTON_NOTHOYO_ZENLESS_TIMEOUT]
+label       = 连接超时修复
+description = 通过增大游戏连接服务器超时时间的内存数值，防止在 Rosetta 2 下启动时崩溃。仅在遇到连接问题时使用。
 
 [NOTPROTON_NOTHOYO_HONKAI3]
 label       = 启用 NotHoyo
@@ -46,6 +54,10 @@ description = 修复播放时黑屏的视频。
 
 [NOTPROTON_NOTHOYO_PETITPLANET]
 label       = 启用 NotHoyo
+
+[NOTPROTON_NOTHOYO_PETITPLANET_TIMEOUT]
+label       = 连接超时修复
+description = 通过增大游戏连接服务器超时时间的内存数值，防止在 Rosetta 2 下启动时崩溃。仅在遇到连接问题时使用。
 
 [NOTPROTON_NOTHOYO_PETITPLANET_CUTSCENES]
 label       = 视频播放修复

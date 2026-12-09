@@ -1,6 +1,7 @@
 // Answers the analytics servers with 0.0.0.0 and ::, as /etc/hosts would, in each of the game's
 // Wine processes. Mac side only: it swaps the lookups Wine's Unix libraries make.
 #include "../common/blocked.h"
+#include "timeout.h"
 
 #include <dlfcn.h>
 #include <mach-o/dyld.h>
@@ -35,6 +36,7 @@ static int blocked(const char *name) {
 
 static int block_getaddrinfo(const char *node, const char *service, const struct addrinfo *hints,
                              struct addrinfo **res) {
+    timeout_fix(node);
     if (!blocked(node)) return getaddrinfo(node, service, hints, res);
     struct addrinfo h = hints ? *hints : (struct addrinfo){ 0 };
     int family = h.ai_family, canon = h.ai_flags & AI_CANONNAME;

@@ -22,10 +22,10 @@ $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 $(BUILD)/nothoyo-steam: src/steam/*.c src/steam/*.h | $(BUILD)
 	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o $@ src/steam/*.c
 
-# The analytics block, loaded into the game's Wine processes under Rosetta 2 or FEX.
-$(BUILD)/nothoyo_block.dylib: src/block/nothoyo-block.c src/common/blocked.h | $(BUILD)
+# The analytics block and the timeout fix, loaded into the game's Wine processes under Rosetta 2 or FEX.
+$(BUILD)/nothoyo_block.dylib: src/block/*.c src/block/*.h src/common/blocked.h | $(BUILD)
 	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -dynamiclib \
-	  -fvisibility=hidden -lresolv -o $@ $<
+	  -fvisibility=hidden -lresolv -o $@ src/block/*.c
 
 # The video playback fix. It's built on old headers and links no GStreamer library, so it works
 # with any runner's GStreamer.
