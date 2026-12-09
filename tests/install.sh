@@ -95,7 +95,7 @@ check "and leaves Steam's shortcuts alone" cmp -s "$config/shortcuts.vdf" "$work
 # With no options once everything is set up, a menu of what --help lists.
 menu() { answer=$1; shift; NOTHOYO_MENU_ANSWER=$answer installer "$@"; }
 check "the menu's Quit" menu 8
-check "shows the menu" grep -q "already set up. What would you like to do?" "$work/out"
+check "shows the menu" grep -qx "NotHoyo and HoYoPlay are already set up." "$work/out"
 check "with a blank line above and below the list" sh -c \
   'grep -A1 "What would you like to do" "$1" | tail -n 1 | grep -qx "" && grep -A1 "^  8  Quit" "$1" | tail -n 1 | grep -qx ""' - "$work/out"
 check "offering China's HoYoPlay" grep -q "^  3  Install HoYoPlay for mainland China" "$work/out"
@@ -166,16 +166,27 @@ export NOTHOYO_HOYOPLAY_SETUP="file://$work/global.exe" NOTHOYO_HOYOPLAY_SETUP_C
 check "--cn with the global HoYoPlay in Steam" installer --yes --cn
 cn_id=$("$root/build/nothoyo-steam" find-shortcut "$config/shortcuts.vdf" "米哈游启动器")
 check "adds 米哈游启动器" test -n "$cn_id"
+check "ending with what running it again does" sh -c 'tail -n 2 "$1" | grep -q "Run this installer again any time"' - "$work/out"
 check "with a prefix of its own" test "$cn_id" != 3000000001 -a -f "$steam/steamapps/compatdata/$cn_id/pfx/user.reg"
 check "and keeps the global one" sh -c '"$1" shortcuts "$2" | cut -f1 | grep -qx 3000000001' - "$root/build/nothoyo-steam" "$config/shortcuts.vdf"
 check "a second run finds it" installer --yes --cn
 check "rather than installing it again" grep -q "You already have a 米哈游启动器 shortcut" "$work/out"
-check "with both, the menu" menu 7
-check "is for the global one" grep -q "This is for the global HoYoPlay. For 米哈游启动器, run this again with --cn." "$work/out"
-check "and offers neither region" sh -c '! grep -q "^  [0-9]  Install" "$1"' - "$work/out"
-check "and with --cn" menu 7 --cn
-check "is for China's" grep -q "NotHoyo and 米哈游启动器 are already set up" "$work/out"
-check "saying how to get to the global one" grep -q "run this again with --global" "$work/out"
+check "and without the note for a first setup" sh -c '! grep -q "Run this installer again" "$1"' - "$work/out"
+check "with both, the menu" menu 8
+check "names both" grep -qx "NotHoyo, HoYoPlay and 米哈游启动器 are already set up." "$work/out"
+check "offers to reinstall each" sh -c 'grep -qx "  2  Reinstall HoYoPlay" "$1" && grep -qx "  3  Reinstall 米哈游启动器" "$1"' - "$work/out"
+check "and neither region to add" sh -c '! grep -q "^  [0-9]  Install" "$1"' - "$work/out"
+check "and with --cn, the same menu" menu 8 --cn
+check "still names both" grep -qx "NotHoyo, HoYoPlay and 米哈游启动器 are already set up." "$work/out"
+check "updating from the menu" menu 1
+check "starts from the global one" grep -q "You already have a HoYoPlay shortcut" "$work/out"
+# With only China's in Steam and no --cn, it's still called by its own name.
+cp "$config/shortcuts.vdf" "$work/both.vdf"
+"$root/build/nothoyo-steam" remove-shortcut "$config/shortcuts.vdf" 3000000001
+check "with only China's" installer --yes
+check "it's found as 米哈游启动器" grep -q "You already have a 米哈游启动器 shortcut" "$work/out"
+check "everywhere" grep -q "Checking 米哈游启动器 and your games" "$work/out"
+cp "$work/both.vdf" "$config/shortcuts.vdf"
 "$root/build/nothoyo-steam" remove-shortcut "$config/shortcuts.vdf" "$cn_id"
 printf '#!/bin/sh\n' > "$steam/compatibilitytools.d/notproton-fex-1/run"
 "$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | grep -q StarRail \

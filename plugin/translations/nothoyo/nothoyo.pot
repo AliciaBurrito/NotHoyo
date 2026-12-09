@@ -9,15 +9,18 @@ msgid ""
 "  install.sh                 install the plugin, then ask about the rest\n"
 "  install.sh --plugin-only   install the plugin and stop there\n"
 "  install.sh --yes           say yes to every question\n"
-"  install.sh --reinstall     install HoYoPlay again, into the prefix its shortcut already has\n"
-"  install.sh --global        install the global HoYoPlay without asking\n"
-"  install.sh --cn            install HoYoPlay for mainland China without asking\n"
-"  install.sh --repair        put NotHoyo's Steam shortcuts back to their default options, and\n"
-"                             add back games you removed from Steam\n"
-"  install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a bug report\n"
-"  install.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are unused\n"
-"  install.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and offering to\n"
-"                             remove its Steam shortcuts\n"
+"  install.sh --reinstall     install HoYoPlay again, into the prefix its\n"
+"                             shortcut already has\n"
+"  install.sh --global        use the global HoYoPlay, whatever this Mac's region\n"
+"  install.sh --cn            use China's HoYoPlay, whatever this Mac's region\n"
+"  install.sh --repair        put NotHoyo's Steam shortcuts back to their default\n"
+"                             options, and add back games you removed from Steam\n"
+"  install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a\n"
+"                             bug report\n"
+"  install.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are\n"
+"                             unused\n"
+"  install.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and\n"
+"                             offering to remove its Steam shortcuts\n"
 "  install.sh --help          show this"
 msgstr ""
 
@@ -26,23 +29,27 @@ msgid "install.sh doesn't know {1}. Run it with --help to see what it can do."
 msgstr ""
 
 #: install.sh
-msgid "Steam didn't close. Quit it yourself, then run this again."
+msgid "Close it now?"
 msgstr ""
 
 #: install.sh
-msgid "this is for macOS"
+msgid "Steam didn't close. Quit it yourself, then run this installer again."
 msgstr ""
 
 #: install.sh
-msgid "NotHoyo and {1} are already set up. What would you like to do?"
+msgid "NotHoyo is for macOS only."
 msgstr ""
 
 #: install.sh
-msgid "This is for 米哈游启动器. For the global HoYoPlay, run this again with --global."
+msgid ""
+"NotHoyo, HoYoPlay and 米哈游启动器 are already set up.\n"
+"What would you like to do?"
 msgstr ""
 
 #: install.sh
-msgid "This is for the global HoYoPlay. For 米哈游启动器, run this again with --cn."
+msgid ""
+"NotHoyo and {1} are already set up.\n"
+"What would you like to do?"
 msgstr ""
 
 #: install.sh
@@ -50,7 +57,7 @@ msgid "Update NotHoyo (default)"
 msgstr ""
 
 #: install.sh
-msgid "Reinstall HoYoPlay"
+msgid "Reinstall {1}"
 msgstr ""
 
 #: install.sh
@@ -82,31 +89,39 @@ msgid "Quit"
 msgstr ""
 
 #: install.sh
-msgid "Choose 1-{1} [1]:"
-msgstr ""
-
-#: install.sh
 msgid "NotHoyo isn't installed."
 msgstr ""
 
 #: install.sh
-msgid "{1} of your Steam shortcuts use NotHoyo."
+msgid ""
+"{1} of your Steam shortcuts use NotHoyo. Removing them from Steam keeps their\n"
+"games and prefixes."
 msgstr ""
 
 #: install.sh
-msgid "Remove them from Steam too? Their games and prefixes stay."
+msgid "Remove them from Steam too?"
 msgstr ""
 
 #: install.sh
-msgid "Steam needs to close to remove them. Close it now?"
+msgid ""
+"Steam needs to close to remove them. It will reopen afterwards.\n"
+"If you keep it open, you'll need to run this installer again later to finish."
 msgstr ""
 
 #: install.sh
-msgid "Steam is still open, so nothing was removed. Run this again when it's closed."
+msgid ""
+"Nothing was removed. When you're ready, quit Steam and run this installer\n"
+"again to finish uninstalling."
 msgstr ""
 
 #: install.sh
-msgid "Stop blocking HoYoverse's analytics servers too? You'll be asked for your password."
+msgid ""
+"HoYoverse's analytics servers are still blocked.\n"
+"Unblocking them asks for your password."
+msgstr ""
+
+#: install.sh
+msgid "Unblock them too?"
 msgstr ""
 
 #: install.sh
@@ -115,12 +130,14 @@ msgstr ""
 
 #: install.sh
 msgid ""
-"NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts are kept,\n"
-"but they'll start without NotHoyo now."
+"NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts\n"
+"are kept, but they'll start without NotHoyo now."
 msgstr ""
 
 #: install.sh
-msgid "Star Rail won't start properly without NotHoyo, so remove its shortcut or install NotHoyo again."
+msgid ""
+"Star Rail won't start properly without NotHoyo, so remove its shortcut or\n"
+"install NotHoyo again."
 msgstr ""
 
 #: install.sh
@@ -140,15 +157,21 @@ msgid ""
 msgstr ""
 
 #: install.sh
-msgid "NotProton isn't installed yet. Install it first, then run this again."
+msgid ""
+"NotProton isn't installed yet.\n"
+"Install it first, then run this installer again."
 msgstr ""
 
 #: install.sh
-msgid "couldn't tell which NotProton version is installed. Open NotProton once, then run this again."
+msgid ""
+"Couldn't tell which NotProton version is installed.\n"
+"Open NotProton once, then run this installer again."
 msgstr ""
 
 #: install.sh
-msgid "NotHoyo needs NotProton 1.3.0 or newer, and {1} is installed. Update NotProton, then run this again."
+msgid ""
+"NotHoyo needs NotProton 1.3.0 or newer, and {1} is installed.\n"
+"Update NotProton, then run this installer again."
 msgstr ""
 
 #: install.sh
@@ -156,23 +179,27 @@ msgid "Downloading NotHoyo..."
 msgstr ""
 
 #: install.sh
-msgid "couldn't download NotHoyo"
+msgid ""
+"Couldn't download NotHoyo.\n"
+"Check your internet connection, then run this installer again."
 msgstr ""
 
 #: install.sh
-msgid "the download doesn't look like a NotHoyo release"
+msgid "The download doesn't look like a NotHoyo release."
 msgstr ""
 
 #: install.sh
-msgid "Downloading the patch..."
+msgid "Downloading the plugin..."
 msgstr ""
 
 #: install.sh
-msgid "couldn't download the patch"
+msgid ""
+"Couldn't download the plugin.\n"
+"Check your internet connection, then run this installer again."
 msgstr ""
 
 #: install.sh
-msgid "the patch download isn't the expected file, so nothing was changed"
+msgid "The plugin download isn't the expected file, so nothing was changed."
 msgstr ""
 
 #: install.sh
@@ -192,17 +219,21 @@ msgid "NotHoyo has been updated to {1}."
 msgstr ""
 
 #: install.sh
-msgid "Couldn't find your Steam account, so HoYoPlay wasn't added to Steam."
-msgstr ""
-
-#: install.sh
-msgid "You already have a {1} shortcut, so it's kept. Checking HoYoPlay and your games..."
+msgid "Couldn't find your Steam account, so {1} wasn't added to Steam."
 msgstr ""
 
 #: install.sh
 msgid ""
-"NotHoyo can also install HoYoPlay and add it to Steam, with NotHoyo turned on\n"
-"and library artwork added. Skip this if you'd rather set it up yourself."
+"You already have a {1} shortcut, so it's kept.\n"
+"Checking {1} and your games..."
+msgstr ""
+
+#: install.sh
+msgid "{1} is installed, but isn't in your Steam library yet."
+msgstr ""
+
+#: install.sh
+msgid "NotHoyo can also install {1} and add it to Steam."
 msgstr ""
 
 #: install.sh
@@ -212,47 +243,67 @@ msgid ""
 msgstr ""
 
 #: install.sh
-msgid "Set up {1} in Steam?"
+msgid "Add it to Steam now?"
 msgstr ""
 
 #: install.sh
-msgid "NotProton's Steam Play tool isn't in {1}. Open NotProton once, then run this again."
-msgstr ""
-
-#: install.sh
-msgid "HoYoPlay isn't installed any more, so its games can't be repaired. Run this again and choose Reinstall HoYoPlay."
-msgstr ""
-
-#: install.sh
-msgid "Your {1} shortcut is in Steam, but HoYoPlay itself isn't installed any more."
-msgstr ""
-
-#: install.sh
-msgid "Install HoYoPlay again?"
-msgstr ""
-
-#: install.sh
-msgid "Downloading HoYoPlay..."
-msgstr ""
-
-#: install.sh
-msgid "couldn't download HoYoPlay"
+msgid "Install it now?"
 msgstr ""
 
 #: install.sh
 msgid ""
-"Starting HoYoPlay's installer. Its window can take a minute or two to appear while\n"
-"everything is set up, so leave this running.\n"
-"When it opens, proceed with installation. Once it's done,\n"
-"HoYoPlay will close by itself. From now on, you'll launch it from Steam."
+"NotProton's Steam Play tool couldn't be found.\n"
+"Open NotProton once, then run this installer again."
 msgstr ""
 
 #: install.sh
-msgid "HoYoPlay didn't finish installing. Run this again to retry."
+msgid ""
+"{1} isn't installed any more, so its games can't be repaired.\n"
+"Run this installer again and choose Reinstall {1}."
 msgstr ""
 
 #: install.sh
-msgid "HoYoPlay is installed."
+msgid "Your {1} shortcut is in Steam, but {1} itself isn't installed any more."
+msgstr ""
+
+#: install.sh
+msgid "Install {1} again?"
+msgstr ""
+
+#: install.sh
+msgid "Downloading {1}..."
+msgstr ""
+
+#: install.sh
+msgid ""
+"Couldn't download {1}.\n"
+"Check your internet connection, then run this installer again."
+msgstr ""
+
+#: install.sh
+msgid "Starting {1}'s installer..."
+msgstr ""
+
+#: install.sh
+msgid ""
+"It can take a minute or two for the window to appear.\n"
+"Once it opens, proceed with the installation.\n"
+"Afterwards the installer will close by itself."
+msgstr ""
+
+#: install.sh
+msgid ""
+"It can take a minute or two for the window to appear.\n"
+"Once it opens, proceed with the installation.\n"
+"Afterwards the installer will close and {1} will be added to Steam."
+msgstr ""
+
+#: install.sh
+msgid "{1} didn't finish installing. Run this installer again to retry."
+msgstr ""
+
+#: install.sh
+msgid "{1} is installed."
 msgstr ""
 
 #: install.sh
@@ -260,15 +311,31 @@ msgid "Your games are already in Steam, so nothing needs changing."
 msgstr ""
 
 #: install.sh
-msgid "Steam needs to close to update your library. Close it now?"
+msgid ""
+"Steam needs to close to add {1} to your library. It will reopen afterwards.\n"
+"If you keep it open, you'll need to run this installer again later to finish."
 msgstr ""
 
 #: install.sh
-msgid "Steam is still open. Run this again when it's closed."
+msgid ""
+"When you're ready, quit Steam and run this installer again to add {1}\n"
+"to your library. It won't download {1} again."
 msgstr ""
 
 #: install.sh
-msgid "couldn't add {1} to Steam"
+msgid ""
+"Steam needs to close to update your library. It will reopen afterwards.\n"
+"If you keep it open, you'll need to run this installer again later to finish."
+msgstr ""
+
+#: install.sh
+msgid ""
+"Nothing was changed. When you're ready, quit Steam and run this installer\n"
+"again to update your library."
+msgstr ""
+
+#: install.sh tools/nothoyo
+msgid "Couldn't add {1} to Steam."
 msgstr ""
 
 #: install.sh tools/nothoyo
@@ -276,7 +343,7 @@ msgid "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in 
 msgstr ""
 
 #: install.sh tools/nothoyo
-msgid "{1} is in your Steam library, with NotHoyo turned on."
+msgid "{1} has been successfully added to your Steam Library, with NotHoyo enabled."
 msgstr ""
 
 #: install.sh
@@ -291,6 +358,12 @@ msgstr ""
 msgid "Couldn't add the games to Steam."
 msgstr ""
 
+#: install.sh
+msgid ""
+"Run this installer again any time to update NotHoyo, reinstall HoYoPlay,\n"
+"repair your Steam shortcuts, save your logs for a bug report, or uninstall."
+msgstr ""
+
 #: tools/nothoyo
 msgid "No Rosetta 2 version of {1} is installed."
 msgstr ""
@@ -300,7 +373,9 @@ msgid "NotHoyo wants to stop blocking HoYoverse's analytics servers."
 msgstr ""
 
 #: tools/nothoyo
-msgid "Saved your logs to your Desktop as \"{1}\". Attach it to your bug report."
+msgid ""
+"Saved your logs to your Desktop as \"{1}\".\n"
+"Attach it to your bug report."
 msgstr ""
 
 #: tools/nothoyo
@@ -336,7 +411,7 @@ msgid "last used {1}, Steam's shortcuts couldn't be read"
 msgstr ""
 
 #: tools/nothoyo
-msgid "It holds the games HoYoPlay installed ({1})."
+msgid "It holds the games {1} installed ({2})."
 msgstr ""
 
 #: tools/nothoyo
@@ -345,8 +420,8 @@ msgstr ""
 
 #: tools/nothoyo
 msgid ""
-"To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also deletes the\n"
-"games installed inside it."
+"To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also\n"
+"deletes the games installed inside it."
 msgstr ""
 
 #: tools/nothoyo
@@ -378,11 +453,7 @@ msgid "Couldn't download the artwork, so {1} has Steam's default look."
 msgstr ""
 
 #: tools/nothoyo
-msgid "Removed a game from Steam that HoYoPlay no longer has."
-msgstr ""
-
-#: tools/nothoyo
-msgid "Couldn't add {1} to Steam."
+msgid "Removed a game from Steam that {1} no longer has."
 msgstr ""
 
 #: tools/nothoyo

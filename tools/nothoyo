@@ -422,7 +422,8 @@ logs_cmd() {
   zip="$HOME/Desktop/NotHoyo logs $(date '+%Y-%m-%d %H.%M').zip"
   (cd "$tmp" && ditto -c -k --norsrc --noextattr --keepParent "NotHoyo logs" "$zip") || { rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
-  text "Saved your logs to your Desktop as \"{1}\". Attach it to your bug report." "$(basename "$zip")"
+  text "Saved your logs to your Desktop as \"{1}\".
+Attach it to your bug report." "$(basename "$zip")"
   open -R "$zip" 2> /dev/null
   return 0
 }
@@ -490,7 +491,7 @@ prefixes_cmd() {
     case "$exe" in
       "$compat/$id/"*)
         [ "${exe##*/}" = launcher.exe ] && [ -d "$(dirname "$exe")/games" ] \
-          && printf '              %s\n' "$(text "It holds the games HoYoPlay installed ({1})." \
+          && printf '              %s\n' "$(text "It holds the games {1} installed ({2})." "$name" \
                "$(du -sh "$(dirname "$exe")/games" 2> /dev/null | cut -f1 | tr -d ' ')")" ;;
     esac
   done
@@ -499,8 +500,8 @@ prefixes_cmd() {
     return 0
   fi
   echo
-  text "To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also deletes the
-games installed inside it."
+  text "To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also
+deletes the games installed inside it."
 }
 
 
@@ -1095,11 +1096,13 @@ apply() {
   [ -n "$gone$missing$stale" ] && cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
   follow_moves || plan
 
+  # HoYoPlay's own name, which is China's for China's.
+  launcher=$(game "$hoyo_exe" > /dev/null 2>&1; echo "${name:-HoYoPlay}")
   for id in $gone; do
     "$helper" remove-shortcut "$config/shortcuts.vdf" "$id" \
       && rm -f "$config/grid/${id}p.png" "$config/grid/${id}_hero.png" \
                "$config/grid/${id}_logo.png" "$config/grid/${id}.png" \
-      && text "Removed a game from Steam that HoYoPlay no longer has."
+      && text "Removed a game from Steam that {1} no longer has." "$launcher"
   done
 
   regions=$(installed | grep -c '/BH3\.exe$')
@@ -1116,7 +1119,7 @@ apply() {
     [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" \
       || text "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam." "$name" "$t"
     art "$id"
-    text "{1} is in your Steam library, with NotHoyo turned on." "$name"
+    text "{1} has been successfully added to your Steam Library, with NotHoyo enabled." "$name"
   done
 
   # Shortcuts left on a tool whose CrossOver was removed, or with none, follow HoYoPlay's again.

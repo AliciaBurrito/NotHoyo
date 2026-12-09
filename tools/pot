@@ -44,8 +44,8 @@ my $str = q{(?:"(?:[^"\\\\]|\\\\.)*"|'[^']*')};
 
 for my $file ('install.sh', 'tools/nothoyo') {
     my $src = slurp($file);
-    # say, die, ask and the rest take the message first.
-    while ($src =~ /\b(?:say|die|ask|ask_no|close_steam|text)\s+($str)/g) {
+    # say, die, stop, ask and the rest take the message first.
+    while ($src =~ /\b(?:say|die|stop|ask|ask_no|close_steam|text)\s+($str)/g) {
         my $msg = sh_string($1);
         add($msg, $file) if defined $msg;
     }
