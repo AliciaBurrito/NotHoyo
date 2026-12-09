@@ -24,8 +24,8 @@ logs=0
 prefixes=0
 region=""
 uninstall=0
-# $1 in the Mac's language through nothoyo, once it's here, with {1}, {2} and so on filled
-# in. A subshell, so its variables don't clobber ours.
+# Prints $1 in the Mac's language through nothoyo, once it's installed, with {1}, {2} and so on
+# filled in. It's a subshell so its variables don't clobber ours.
 files=""
 words() (
   for nothoyo in "$files/plugins/nothoyo/nothoyo" "$plugins/nothoyo/nothoyo"; do
@@ -50,8 +50,8 @@ words() (
   printf '%s\n' "$out$msg"
 )
 
-# Says $1 as words does. say "" sets the next step apart with a blank line, never two in a row
-# and never one at the very top.
+# Prints $1 the way words does. say "" puts a blank line before the next step, never two in a
+# row and never at the very top.
 gapped=1
 say() {
   if [ $# = 1 ] && [ -z "$1" ]; then
@@ -62,7 +62,7 @@ say() {
   gapped=0
 }
 die() { say ""; words "$@" >&2; exit 1; }
-# For stopping where the player chose to, which isn't an error.
+# Stops because the player chose to, which isn't an error.
 stop() { say "$@"; exit 1; }
 
 # Ask on the terminal, since the script itself may be coming in on stdin. No terminal means no.
@@ -78,8 +78,7 @@ ask() {
   case "$answer" in [nN]*) return 1 ;; esac
 }
 
-# The same, for something that shouldn't happen unless asked for. Only an answered yes counts,
-# and --yes doesn't.
+# The same, for something that shouldn't happen without asking. Only a typed yes counts, not --yes.
 ask_no() {
   [ "$yes" = 1 ] && return 1
   { : > /dev/tty; } 2> /dev/null || return 1
@@ -92,22 +91,22 @@ ask_no() {
 }
 
 usage() {
-  say "  install.sh                 install the plugin, then ask about the rest
-  install.sh --plugin-only   install the plugin and stop there
-  install.sh --yes           say yes to every question
-  install.sh --reinstall     install HoYoPlay again, into the prefix its
+  say "  nothoyo.sh                 install the plugin, then ask about the rest
+  nothoyo.sh --plugin-only   install the plugin and stop there
+  nothoyo.sh --yes           say yes to every question
+  nothoyo.sh --reinstall     install HoYoPlay again, into the prefix its
                              shortcut already has
-  install.sh --global        use the global HoYoPlay, whatever this Mac's region
-  install.sh --cn            use China's HoYoPlay, whatever this Mac's region
-  install.sh --repair        put NotHoyo's Steam shortcuts back to their default
+  nothoyo.sh --global        use the global HoYoPlay, whatever this Mac's region
+  nothoyo.sh --cn            use China's HoYoPlay, whatever this Mac's region
+  nothoyo.sh --repair        put NotHoyo's Steam shortcuts back to their default
                              options, and add back games you removed from Steam
-  install.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a
+  nothoyo.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a
                              bug report
-  install.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are
+  nothoyo.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are
                              unused
-  install.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and
+  nothoyo.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and
                              offering to remove its Steam shortcuts
-  install.sh --help          show this"
+  nothoyo.sh --help          show this"
 }
 
 # Whether anything but a region was asked for, which skips the menu.
@@ -126,7 +125,7 @@ for arg in "$@"; do
     --prefixes) prefixes=1; options=1 ;;
     --uninstall) uninstall=1; options=1 ;;
     -h | --help) usage; exit 0 ;;
-    *) say "install.sh doesn't know {1}. Run it with --help to see what it can do." "$arg" >&2; exit 2 ;;
+    *) say "nothoyo.sh doesn't know {1}. Run it with --help to see what it can do." "$arg" >&2; exit 2 ;;
   esac
 done
 
@@ -314,7 +313,7 @@ Unblocking them asks for your password."
   fi
   # The prefixes are kept, so list them now, while NotHoyo can still tell which are its own.
   [ ! -f "$plugins/nothoyo/nothoyo" ] || sh "$plugins/nothoyo/nothoyo" prefixes > "$tmp/prefixes" 2> /dev/null || true
-  # Kept so the rest is still translated.
+  # A copy of the translations, so the rest of the uninstall is still translated.
   if [ -f "$plugins/nothoyo/nothoyo" ]; then
     mkdir -p "$tmp/words/plugins/nothoyo" "$tmp/words/plugins/translations"
     cp "$plugins/nothoyo/nothoyo" "$tmp/words/plugins/nothoyo/"
@@ -461,7 +460,7 @@ config="$steam/userdata/$user/config"
 # otherwise the global one.
 
 # Whether the HoYoPlay shortcut with id $1 is for the region asked for, by its prefix's registry.
-# One not installed yet, or with no region asked for, counts.
+# It matches if HoYoPlay isn't installed there yet, or if no region was asked for.
 for_region() {
   [ -f "$steam/steamapps/compatdata/$1/pfx/user.reg" ] || return 0
   case "$region" in
@@ -712,5 +711,5 @@ if [ "$have_hoyoplay" = 0 ]; then
   say "Run this installer again any time to update NotHoyo, reinstall HoYoPlay,
 repair your Steam shortcuts, save your logs for a bug report, or uninstall."
 fi
-# A fresh Steam, since just after quitting macOS can still hand the old one the request.
+# Opens a new Steam, since right after it quits, macOS can still hand the request to the old one.
 [ "$was_running" = 0 ] || open -n -a Steam

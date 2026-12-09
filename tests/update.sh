@@ -20,7 +20,7 @@ release() {
 }
 export NOTHOYO_RELEASES_API="file://$work/rel/latest.json"
 # Its installer notes how it was run.
-printf 'echo "$* $NOTHOYO_ZIP" > "%s"\n' "$work/installed" > "$work/rel/download/v9.0.0/install.sh"
+printf 'echo "$* $NOTHOYO_ZIP" > "%s"\n' "$work/installed" > "$work/rel/download/v9.0.0/nothoyo.sh"
 
 # The check runs in the background, so give it a moment.
 wait_for() {

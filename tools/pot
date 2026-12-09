@@ -42,7 +42,7 @@ sub c_string {
 
 my $str = q{(?:"(?:[^"\\\\]|\\\\.)*"|'[^']*')};
 
-for my $file ('install.sh', 'tools/nothoyo') {
+for my $file ('nothoyo.sh', 'Install-NotHoyo.command', 'tools/nothoyo') {
     my $src = slurp($file);
     # say, die, stop, ask and the rest take the message first.
     while ($src =~ /\b(?:say|die|stop|ask|ask_no|close_steam|text)\s+($str)/g) {

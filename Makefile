@@ -78,8 +78,8 @@ check-tools:
 	  exit 1; \
 	fi
 
-# The release: NotHoyo.zip and install.sh, both for a GitHub release. The installer fetches
-# the patch from its own release.
+# Builds NotHoyo.zip, with Install-NotHoyo.command to double-click, and nothoyo.sh on its own. The
+# installer downloads the patch from the patch's own release.
 DIST := $(BUILD)/dist/NotHoyo
 
 dist: all
@@ -93,9 +93,10 @@ dist: all
 	cp -R plugin/translations/nothoyo "$(DIST)/plugins/translations/"
 	rm "$(DIST)/plugins/translations/nothoyo/nothoyo.pot"
 	cp plugin/nothoyo.conf "$(DIST)/plugins/"
-	cp install.sh "$(DIST)/"
+	cp nothoyo.sh "$(DIST)/"
+	install -m 755 Install-NotHoyo.command "$(DIST)/"
 	cd $(BUILD)/dist && ditto -c -k --norsrc --noextattr --keepParent NotHoyo NotHoyo.zip
-	cp install.sh $(BUILD)/dist/
+	cp nothoyo.sh $(BUILD)/dist/
 
 # Installs this build. Set PATCH_DIR to try a local patch instead of the pinned release.
 DEV := $(BUILD)/dev/NotHoyo
@@ -108,7 +109,7 @@ install: dist
 	  cp "$(PATCH_DIR)"/jadeite.exe "$(PATCH_DIR)"/launcher_payload.dll "$(PATCH_DIR)"/game_payload.dll \
 	     "$(PATCH_DIR)"/LICENSE.txt "$(DEV)/plugins/nothoyo/patch/"; \
 	fi
-	sh "$(DEV)/install.sh" --plugin-only
+	sh "$(DEV)/nothoyo.sh" --plugin-only
 
 pot:
 	perl tools/pot . > plugin/translations/nothoyo/nothoyo.pot
@@ -131,7 +132,7 @@ test:
 	 else echo "==> warnings: the Windows side is skipped, as mingw-w64 isn't installed"; fi
 	@clang -Wall -Wextra -Werror -fsyntax-only src/steam/*.c
 	@echo "==> warnings: none"
-	@if command -v shellcheck > /dev/null; then shellcheck -s sh tools/nothoyo install.sh tests/*.sh && echo "==> shellcheck: clean"; \
+	@if command -v shellcheck > /dev/null; then shellcheck -s sh tools/nothoyo nothoyo.sh tests/*.sh && echo "==> shellcheck: clean"; \
 	 else echo "==> shellcheck: skipped, as it isn't installed"; fi
 
 # The fake HoYoPlay and the unit tests under Wine, and the video playback fix against the
@@ -142,7 +143,7 @@ test-wine:
 	NOTHOYO_RUNNER="$(RUNNER)" sh tests/run.sh
 	NOTHOYO_RUNNER="$(RUNNER)" sh tests/gst.sh
 
-# The real China HoYoPlay, installed under Wine with install.sh --cn. Needs a click in its
+# The real China HoYoPlay, installed under Wine with nothoyo.sh --cn. Needs a click in its
 # setup, so it isn't part of test. SETUP is its exe, downloaded the first time if not given.
 SETUP ?=
 
@@ -160,7 +161,7 @@ help:
 	@echo "make test           the tests that need only this Mac (NOTPROTON_SRC=<checkout> for conf.sh)"
 	@echo "make test-wine      the tests under Wine, with NotProton's runner (RUNNER=<CrossOver folder>)"
 	@echo "make test-cn        install the real China HoYoPlay under Wine; needs a click (SETUP=<exe>)"
-	@echo "make dist           NotHoyo.zip and install.sh for a release, in build/dist"
+	@echo "make dist           NotHoyo.zip and nothoyo.sh for a release, in build/dist"
 	@echo "make check-tools    say which build tools are missing; brew bundle installs them"
 	@echo "make clean          remove build/"
 

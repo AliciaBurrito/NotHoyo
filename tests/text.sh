@@ -100,20 +100,20 @@ echo "== the installer"
 home="$work/home"
 mkdir -p "$home"
 same "before NotHoyo is there, English with its values" \
-  "install.sh doesn't know --nope. Run it with --help to see what it can do." \
-  "$(HOME=$home sh "$root/install.sh" --nope 2>&1)"
+  "nothoyo.sh doesn't know --nope. Run it with --help to see what it can do." \
+  "$(HOME=$home sh "$root/nothoyo.sh" --nope 2>&1)"
 plugins="$home/Library/Application Support/notproton/plugins"
 mkdir -p "$plugins/nothoyo" "$plugins/translations"
 cp "$nothoyo" "$plugins/nothoyo/"
 cp -R "$shipped" "$plugins/translations/"
-same "after, through nothoyo" "install.sh 不认识 --nope。使用 --help 运行可查看所有功能。" \
-  "$(HOME=$home NOTHOYO_LANGUAGES=zh-Hans sh "$root/install.sh" --nope 2>&1)"
-check "its help too" sh -c 'HOME="$1" NOTHOYO_LANGUAGES=zh-Hant sh "$2" --help | grep -q "^  install.sh --repair      *將 NotHoyo"' \
-  - "$home" "$root/install.sh"
+same "after, through nothoyo" "nothoyo.sh 不认识 --nope。使用 --help 运行可查看所有功能。" \
+  "$(HOME=$home NOTHOYO_LANGUAGES=zh-Hans sh "$root/nothoyo.sh" --nope 2>&1)"
+check "its help too" sh -c 'HOME="$1" NOTHOYO_LANGUAGES=zh-Hant sh "$2" --help | grep -q "^  nothoyo.sh --repair      *將 NotHoyo"' \
+  - "$home" "$root/nothoyo.sh"
 printf '#!/bin/sh\nexit 2\n' > "$plugins/nothoyo/nothoyo"
 same "and English from an older nothoyo" \
-  "install.sh doesn't know --nope. Run it with --help to see what it can do." \
-  "$(HOME=$home NOTHOYO_LANGUAGES=zh-Hans sh "$root/install.sh" --nope 2>&1)"
+  "nothoyo.sh doesn't know --nope. Run it with --help to see what it can do." \
+  "$(HOME=$home NOTHOYO_LANGUAGES=zh-Hans sh "$root/nothoyo.sh" --nope 2>&1)"
 
 echo "== the shipped translations"
 perl "$root/tools/pot" "$root" > "$work/nothoyo.pot"

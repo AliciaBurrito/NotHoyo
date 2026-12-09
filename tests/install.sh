@@ -1,8 +1,6 @@
 #!/bin/sh
-# Checks install.sh against a made-up home folder with NotProton and Steam, using this build's
-# release files and a stand-in patch, so nothing is downloaded and nothing real changes.
-#
-#   tests/install.sh
+# Checks nothoyo.sh against a made-up home with NotProton and Steam, using this build's release files
+# and a stand-in patch, so nothing is downloaded and nothing real changes.
 set -u
 suite=install
 . "$(dirname "$0")/lib.sh"
@@ -30,7 +28,7 @@ sha=$(shasum -a 256 "$work/patch.zip" | cut -d' ' -f1)
 
 installer() {
   HOME="$home" PATH="$work/fakebin:$PATH" NOTHOYO_PATCH_ZIP="file://$work/patch.zip" \
-    NOTHOYO_PATCH_SHA256="$sha" sh "$release/install.sh" "$@" < /dev/null > "$work/out" 2>&1
+    NOTHOYO_PATCH_SHA256="$sha" sh "$release/nothoyo.sh" "$@" < /dev/null > "$work/out" 2>&1
 }
 
 echo 1.2.0 > "$support/notproton/dylib.version"
@@ -47,12 +45,22 @@ check "the script is there" cmp -s "$plugins/nothoyo/nothoyo" "$root/tools/notho
 check "the patch is there" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
 same "and which release it came from" "$sha" "$(cat "$plugins/nothoyo/patch/release-sha256")"
 
+# The double-click launcher, run without a terminal as a test can't answer one.
+check "the release has a double-click launcher" test -x "$release/Install-NotHoyo.command"
+mkdir -p "$work/unzipped" && ditto -x -k "$root/build/dist/NotHoyo.zip" "$work/unzipped"
+check "still executable from the zip" test -x "$work/unzipped/NotHoyo/Install-NotHoyo.command"
+HOME="$home" PATH="$work/fakebin:$PATH" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \
+  /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' sh "$release/Install-NotHoyo.command" \
+  < /dev/null > "$work/out" 2>&1
+check "which runs nothoyo.sh from its own folder" grep -q "is already installed" "$work/out"
+check "and waits to be closed" grep -q "Press Return to finish" "$work/out"
+
 # An update keeps the patch it has, so it doesn't download it again.
 echo stale > "$plugins/nothoyo/stale-file"
 echo stale > "$plugins/translations/nothoyo/xx.lang"
 mkdir -p "$plugins/translations/other" && echo other > "$plugins/translations/other/it.lang"
 HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \
-  sh "$release/install.sh" --plugin-only < /dev/null > "$work/out" 2>&1
+  sh "$release/nothoyo.sh" --plugin-only < /dev/null > "$work/out" 2>&1
 check "the same version again" grep -qx "NotHoyo $(cat "$root/VERSION") is already installed." "$work/out"
 check "keeps the patch without downloading it" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
 check "and replaces the old files" test ! -e "$plugins/nothoyo/stale-file"
@@ -66,7 +74,7 @@ same "leaving nothing half done" "nothoyo nothoyo.conf translations" "$(ls "$plu
 # A patch that isn't the expected file is refused, and the install stays as it was.
 echo other > "$plugins/nothoyo/patch/release-sha256"
 HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/patch.zip" NOTHOYO_PATCH_SHA256=0000 \
-  sh "$release/install.sh" --plugin-only < /dev/null > "$work/out" 2>&1
+  sh "$release/nothoyo.sh" --plugin-only < /dev/null > "$work/out" 2>&1
 check "a wrong patch is refused" grep -q "isn't the expected file" "$work/out"
 check "and the install is kept" test -f "$plugins/nothoyo/nothoyo"
 same "with nothing left over" "nothoyo nothoyo.conf translations" "$(ls "$plugins" | tr '\n' ' ' | sed 's/ $//')"

@@ -1,12 +1,6 @@
 #!/bin/sh
-# Installs the real China HoYoPlay with install.sh --cn, under Wine in a made-up home with a
-# made-up Steam, and checks that NotHoyo finds everything it needs in it. HoYoPlay's setup has no
-# silent mode, so click its install button when its window opens.
-#
-#   tests/cn.sh [setup exe]
-#
-# The setup is downloaded to build/cn-setup the first time, unless one is given. RUNNER as for
-# tests/wine.sh. It leaves the real Steam, /etc/hosts and your home folder alone.
+# Installs the real China HoYoPlay under Wine with a made-up home and Steam, and checks NotHoyo finds
+# what it needs. Its setup has no silent mode, so click Install when it opens.
 set -u
 suite=cn
 . "$(dirname "$0")/lib.sh"
@@ -69,7 +63,7 @@ chmod +x "$tool/run"
 installer() {
   HOME="$home" PATH="$work/fakebin:$PATH" NOTHOYO_PATCH_ZIP="file://$work/patch.zip" \
     NOTHOYO_PATCH_SHA256="$sha" NOTHOYO_HOYOPLAY_SETUP_CN="file://$cn_setup" \
-    sh "$release/install.sh" "$@" < /dev/null > "$work/out" 2>&1
+    sh "$release/nothoyo.sh" "$@" < /dev/null > "$work/out" 2>&1
 }
 
 echo "HoYoPlay's setup will open in a minute or two. Click its install button, then wait."

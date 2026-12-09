@@ -103,7 +103,7 @@ check "and China's by its own name" has NOTPROTON_NOTHOYO_HOYOPLAY launch "ç±³å“
 # The installer adds HoYoPlay's shortcut itself, before the script takes over.
 game launcher.exe
 same "the installer gives HoYoPlay the script's launch options" "\"$on $game_gfx %command%\"" \
-  "$(grep -o '"NOTPROTON_NOTHOYO_HOYOPLAY=1[^"]*"' "$root/install.sh")"
+  "$(grep -o '"NOTPROTON_NOTHOYO_HOYOPLAY=1[^"]*"' "$root/nothoyo.sh")"
 
 # A tool of a kind NotProton doesn't make today still goes to its build's Rosetta 2 twin, and
 # a FEX tool without one is kept, with a warning.

@@ -595,8 +595,8 @@ update_cmd() {
       case "$(update_ask "$version" "$current" "$notes")" in
         Update)
           tmp=$(mktemp -d)
-          if curl -fsSL --max-time 30 "$releases/download/$tag/install.sh" -o "$tmp/install.sh" \
-             && NOTHOYO_ZIP="$releases/download/$tag/NotHoyo.zip" sh "$tmp/install.sh" --plugin-only \
+          if curl -fsSL --max-time 30 "$releases/download/$tag/nothoyo.sh" -o "$tmp/nothoyo.sh" \
+             && NOTHOYO_ZIP="$releases/download/$tag/NotHoyo.zip" sh "$tmp/nothoyo.sh" --plugin-only \
                   > "$tmp/install.log" 2>&1; then
             rm -f "$state/available"
             [ -n "${NOTHOYO_UPDATE_ANSWER-}" ] \
