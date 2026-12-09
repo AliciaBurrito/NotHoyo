@@ -133,6 +133,77 @@ trap 'rm -rf "$tmp"' EXIT
 
 [ "$(uname)" = Darwin ] || die "this is for macOS"
 
+# Which HoYoPlays NotHoyo set up in Steam, cn and global, one per line.
+hoyoplays() {
+  hp="$plugins/nothoyo/nothoyo-steam"
+  [ -x "$hp" ] || return 0
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    [ -f "$vdf" ] || continue
+    "$hp" shortcuts "$vdf" 2> /dev/null | awk -F '\t' \
+      '$2 ~ /\/launcher\.exe$/ && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_HOYOPLAY=1 / { print $1 }'
+  done | while read -r id; do
+    if grep -q '^\[Software\\\\miHoYo\\\\HYP\\\\1_' "$steam/steamapps/compatdata/$id/pfx/user.reg" 2> /dev/null
+    then echo cn; else echo global; fi
+  done | sort -u
+}
+
+# Run with no options once NotHoyo and HoYoPlay are set up, it asks what to do from what --help
+# lists. Tests answer with NOTHOYO_MENU_ANSWER.
+if [ $# = 0 ] && [ -f "$plugins/nothoyo/nothoyo" ] \
+   && { [ -n "${NOTHOYO_MENU_ANSWER-}" ] || { : < /dev/tty; } 2> /dev/null; }; then
+  have=$(hoyoplays)
+  if [ -n "$have" ]; then
+    actions="update reinstall"
+    case "$have" in *cn*) ;; *) actions="$actions cn" ;; esac
+    case "$have" in *global*) ;; *) actions="$actions global" ;; esac
+    actions="$actions repair prefixes logs uninstall quit"
+    say "NotHoyo and HoYoPlay are already set up. What would you like to do?"
+    n=0
+    for a in $actions; do
+      n=$((n + 1))
+      case "$a" in
+        update) label=$(say "Update NotHoyo and add any new games to Steam") ;;
+        reinstall) label=$(say "Reinstall HoYoPlay") ;;
+        cn) label=$(say "Add HoYoPlay for mainland China (米哈游启动器)") ;;
+        global) label=$(say "Add the global HoYoPlay") ;;
+        repair) label=$(say "Reset NotHoyo's Steam shortcuts, and add back games you removed") ;;
+        prefixes) label=$(say "List NotHoyo's prefixes and their sizes") ;;
+        logs) label=$(say "Put NotHoyo's logs in a zip on your Desktop, for a bug report") ;;
+        uninstall) label=$(say "Uninstall NotHoyo") ;;
+        quit) label=$(say "Quit") ;;
+      esac
+      printf '  %s  %s\n' "$n" "$label"
+    done
+    while :; do
+      if [ -n "${NOTHOYO_MENU_ANSWER-}" ]; then
+        choice=$NOTHOYO_MENU_ANSWER
+      else
+        printf '%s ' "$(say "Choose 1-{1} [1]:" "$n")" > /dev/tty
+        read -r choice < /dev/tty || choice=$n
+      fi
+      [ -n "$choice" ] || choice=1
+      case "$choice" in
+        *[!0-9]*) ;;
+        *) [ "$choice" -ge 1 ] && [ "$choice" -le "$n" ] && break ;;
+      esac
+      [ -z "${NOTHOYO_MENU_ANSWER-}" ] || exit 2
+    done
+    # With only China's HoYoPlay, the rest is about that one.
+    [ "$have" != cn ] || region=cn
+    case "$(echo $actions | cut -d' ' -f"$choice")" in
+      reinstall) reinstall=1 ;;
+      cn) region=cn ;;
+      global) region=global ;;
+      repair) repair=1 ;;
+      prefixes) prefixes=1 ;;
+      logs) logs=1 ;;
+      uninstall) uninstall=1 ;;
+      quit) exit 0 ;;
+    esac
+    say ""
+  fi
+fi
+
 if [ "$logs" = 1 ]; then
   [ -f "$plugins/nothoyo/nothoyo" ] || die "NotHoyo isn't installed."
   exec sh "$plugins/nothoyo/nothoyo" logs

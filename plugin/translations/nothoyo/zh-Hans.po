@@ -48,6 +48,50 @@ msgid "this is for macOS"
 msgstr "此程序仅适用于 macOS"
 
 #: install.sh
+msgid "NotHoyo and HoYoPlay are already set up. What would you like to do?"
+msgstr "NotHoyo 和 HoYoPlay 均已设置好。你想做什么？"
+
+#: install.sh
+msgid "Update NotHoyo and add any new games to Steam"
+msgstr "更新 NotHoyo，并将新游戏添加到 Steam"
+
+#: install.sh
+msgid "Reinstall HoYoPlay"
+msgstr "重新安装 HoYoPlay"
+
+#: install.sh
+msgid "Add HoYoPlay for mainland China (米哈游启动器)"
+msgstr "添加中国大陆版 HoYoPlay（米哈游启动器）"
+
+#: install.sh
+msgid "Add the global HoYoPlay"
+msgstr "添加国际版 HoYoPlay"
+
+#: install.sh
+msgid "Reset NotHoyo's Steam shortcuts, and add back games you removed"
+msgstr "将 NotHoyo 的 Steam 快捷方式恢复为默认选项，并重新添加你移除的游戏"
+
+#: install.sh
+msgid "List NotHoyo's prefixes and their sizes"
+msgstr "列出 NotHoyo 的游戏容器及其大小"
+
+#: install.sh
+msgid "Put NotHoyo's logs in a zip on your Desktop, for a bug report"
+msgstr "将 NotHoyo 的日志打包成 zip 放到桌面，用于提交错误报告"
+
+#: install.sh
+msgid "Uninstall NotHoyo"
+msgstr "卸载 NotHoyo"
+
+#: install.sh
+msgid "Quit"
+msgstr "退出"
+
+#: install.sh
+msgid "Choose 1-{1} [1]:"
+msgstr "请选择 1-{1} [1]："
+
+#: install.sh
 msgid "NotHoyo isn't installed."
 msgstr "尚未安装 NotHoyo。"
 

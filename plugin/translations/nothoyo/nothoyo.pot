@@ -34,6 +34,50 @@ msgid "this is for macOS"
 msgstr ""
 
 #: install.sh
+msgid "NotHoyo and HoYoPlay are already set up. What would you like to do?"
+msgstr ""
+
+#: install.sh
+msgid "Update NotHoyo and add any new games to Steam"
+msgstr ""
+
+#: install.sh
+msgid "Reinstall HoYoPlay"
+msgstr ""
+
+#: install.sh
+msgid "Add HoYoPlay for mainland China (米哈游启动器)"
+msgstr ""
+
+#: install.sh
+msgid "Add the global HoYoPlay"
+msgstr ""
+
+#: install.sh
+msgid "Reset NotHoyo's Steam shortcuts, and add back games you removed"
+msgstr ""
+
+#: install.sh
+msgid "List NotHoyo's prefixes and their sizes"
+msgstr ""
+
+#: install.sh
+msgid "Put NotHoyo's logs in a zip on your Desktop, for a bug report"
+msgstr ""
+
+#: install.sh
+msgid "Uninstall NotHoyo"
+msgstr ""
+
+#: install.sh
+msgid "Quit"
+msgstr ""
+
+#: install.sh
+msgid "Choose 1-{1} [1]:"
+msgstr ""
+
+#: install.sh
 msgid "NotHoyo isn't installed."
 msgstr ""
 

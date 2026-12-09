@@ -89,6 +89,20 @@ check "set up with a renamed HoYoPlay shortcut" installer --yes
 check "finds it" grep -q "You already have a HoYoPlay shortcut" "$work/out"
 check "and leaves Steam's shortcuts alone" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
 
+# With no options once everything is set up, a menu of what --help lists.
+menu() { NOTHOYO_MENU_ANSWER=$1 installer; }
+check "the menu's Quit" menu 8
+check "shows the menu" grep -q "already set up. What would you like to do?" "$work/out"
+check "offering China's HoYoPlay" grep -q "^  3  Add HoYoPlay for mainland China" "$work/out"
+check "but not the global one it has" sh -c '! grep -q "Add the global HoYoPlay" "$1"' - "$work/out"
+check "and quits without installing" sh -c '! grep -q "is installed" "$1"' - "$work/out"
+check "the menu's prefixes" menu 5
+check "goes straight there" sh -c '! grep -q "is installed" "$1"' - "$work/out"
+check "the menu's update" menu 1
+check "updates" grep -q "You already have a HoYoPlay shortcut" "$work/out"
+fails_ok "a choice it doesn't have" menu 9
+check "and leaves Steam's shortcuts alone" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
+
 check "--prefixes" installer --prefixes
 check "--logs" installer --logs
 check "makes a zip on the Desktop" sh -c 'ls "$1"/*.zip > /dev/null 2>&1' - "$home/Desktop"
