@@ -369,10 +369,6 @@ msgid "Press Return to finish. You can then close this window."
 msgstr ""
 
 #: tools/nothoyo
-msgid "No Rosetta 2 version of {1} is installed."
-msgstr ""
-
-#: tools/nothoyo
 msgid "NotHoyo wants to stop blocking HoYoverse's analytics servers."
 msgstr ""
 
@@ -508,7 +504,7 @@ msgid "Steam didn't close, so nothing was changed."
 msgstr ""
 
 #: tools/nothoyo
-msgid "{1} couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11."
+msgid "{1} couldn't be switched to D3DMetal, so it'll start in DX11."
 msgstr ""
 
 #: tools/nothoyo
@@ -595,9 +591,9 @@ msgstr ""
 
 #: src/launcher/main.c
 msgid ""
-"Launch with DX12 is ticked, but {1}'s Steam shortcut can't run DX12. It needs Rosetta 2 and D3DMetal.\n"
+"Launch with DX12 is ticked, but {1}'s Steam shortcut uses DXMT, which can't run DX12.\n"
 "\n"
-"NotHoyo can switch it, which restarts Steam."
+"NotHoyo can switch it to D3DMetal, which restarts Steam."
 msgstr ""
 
 #: src/launcher/main.c

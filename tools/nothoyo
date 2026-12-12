@@ -213,19 +213,8 @@ EOF
 
 
 # --- dx12 ---------------------------------------------------------------------------------
-#
-# Zenless Zone Zero's DX12 choice: HoYoPlay's Launch with DX12, which is ticked unless the
-# player unticks it. DX12 needs ZZZ's shortcut on Rosetta 2 and D3DMetal.
-#   on|off         Start Game's choice
-#   get            returns 0 for DX12, 1 for DX11
-#   ready <exe>    returns 1 when ZZZ's shortcut needs switching for DX12
-#   dx11           Play in DX11 was picked, so the box gets unticked
-#   untick <pfx>   unticks it in HoYoPlay's prefix, if that's waiting. HoYoPlay has to be closed
-# The switch itself is sync dx12, since it needs Steam closed.
-#
-# HoYoPlay keeps the tick in its web storage, which nothoyo-steam reads and writes. Start Game's
-# choice goes with the launch it starts, as HoYoPlay can take a moment to save it. An untick
-# waits for HoYoPlay to next start, and until then the box only looks ticked.
+# ZZZ's DX12 choice, which is HoYoPlay's Launch with DX12 tick, kept in its web storage. Start Game's
+# choice goes with its launch, and an untick waits for HoYoPlay's next start.
 
 
 # HoYoPlay's web storage in prefix $1, or in any HoYoPlay shortcut's prefix.
@@ -285,14 +274,11 @@ rosetta_of() {
   return 1
 }
 
-# Puts ZZZ's shortcut on Rosetta 2 and D3DMetal. Steam has to be closed.
+# Puts ZZZ's shortcut on D3DMetal, keeping its tool. Steam has to be closed.
 dx12_switch() {
   zzz_shortcut "$1" || return 1
-  tool=$(rosetta_of "$zzz_tool") || { text "No Rosetta 2 version of {1} is installed." "$zzz_tool" >&2; return 1; }
   opts=$(printf '%s\n' "$zzz_opts" | sed -E 's/(^| )CX_GRAPHICS_BACKEND=[^ ]*//g; s/^ +//')
-  "$helper" set-shortcut "$zzz_vdf" "$zzz_id" LaunchOptions "CX_GRAPHICS_BACKEND=d3dmetal $opts" \
-    || return 1
-  [ "$tool" = "$zzz_tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$zzz_id" "$tool"
+  "$helper" set-shortcut "$zzz_vdf" "$zzz_id" LaunchOptions "CX_GRAPHICS_BACKEND=d3dmetal $opts"
 }
 
 dx12_cmd() {
@@ -333,9 +319,8 @@ dx12_cmd() {
       zzz_shortcut "$2" || return 0
       # NotHoyo turned off for ZZZ, or not a Wine tool, so nothing to switch.
       case " $zzz_opts " in (*" NOTPROTON_NOTHOYO_ZENLESS=1 "*) ;; (*) return 0 ;; esac
-      case "$zzz_flavor" in (native) return 0 ;; (fex) return 1 ;; esac
-      case "$zzz_backend" in ("" | d3dmetal | auto) return 0 ;; esac
-      return 1 ;;
+      [ "$zzz_flavor" = native ] && return 0
+      [ "$zzz_backend" != dxmt ] ;;
     *)
       echo "usage: nothoyo dx12 on|off|get|dx11, ready <game exe> or untick <prefix>" >&2
       return 2 ;;
@@ -625,18 +610,8 @@ update_cmd() {
 
 
 # --- sync ---------------------------------------------------------------------------------
-#
-# Keeps Steam's game shortcuts in step with what's installed in HoYoPlay: one per game, with
-# its artwork, and none for a game that's gone. Steam rewrites its shortcuts when it quits, so
-# they're only changed while it's closed.
-#   apply <HoYoPlay folder>   Steam has to be closed
-#   check <HoYoPlay folder>   returns 0 when nothing needs changing
-#   later <HoYoPlay folder>   does it once Steam next quits, if anything changed
-#   repair <HoYoPlay folder>  resets NotHoyo's shortcuts to their defaults, Steam closed
-#   now <game exe>            restarts Steam to do it, then starts the game
-#   add <game exe>            restarts Steam to do it, and leaves the game for later
-#   dx12 <game exe>           like now, also switching ZZZ to Rosetta 2 and D3DMetal
-# HoYoPlay's folder is the one with launcher.exe.
+# Keeps one Steam shortcut per game installed in HoYoPlay, with its artwork. Steam rewrites its
+# shortcuts when it quits, so they only change while it's closed. Takes HoYoPlay's launcher.exe folder.
 
 # HoYoPlay can't draw on Automatic in ARM64 prefixes. The overlay option only matters on ARM64,
 # but stays set in case the prefix is switched.
@@ -680,8 +655,8 @@ game() {
         logo=$cdn/logo/40b1b5b40b318a2d24bcb77cf2435664.png
       fi ;;
     ZenlessZoneZero.exe)
-      # DX12 needs D3DMetal, which needs Rosetta 2.
-      name="Zenless Zone Zero" row=NOTPROTON_NOTHOYO_ZENLESS biz=nap dlss=1 rosetta=1 backend=d3dmetal
+      # D3DMetal, as DXMT has no DX12. It runs in ARM64 prefixes too, so any tool will do.
+      name="Zenless Zone Zero" row=NOTPROTON_NOTHOYO_ZENLESS biz=nap dlss=1 backend=d3dmetal
       a="$steam_cdn/4162040"
       cover=$a/bae92fe95e33651e06bf6fdaa877bcf44ac11918/library_capsule_2x.jpg
       hero=$a/c1b97d591e5c5ccc4e6dccba52bd2119db0d21ac/library_hero_2x.jpg
@@ -1238,7 +1213,7 @@ sync_cmd() {
       find_hoyoplay "$2" && locked apply
       if [ "$4" = dx12 ] && ! locked dx12_switch "$3"; then
         game "$3"
-        dialog caution "{1} couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11." "$name" \
+        dialog caution "{1} couldn't be switched to D3DMetal, so it'll start in DX11." "$name" \
           > /dev/null
       fi
       rm -f "$lock"

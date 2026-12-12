@@ -440,10 +440,6 @@ msgid "Press Return to finish. You can then close this window."
 msgstr "按 Return 键结束。之后可以关闭此窗口。"
 
 #: tools/nothoyo
-msgid "No Rosetta 2 version of {1} is installed."
-msgstr "未安装 {1} 的 Rosetta 2 版本。"
-
-#: tools/nothoyo
 msgid "NotHoyo wants to stop blocking HoYoverse's analytics servers."
 msgstr "NotHoyo 想要停止屏蔽 HoYoverse 的数据分析服务器。"
 
@@ -586,8 +582,8 @@ msgid "Steam didn't close, so nothing was changed."
 msgstr "Steam 没有关闭，因此没有做任何更改。"
 
 #: tools/nothoyo
-msgid "{1} couldn't be switched to Rosetta 2 and D3DMetal, so it'll start in DX11."
-msgstr "无法将 {1} 切换到 Rosetta 2 和 D3DMetal，因此它将以 DX11 启动。"
+msgid "{1} couldn't be switched to D3DMetal, so it'll start in DX11."
+msgstr "无法将 {1} 切换为 D3DMetal，因此将以 DX11 启动。"
 
 #: tools/nothoyo
 msgid "OK"
@@ -691,13 +687,13 @@ msgstr ""
 
 #: src/launcher/main.c
 msgid ""
-"Launch with DX12 is ticked, but {1}'s Steam shortcut can't run DX12. It needs Rosetta 2 and D3DMetal.\n"
+"Launch with DX12 is ticked, but {1}'s Steam shortcut uses DXMT, which can't run DX12.\n"
 "\n"
-"NotHoyo can switch it, which restarts Steam."
+"NotHoyo can switch it to D3DMetal, which restarts Steam."
 msgstr ""
-"已勾选“以 DX12 启动”，但 {1} 的 Steam 快捷方式无法运行 DX12，它需要 Rosetta 2 和 D3DMetal。\n"
+"已勾选“以 DX12 启动”，但 {1} 的 Steam 快捷方式使用的是无法运行 DX12 的 DXMT。\n"
 "\n"
-"NotHoyo 可以为你切换，这会重新启动 Steam。"
+"NotHoyo 可以将其切换为 D3DMetal，这会重新启动 Steam。"
 
 #: src/launcher/main.c
 msgid "Cancel"

@@ -95,8 +95,8 @@ static int run_plain(const wchar_t *exe, const wchar_t *args) {
 static int offer_dx12(const wchar_t *exe) {
     if (unix_nothoyo(g_self_dir, "dx12", "ready", exe)) return -1;
     const wchar_t *name[] = { name_of(game_from_exe(exe), exe), NULL };
-    int pick = unix_dialog(g_self_dir, "note", L"Launch with DX12 is ticked, but {1}'s Steam shortcut can't "
-                           L"run DX12. It needs Rosetta 2 and D3DMetal.\n\nNotHoyo can switch it, which "
+    int pick = unix_dialog(g_self_dir, "note", L"Launch with DX12 is ticked, but {1}'s Steam shortcut uses "
+                           L"DXMT, which can't run DX12.\n\nNotHoyo can switch it to D3DMetal, which "
                            L"restarts Steam.", name, "Cancel", "Play in DX11", "Switch and Play");
     if (pick == 2) {
         unix_nothoyo(g_self_dir, "dx12", "dx11", NULL);
@@ -105,20 +105,15 @@ static int offer_dx12(const wchar_t *exe) {
     if (pick != 3) return 1;
     if (!unix_nothoyo(g_self_dir, "sync", "dx12", exe))
         return fail(L"{1} couldn't be switched to DX12.", name[0]);
-    log_msg("switching ZZZ to Rosetta 2 and D3DMetal, which restarts Steam");
+    log_msg("switching ZZZ to D3DMetal, which restarts Steam");
     return 0;
 }
 
-// ZZZ's DX12 only runs on D3DMetal, and D3DMetal only under Rosetta 2. Automatic picks it for DX12.
+// Every backend but DXMT runs DX12, in Rosetta 2 and ARM64 prefixes alike.
 static BOOL dx12_possible(void) {
-    typedef BOOL (WINAPI *wow64_fn)(HANDLE, USHORT *, USHORT *);
-    wow64_fn wow64 = (wow64_fn)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "IsWow64Process2");
-    USHORT self, native = 0;
-    if (!wow64 || !wow64(GetCurrentProcess(), &self, &native) || native != IMAGE_FILE_MACHINE_AMD64)
-        return FALSE;
     wchar_t backend[32] = L"";
     GetEnvironmentVariableW(L"CX_GRAPHICS_BACKEND", backend, 32);
-    return !backend[0] || _wcsicmp(backend, L"d3dmetal") == 0 || _wcsicmp(backend, L"auto") == 0;
+    return _wcsicmp(backend, L"dxmt") != 0;
 }
 
 // Starts ZZZ in DX12 unless HoYoPlay's Launch with DX12 was last unticked.
@@ -131,7 +126,7 @@ static int run_zzz(const wchar_t *exe, const wchar_t *args) {
     if (!dx12_possible()) {
         int done = offer_dx12(exe);
         if (done >= 0) return done;
-        log_msg("DX12 needs D3DMetal under Rosetta 2, so DX11");
+        log_msg("DXMT has no DX12, so DX11");
         return run_plain(exe, args);
     }
     if (wcsstr(args, L"-use-d3d12")) return run_plain(exe, args);

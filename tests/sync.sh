@@ -97,7 +97,7 @@ same "Star Rail's launch options" \
 check "ZZZ, from drive D:, is added" test -n "$(id_of "$zzz")"
 same "HI3 isn't, as HoYoPlay doesn't list it" "" "$(id_of "$hyp/games/BH3 Game/BH3.exe")"
 same "Star Rail stays on HoYoPlay's tool" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$sr")")"
-same "ZZZ goes on its Rosetta 2 twin" np-ros "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
+same "and so does ZZZ, as D3DMetal runs in ARM64 prefixes too" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
 same "the launch picker's markers" "hkrpg hoyoplay nap " "$(ls "$hyp/NotHoyo/installed" | tr '\n' ' ')"
 check "check is happy now" nothoyo sync check "$hyp"
 # China's HoYoPlay keeps the same under miHoYo and 1_1.
@@ -116,10 +116,17 @@ cp "$vdf" "$work/after.vdf"
 nothoyo sync apply "$hyp" > /dev/null
 check "a second apply changes nothing" cmp -s "$vdf" "$work/after.vdf"
 
-# ZZZ is ready for DX12 on Rosetta 2 and D3DMetal, and not once it's back on FEX.
-check "ZZZ is ready for DX12" nothoyo dx12 ready "$zzz"
+# ZZZ is ready for DX12 on any backend but DXMT, in ARM64 and Rosetta 2 prefixes alike.
+check "ZZZ is ready for DX12 in ARM64" nothoyo dx12 ready "$zzz"
+"$helper" set-tool "$steam/config/config.vdf" "$(id_of "$zzz")" np-ros
+check "and in Rosetta 2" nothoyo dx12 ready "$zzz"
+zzz_opts=$(opts_of "$zzz")
+"$helper" set-shortcut "$vdf" "$(id_of "$zzz")" LaunchOptions \
+  "NOTPROTON_NOTHOYO_ZENLESS=1 CX_GRAPHICS_BACKEND=dxmt %command%"
+fails_ok "but not on DXMT" nothoyo dx12 ready "$zzz"
 "$helper" set-tool "$steam/config/config.vdf" "$(id_of "$zzz")" np-fex
-fails_ok "but not on FEX" nothoyo dx12 ready "$zzz"
+fails_ok "in either" nothoyo dx12 ready "$zzz"
+"$helper" set-shortcut "$vdf" "$(id_of "$zzz")" LaunchOptions "$zzz_opts"
 
 # Repair puts changed options back, but leaves a shortcut with NotHoyo turned off alone.
 "$helper" set-shortcut "$vdf" "$(id_of "$sr")" LaunchOptions "NOTPROTON_NOTHOYO_STARRAIL=1 MINE=1 %command%"

@@ -24,7 +24,7 @@ label       = 啟用 NotHoyo
 
 [NOTPROTON_NOTHOYO_GENSHIN_ARM64]
 label       = ARM64 遊戲容器相容方案
-description = 避開 FEX 在 ARM64 遊戲容器中導致遊戲載入時卡住的問題。載入會變得非常緩慢，因此建議改用 Rosetta。
+description = 避開 FEX 在 ARM64 遊戲容器中導致遊戲載入時卡住的問題。載入會變得非常緩慢，因此建議改用 Rosetta。使用 CrossArch 時無效。
 
 [NOTPROTON_NOTHOYO_GENSHIN_HDR]
 label       = HDR 支援
@@ -46,7 +46,7 @@ label       = 啟用 NotHoyo
 
 [NOTPROTON_NOTHOYO_HONKAI3_ARM64]
 label       = ARM64 遊戲容器相容方案
-description = 避開 FEX 在 ARM64 遊戲容器中導致遊戲載入時卡住的問題。載入會變得非常緩慢，因此建議改用 Rosetta。
+description = 避開 FEX 在 ARM64 遊戲容器中導致遊戲載入時卡住的問題。載入會變得非常緩慢，因此建議改用 Rosetta。使用 CrossArch 時無效。
 
 [NOTPROTON_NOTHOYO_HONKAI3_CUTSCENES]
 label       = 影片播放修正

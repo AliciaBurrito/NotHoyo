@@ -30,7 +30,7 @@ ZenlessZoneZero.exe
   row      NOTPROTON_NOTHOYO_ZENLESS
   biz      nap
   options  NOTPROTON_NOTHOYO_ZENLESS=1 CX_GRAPHICS_BACKEND=d3dmetal D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
-  tool     np-ros (HoYoPlay on np-fex)
+  tool     np-fex (HoYoPlay on np-fex)
   art      https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/bae92fe95e33651e06bf6fdaa877bcf44ac11918/library_capsule_2x.jpg
            https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/c1b97d591e5c5ccc4e6dccba52bd2119db0d21ac/library_hero_2x.jpg
            https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/3c36d08a02d5f822dba9f2da44b06e0e98a3fa4d/logo_2x.png
@@ -86,7 +86,7 @@ ZenlessZoneZero.exe (China)
   row      NOTPROTON_NOTHOYO_ZENLESS
   biz      nap
   options  NOTPROTON_NOTHOYO_ZENLESS=1 CX_GRAPHICS_BACKEND=d3dmetal D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
-  tool     np-ros (HoYoPlay on np-fex)
+  tool     np-fex (HoYoPlay on np-fex)
   art      https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/8cb11f8041f830d14b7d8288cc166608802dc939/library_capsule_schinese_2x.jpg
            https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/c1b97d591e5c5ccc4e6dccba52bd2119db0d21ac/library_hero_2x.jpg
            https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/1e0c83485a1048d8bfcad1daa4bc7eb1ce402d41/logo_schinese_2x.png
