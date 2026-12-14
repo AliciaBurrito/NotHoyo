@@ -366,10 +366,8 @@ hosts_cmd() {
 
 
 # --- logs ---------------------------------------------------------------------------------
-#
-# Gathers what a bug report needs into one zip on the Desktop, and shows it in Finder: the
-# sync log, and for each shortcut's prefix NotHoyo's log and NotProton's, named after the
-# shortcut's exe. Nothing is sent anywhere.
+# Gathers what a bug report needs into one zip on the Desktop: the sync log, Star Rail's dispatch log,
+# and NotHoyo's and NotProton's logs from each shortcut's prefix. Nothing is sent anywhere.
 
 logs_cmd() {
   tmp=$(mktemp -d)
@@ -378,6 +376,7 @@ logs_cmd() {
   cat "$here/VERSION" > "$out/version.txt" 2> /dev/null
   sw_vers >> "$out/version.txt" 2> /dev/null
   cp "$sync_log" "$out/" 2> /dev/null
+  cp "$block_log" "$out/" 2> /dev/null
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
     "$helper" shortcuts "$vdf" 2> /dev/null
   done | while IFS='	' read -r id exe opts; do
@@ -632,6 +631,8 @@ steam_cdn="https://shared.steamstatic.com/store_item_assets/steam/apps"
 exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe BH3.exe PetitPlanet.exe"
 lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
 sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
+# Written by nothoyo_block.dylib in Star Rail's launches.
+block_log="$HOME/Library/Logs/NotHoyo/nothoyo-block.log"
 
 # Everything NotHoyo sets up for a game, by its exe: its name, its plugin row, HoYoPlay's short
 # name for it (what Steam's launch picker passes to nothoyo.exe), its artwork, and what its

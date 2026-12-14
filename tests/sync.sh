@@ -276,10 +276,12 @@ mkdir -p "$steam/userdata/12345678"
 printf 'hello\n%s/Library 12345678 76561197972611406 Z:\\Users\\%s\\x\n' "$HOME" "$(basename "$HOME")" \
   > "$pfx/drive_c/users/me/AppData/Local/NotHoyo/nothoyo.log"
 echo synced > "$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
+echo dispatch > "$HOME/Library/Logs/NotHoyo/nothoyo-block.log"
 PATH="$work/fakebin:$PATH" sh "$work/bin/nothoyo" logs > /dev/null
 zip=$(ls "$HOME/Desktop/"*.zip 2> /dev/null | head -n 1)
 check "logs makes a zip on the Desktop" test -f "$zip"
-same "with each prefix's log and the sync log" "NotHoyo logs/3000000001 launcher nothoyo.log
+same "with each prefix's log, the sync log and Star Rail's dispatch log" "NotHoyo logs/3000000001 launcher nothoyo.log
+NotHoyo logs/nothoyo-block.log
 NotHoyo logs/nothoyo-sync.log" "$(unzip -Z1 "$zip" 2> /dev/null | grep '\.log$' | sort)"
 same "with the Mac account's name and Steam's numbers left out" \
   "~/Library steam-user steam-user Z:\\Users\\you\\x" \
