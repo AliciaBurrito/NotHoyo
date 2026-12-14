@@ -525,14 +525,25 @@ For the global HoYoPlay, run this again with --global."
   fi
 fi
 
-# The NotProton tool to use: your Steam Play default if it's one, or else the newest one, by the
-# CrossOver build it comes with, Rosetta 2 first.
+# The NotProton tool to use, picked the way the games' are, CrossArch first. Failing that, the Steam
+# Play default if it's one, or else the newest by CrossOver build, Rosetta 2 first.
 tools="$steam/compatibilitytools.d"
-tool=$("$helper" default-tool "$steam/config/config.vdf" 2>/dev/null || true)
-case "$tool" in
-  notproton*) [ -x "$tools/$tool/run" ] || tool="" ;;
-  *) tool="" ;;
-esac
+tab=$(printf '\t')
+hoyo_opts="NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%"
+emu=""
+picked=$(sh "$plugins/nothoyo/nothoyo" pick launcher.exe 2>/dev/null || true)
+tool=${picked%%"$tab"*}
+if [ -n "$tool" ] && [ -x "$tools/$tool/run" ]; then
+  picked=${picked#*"$tab"}
+  emu=${picked%%"$tab"*}
+  hoyo_opts=${picked#*"$tab"}
+else
+  tool=$("$helper" default-tool "$steam/config/config.vdf" 2>/dev/null || true)
+  case "$tool" in
+    notproton*) [ -x "$tools/$tool/run" ] || tool="" ;;
+    *) tool="" ;;
+  esac
+fi
 if [ -z "$tool" ]; then
   tool=$(for dir in "$tools"/notproton*/; do
       [ -x "$dir/run" ] || continue
@@ -622,7 +633,7 @@ Afterwards the installer will close and {1} will be added to Steam." "$name"
     # Some terminals set this, and Wine passes it on. China's setup then can't find its own 7z.exe.
     exec env -u NoDefaultCurrentDirectoryInExePath STEAM_COMPAT_DATA_PATH="$prefix" \
       STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam/Steam.AppBundle/Steam/Contents/MacOS" \
-      STEAM_COMPAT_INSTALL_PATH="$tmp" STEAM_COMPAT_APP_ID=0 \
+      STEAM_COMPAT_INSTALL_PATH="$tmp" STEAM_COMPAT_APP_ID=0 ${emu:+CX_X86_EMULATOR="$emu"} \
       "$tools/$tool/run" waitforexitandrun "$tmp/HoYoPlaySetup.exe" > /dev/null 2>&1
   ) &
   setup=$!
@@ -679,8 +690,9 @@ for f in "$config/shortcuts.vdf" "$steam/config/config.vdf"; do
 done
 if [ "$have_hoyoplay" = 0 ]; then
   "$helper" add-shortcut "$config/shortcuts.vdf" "$appid" "$name" "$exe" "$(dirname "$exe")" \
-    "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
-    || die "Couldn't add {1} to Steam." "$name"
+    "$hoyo_opts" || die "Couldn't add {1} to Steam." "$name"
+  # The overlay's pop-up would cover Start Game for a moment, so it's turned off.
+  "$helper" set-overlay "$config/localconfig.vdf" "$appid" off || true
   "$helper" set-tool "$steam/config/config.vdf" "$appid" "$tool" \
     || say "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam." "$name" "$tool"
   say "{1} has been successfully added to your Steam Library, with NotHoyo enabled." "$name"

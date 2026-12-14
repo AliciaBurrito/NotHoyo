@@ -15,6 +15,7 @@ steam="$HOME/Library/Application Support/Steam"
 config="$steam/userdata/1/config"
 vdf="$config/shortcuts.vdf"
 mkdir -p "$config" "$steam/config"
+printf '"UserLocalConfigStore"\n{\n}\n' > "$config/localconfig.vdf"
 for t in np-fex:fex np-ros:rosetta; do
   mkdir -p "$steam/compatibilitytools.d/${t%%:*}"
   echo "${t#*:}" > "$steam/compatibilitytools.d/${t%%:*}/flavor"
@@ -144,8 +145,12 @@ mv "$work/d3d11.dll" "$gptk"
 nothoyo sync repair "$hyp" > /dev/null
 check "repair resets Star Rail" sh -c 'case "$1" in (*MINE*) exit 1 ;; (NOTPROTON_NOTHOYO_STARRAIL=1*) exit 0 ;; esac; exit 1' - "$(opts_of "$sr")"
 same "and leaves ZZZ, with NotHoyo off" "MINE=1 %command%" "$(opts_of "$zzz")"
-same "and resets HoYoPlay" "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
+same "and resets HoYoPlay" "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
   "$(opts_of "$hyp/launcher.exe")"
+# A shortcut's overlay checkbox, keyed by its appid as a signed number. Unset means on.
+overlay_of() { grep -A2 "\"$(($1 - 4294967296))\"" "$config/localconfig.vdf" | tail -1 | tr -cd 0-9; }
+same "with HoYoPlay's overlay off" 0 "$(overlay_of 3000000001)"
+same "and Star Rail's left on" "" "$(overlay_of "$(id_of "$sr")")"
 same "and its tool" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
 
 # Uninstalled from HoYoPlay, even with its files left behind, Star Rail's shortcut goes. ZZZ,
@@ -205,10 +210,8 @@ check "both HI3 regions are added" test -n "$(id_of "$hyp/games/HI3 Global/BH3.e
 check "one named for Europe & Americas" grep -aq "Honkai Impact 3rd (Europe & Americas)" "$vdf"
 check "and one for Southeast Asia" grep -aq "Honkai Impact 3rd (Southeast Asia)" "$vdf"
 
-# A removed CrossOver takes its tools with it. HoYoPlay moves to the newest tools left, its
-# Rosetta 2 one first. Without CrossArch, the games on them go to the newest Rosetta 2 tool and
-# lose their emulator option. Shortcuts on a tool that's still there, or with NotHoyo off, are
-# left alone.
+# A removed CrossOver takes its tools with it. Without CrossArch, shortcuts on them go to the newest
+# Rosetta 2 tool and lose their emulator option. Others, and ones with NotHoyo off, are left alone.
 rm "$crossarch"
 d="$steam/compatibilitytools.d"
 for t in notproton-fex-2:fex notproton-fex-rosetta-2:rosetta notproton-fex-1:fex; do
@@ -299,8 +302,7 @@ same "with the Mac account's name and Steam's numbers left out" \
   "~/Library steam-user steam-user Z:\\Users\\you\\x" \
   "$(unzip -p "$zip" "NotHoyo logs/3000000001 launcher nothoyo.log" | sed -n 2p)"
 
-# Games take CrossArch, then Rosetta 2, then FEX, newest build first. HoYoPlay follows the
-# player's default.
+# Games and HoYoPlay take CrossArch, then Rosetta 2, then FEX, newest build first.
 registry sr zzz pp2 hi3g hi3s
 nothoyo sync apply "$hyp" > /dev/null
 same "Star Rail without CrossArch takes the newest Rosetta 2 tool" notproton-fex-rosetta-2 "$(tool_of "$(id_of "$sr")")"
@@ -315,6 +317,6 @@ touch "$lib2/apple_crossarchitecture/wine/aarch64-windows/libcrossarchitecture.d
 "$helper" set-tool "$steam/config/config.vdf" 0 notproton-fex-1
 nothoyo sync repair "$hyp" > /dev/null 2>&1
 same "CrossArch wins over the player's default without it" notproton-fex-2 "$(tool_of "$(id_of "$sr")")"
-same "while HoYoPlay follows the default" notproton-fex-1 "$(tool_of 3000000001)"
+same "and so does HoYoPlay" notproton-fex-2 "$(tool_of 3000000001)"
 
 finish

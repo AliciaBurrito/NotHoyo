@@ -58,7 +58,7 @@ launcher.exe
   name     HoYoPlay
   row      NOTPROTON_NOTHOYO_HOYOPLAY
   biz      
-  options  NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  options  NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
   tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/a9fc8e69fb59a5e3edda06e56129b1e6.png
            https://cdn2.steamgriddb.com/hero/21ad4f972f2471315fb7099e2ab30a53.png
@@ -113,7 +113,7 @@ launcher.exe (China)
   name     米哈游启动器
   row      NOTPROTON_NOTHOYO_HOYOPLAY
   biz      
-  options  NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  options  NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
   tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/e3b0d7af30c31ccfa49e4d35d3edf6ab.png
            https://cdn2.steamgriddb.com/hero/21ad4f972f2471315fb7099e2ab30a53.png

@@ -117,13 +117,14 @@ picked() { game "$1" && game_tool np-fex && echo "$t ${emu:--} $backend"; }
 d="$steam/compatibilitytools.d"
 same "CrossArch first" "np-fex crossarch dxmt" "$(picked GenshinImpact.exe)"
 same "ZZZ too, on D3DMetal" "np-fex crossarch d3dmetal" "$(picked ZenlessZoneZero.exe)"
-same "HoYoPlay keeps its tool, as it is" "np-fex - dxmt" "$(picked launcher.exe)"
+same "HoYoPlay too, on DXMT" "np-fex crossarch dxmt" "$(picked launcher.exe)"
 same "Rosetta 2 before macOS 27" "np-ros - dxmt" "$(NOTHOYO_MACOS=26.4 picked BH3.exe)"
 same "and for ZZZ" "np-ros - d3dmetal" "$(NOTHOYO_MACOS=26.4 picked ZenlessZoneZero.exe)"
 rm "$(lib 1 "$d3dmetal_arm64_dll")"
 same "ZZZ goes to Rosetta 2 when CrossArch has no D3DMetal" "np-ros - d3dmetal" "$(picked ZenlessZoneZero.exe)"
 same "while the rest stay on CrossArch" "np-fex crossarch dxmt" "$(picked StarRail.exe)"
 same "FEX last, on DXMT" "np-fex fex dxmt" "$(NOTHOYO_MACOS=26.4 NOTHOYO_ROSETTA=0 picked PetitPlanet.exe)"
+same "HoYoPlay as well" "np-fex fex dxmt" "$(NOTHOYO_MACOS=26.4 NOTHOYO_ROSETTA=0 picked launcher.exe)"
 same "and ZZZ too without D3DMetal for ARM64" "np-fex fex dxmt" \
   "$(NOTHOYO_MACOS=26.4 NOTHOYO_ROSETTA=0 picked ZenlessZoneZero.exe)"
 give 1 "$d3dmetal_arm64_dll"
@@ -133,6 +134,8 @@ game ZenlessZoneZero.exe && game_tool np-fex
 NOTHOYO_ROSETTA=1 NOTHOYO_MACOS=27.0
 check "the emulator goes in the launch options" sh -c 'case " $1 " in (*" CX_X86_EMULATOR=fex "*) ;; (*) exit 1 ;; esac' - "$game_gfx"
 check "with the overlay option" sh -c 'case " $1 " in (*" NOTPROTON_FEX_OVERLAY=1 "*) ;; (*) exit 1 ;; esac' - "$game_gfx"
+game launcher.exe
+fails_ok "but not for HoYoPlay" sh -c 'case " $1 " in (*" NOTPROTON_FEX_OVERLAY="*) ;; (*) exit 1 ;; esac' - "$game_gfx"
 # A newer build wins, unless the player's default is another one that qualifies.
 for t2 in np-fex2:fex np-ros2:rosetta; do
   mkdir -p "$d/${t2%%:*}"

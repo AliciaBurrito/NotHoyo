@@ -39,6 +39,24 @@ same "the new options are read back" "3000000002	$work/games/B/b.exe	NEW=1 %comm
 check "setting them back gives the same file" cmp -s "$work/set.vdf" "$three"
 fails_ok "setting a shortcut that isn't there fails" "$steam" set-shortcut "$work/set.vdf" 1 LaunchOptions x
 
+# The overlay checkbox lives in localconfig.vdf, keyed by the appid as a signed number.
+printf '"UserLocalConfigStore"\n{\n\t"apps"\n\t{\n\t\t"-1"\n\t\t{\n\t\t\t"Other"\t\t"1"\n\t\t}\n\t}\n}\n' > "$work/lc.vdf"
+check "turn a shortcut's overlay off" "$steam" set-overlay "$work/lc.vdf" 4294967295 off
+same "it goes in the app's own entry, kept next to its other settings" \
+  "$(printf '"UserLocalConfigStore"\n{\n\t"apps"\n\t{\n\t\t"-1"\n\t\t{\n\t\t\t"OverlayAppEnable"\t\t"0"\n\t\t\t"Other"\t\t"1"\n\t\t}\n\t}\n}')" \
+  "$(cat "$work/lc.vdf")"
+cp "$work/lc.vdf" "$work/lc-before.vdf"
+"$steam" set-overlay "$work/lc.vdf" 4294967295 off
+check "doing it again changes nothing" cmp -s "$work/lc.vdf" "$work/lc-before.vdf"
+"$steam" set-overlay "$work/lc.vdf" 2214353066 off
+same "a new app gets its own entry" '"OverlayAppEnable""0"' "$(grep -A2 '"-2080614230"' "$work/lc.vdf" | tail -1 | tr -d '\t')"
+printf '"UserLocalConfigStore"\n{\n\t"friends"\n\t{\n\t}\n}\n' > "$work/lc.vdf"
+"$steam" set-overlay "$work/lc.vdf" 2214353066 on
+same "and a file without apps gets one" \
+  "$(printf '"UserLocalConfigStore"\n{\n\t"friends"\n\t{\n\t}\n\t"apps"\n\t{\n\t\t"-2080614230"\n\t\t{\n\t\t\t"OverlayAppEnable"\t\t"1"\n\t\t}\n\t}\n}')" \
+  "$(cat "$work/lc.vdf")"
+fails_ok "it only takes on or off" "$steam" set-overlay "$work/lc.vdf" 2214353066 0
+
 # Tabs and line breaks in options would break the columns.
 "$steam" set-shortcut "$work/set.vdf" 3000000001 LaunchOptions "A=1	B=2
 %command%"

@@ -1,18 +1,5 @@
-// Reads and edits Steam's own files: the binary shortcuts.vdf and the compatibility tool
-// mapping in config.vdf. Steam rewrites both when it quits, so only edit them while it's
-// closed. Reading is fine any time.
-//
-//   nothoyo-steam shortcut-id <exe> <name>
-//   nothoyo-steam find-shortcut <shortcuts.vdf> <name>
-//   nothoyo-steam shortcuts <shortcuts.vdf>              one "appid<tab>exe<tab>options" line each
-//   nothoyo-steam game-id <shortcuts.vdf> <exe>
-//   nothoyo-steam add-shortcut <shortcuts.vdf> <appid> <name> <exe> <start dir> <launch options>
-//   nothoyo-steam remove-shortcut <shortcuts.vdf> <appid>
-//   nothoyo-steam set-shortcut <shortcuts.vdf> <appid> <field> <value>   one text field, e.g. LaunchOptions
-//   nothoyo-steam default-tool <config.vdf>
-//   nothoyo-steam tool-of <config.vdf> <appid>
-//   nothoyo-steam set-tool <config.vdf> <appid> <tool>
-//   nothoyo-steam dx12-choice|set-dx12-choice ...         see hypstore.c
+// Reads and edits Steam's shortcuts.vdf, the tool mapping in config.vdf and the overlay setting in
+// localconfig.vdf. Steam rewrites them when it quits, so edits only happen while it's closed.
 
 #include <ctype.h>
 #include <limits.h>
@@ -519,6 +506,72 @@ static int set_tool(const char *vdf, const char *appid, const char *tool) {
     return 0;
 }
 
+// The shortcut's "Enable the Steam Overlay while in-game" box. Steam keeps it in localconfig.vdf
+// under apps, keyed by the appid as a signed number, and ignores AllowOverlay in shortcuts.vdf.
+static int set_overlay(const char *vdf, const char *appid_s, int on) {
+    lines_t l;
+    if (!read_lines(vdf, &l)) return fail("couldn't read localconfig.vdf");
+    char want[32];
+    snprintf(want, sizeof want, "\"%d\"", (int32_t)(uint32_t)strtoul(appid_s, NULL, 10));
+
+    // apps sits right under the root, and gets added before the root's end if it's not there.
+    int apps = -1, last = -1;
+    for (int i = 0, depth = 0; i < l.count; i++) {
+        const char *t = trimmed(l.line[i]);
+        if (!strcmp(t, "{")) depth++;
+        else if (!strcmp(t, "}") && --depth == 0) last = i;
+        else if (depth == 1 && !strcmp(t, "\"apps\"") && i + 1 < l.count && !strcmp(trimmed(l.line[i + 1]), "{")) {
+            apps = i + 1;
+            break;
+        }
+    }
+    if (apps < 0 && last < 0) return fail("localconfig.vdf isn't in a format this reads");
+
+    // The app's own "{", if it has an entry, and its OverlayAppEnable line, if that's set.
+    int entry = -1, field = -1;
+    for (int i = apps + 1, depth = 1; apps >= 0 && i < l.count && depth > 0; i++) {
+        const char *t = trimmed(l.line[i]);
+        if (!strcmp(t, "{")) depth++;
+        else if (!strcmp(t, "}")) depth--;
+        else if (depth == 1 && !strcmp(t, want) && i + 1 < l.count && !strcmp(trimmed(l.line[i + 1]), "{")) {
+            entry = i + 1;
+            for (int j = i + 2, d = 1; j < l.count && d > 0; j++) {
+                const char *s = trimmed(l.line[j]);
+                if (!strcmp(s, "{")) d++;
+                else if (!strcmp(s, "}")) d--;
+                else if (d == 1 && !strncmp(s, "\"OverlayAppEnable\"", 18)) { field = j; break; }
+            }
+            break;
+        }
+    }
+
+    int at = apps >= 0 ? apps : last;
+    size_t n = strcspn(l.line[at], apps >= 0 ? "{" : "}");
+    char in[64], text[256];
+    snprintf(in, sizeof in, "%.*s", (int)(n < 60 ? n : 60), l.line[at]);
+    if (apps < 0)
+        snprintf(text, sizeof text, "%s\t\"apps\"\n%s\t{\n%s\t\t%s\n%s\t\t{\n%s\t\t\t\"OverlayAppEnable\"\t\t\"%d\"\n"
+                 "%s\t\t}\n%s\t}\n", in, in, in, want, in, in, on, in, in);
+    else if (entry < 0)
+        snprintf(text, sizeof text, "%s\t%s\n%s\t{\n%s\t\t\"OverlayAppEnable\"\t\t\"%d\"\n%s\t}\n", in, want, in, in, on, in);
+    else
+        snprintf(text, sizeof text, "%s\t\t\"OverlayAppEnable\"\t\t\"%d\"\n", in, on);
+    // A new apps goes before the root's end, anything else right after the "{" it's in.
+    int before = apps < 0 ? last : -1, after = apps < 0 ? -1 : entry >= 0 ? entry : apps;
+
+    buf_t out = {0};
+    for (int i = 0; i < l.count; i++) {
+        if (i == before) put(&out, text, strlen(text));
+        if (i != field) {
+            put(&out, l.line[i], strlen(l.line[i]));
+            put(&out, "\n", 1);
+        }
+        if (i == after) put(&out, text, strlen(text));
+    }
+    if (!write_file(vdf, out.p, out.len)) return fail("couldn't write localconfig.vdf");
+    return 0;
+}
+
 int main(int argc, char **argv) {
     const char *cmd = argc > 1 ? argv[1] : "";
     if (!strcmp(cmd, "shortcut-id") && argc == 4) {
@@ -536,9 +589,11 @@ int main(int argc, char **argv) {
     if (!strcmp(cmd, "default-tool") && argc == 3) return default_tool(argv[2]);
     if (!strcmp(cmd, "tool-of") && argc == 4) return tool_of(argv[2], argv[3]);
     if (!strcmp(cmd, "set-tool") && argc == 5) return set_tool(argv[2], argv[3], argv[4]);
+    if (!strcmp(cmd, "set-overlay") && argc == 5 && (!strcmp(argv[4], "on") || !strcmp(argv[4], "off")))
+        return set_overlay(argv[2], argv[3], !strcmp(argv[4], "on"));
     if (!strcmp(cmd, "dx12-choice") && argc == 3) return dx12_choice(argv[2]);
     if (!strcmp(cmd, "set-dx12-choice") && argc == 4 && (!strcmp(argv[3], "on") || !strcmp(argv[3], "off")))
         return set_dx12_choice(argv[2], !strcmp(argv[3], "on"));
-    fprintf(stderr, "usage: nothoyo-steam shortcut-id|find-shortcut|shortcuts|game-id|add-shortcut|remove-shortcut|set-shortcut|default-tool|tool-of|set-tool|dx12-choice|set-dx12-choice ...\n");
+    fprintf(stderr, "usage: nothoyo-steam shortcut-id|find-shortcut|shortcuts|game-id|add-shortcut|remove-shortcut|set-shortcut|default-tool|tool-of|set-tool|set-overlay|dx12-choice|set-dx12-choice ...\n");
     return 2;
 }

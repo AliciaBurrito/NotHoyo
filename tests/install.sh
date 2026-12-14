@@ -15,7 +15,7 @@ support="$home/Library/Application Support"
 plugins="$support/notproton/plugins"
 mkdir -p "$support/notproton" "$home/Desktop" "$work/fakebin"
 touch "$work/hosts"
-export NOTHOYO_HOSTS_FILE="$work/hosts" NOTHOYO_HOSTS_AS=sh NOTHOYO_NO_ART=1
+export NOTHOYO_HOSTS_FILE="$work/hosts" NOTHOYO_HOSTS_AS=sh NOTHOYO_NO_ART=1 NOTHOYO_MACOS=27.0 NOTHOYO_ROSETTA=1
 # Finder isn't opened for --logs.
 printf '#!/bin/sh\n' > "$work/fakebin/open"
 chmod +x "$work/fakebin/open"
@@ -88,6 +88,7 @@ mkdir -p "$config" "$steam/config" "$steam/compatibilitytools.d/notproton-fex-1"
 printf '"users"\n{\n\t"%s"\n\t{\n\t\t"MostRecent"\t\t"1"\n\t}\n}\n' $((76561197960265728 + user)) \
   > "$steam/config/loginusers.vdf"
 printf '"InstallConfigStore"\n{\n\t"CompatToolMapping"\n\t{\n\t}\n}\n' > "$steam/config/config.vdf"
+printf '"UserLocalConfigStore"\n{\n}\n' > "$config/localconfig.vdf"
 printf '#!/bin/sh\n' > "$steam/compatibilitytools.d/notproton-fex-1/run"
 chmod +x "$steam/compatibilitytools.d/notproton-fex-1/run"
 hyp="$steam/steamapps/compatdata/3000000001/pfx/drive_c/Program Files/HoYoPlay"
@@ -164,8 +165,15 @@ same "nor once HoYoPlay is in Steam" "" "$(setup zh_CN)"
 
 # China's HoYoPlay goes beside the global one, in a shortcut and prefix of its own.
 printf '[Software\\\\Cognosphere\\\\HYP\\\\1_0] 1\n' > "$hyp/../../../user.reg"
+# Its FEX tool's build has CrossArch, and the setup notes which emulator it ran on.
+echo fex > "$steam/compatibilitytools.d/notproton-fex-1/flavor"
+echo 1 > "$steam/compatibilitytools.d/notproton-fex-1/build"
+lib="$support/notproton/runners/crossover-1/CrossOver/lib/apple_crossarchitecture/wine/aarch64-windows"
+mkdir -p "$lib" && touch "$lib/libcrossarchitecture.dll"
+export NOTHOYO_TEST_EMU="$work/emu"
 cat > "$steam/compatibilitytools.d/notproton-fex-1/run" << 'EOF2'
 #!/bin/sh
+echo "${CX_X86_EMULATOR-}" > "$NOTHOYO_TEST_EMU"
 mkdir -p "$STEAM_COMPAT_DATA_PATH/pfx/drive_c/Program Files/HoYoPlay"
 touch "$STEAM_COMPAT_DATA_PATH/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 printf '[Software\\\\miHoYo\\\\HYP\\\\1_1] 1\n' > "$STEAM_COMPAT_DATA_PATH/pfx/user.reg"
@@ -174,6 +182,11 @@ export NOTHOYO_HOYOPLAY_SETUP="file://$work/global.exe" NOTHOYO_HOYOPLAY_SETUP_C
 check "--cn with the global HoYoPlay in Steam" installer --yes --cn
 cn_id=$("$root/build/nothoyo-steam" find-shortcut "$config/shortcuts.vdf" "米哈游启动器")
 check "adds 米哈游启动器" test -n "$cn_id"
+same "its setup runs on CrossArch" crossarch "$(cat "$work/emu" 2> /dev/null)"
+same "and its shortcut starts on CrossArch and DXMT, without the overlay" \
+  "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
+  "$("$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | awk -F'\t' -v id="$cn_id" '$1 == id { print $3 }')"
+same "and Steam's overlay off" 0 "$(grep -A2 "\"$((cn_id - 4294967296))\"" "$config/localconfig.vdf" | tail -1 | tr -cd 0-9)"
 check "ending with what running it again does" sh -c 'tail -n 2 "$1" | grep -q "Run this installer again any time"' - "$work/out"
 check "with a prefix of its own" test "$cn_id" != 3000000001 -a -f "$steam/steamapps/compatdata/$cn_id/pfx/user.reg"
 check "and keeps the global one" sh -c '"$1" shortcuts "$2" | cut -f1 | grep -qx 3000000001' - "$root/build/nothoyo-steam" "$config/shortcuts.vdf"

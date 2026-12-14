@@ -1,20 +1,5 @@
 #!/bin/sh
-# NotHoyo's Mac side: everything it does outside Wine.
-#
-#   nothoyo prelaunch <game exe>               NotProton's hook before a game or HoYoPlay starts
-#   nothoyo postexit <status> <game exe>       and after it, or HoYoPlay, exits
-#   nothoyo sync apply|check|later|repair <HoYoPlay folder>
-#   nothoyo sync now|add|dx12 <game exe>       game shortcuts, kept in step with HoYoPlay
-#   nothoyo open <game exe>                    starts a game from its own Steam shortcut
-#   nothoyo update check|offer                 newer NotHoyo releases
-#   nothoyo hosts unblock                      removes an older version's /etc/hosts block
-#   nothoyo text <message> [value ...]         NotHoyo's words in the Mac's language
-#   nothoyo dialog <stop|caution|note> <message> [value ...] [-- button ...]
-#   nothoyo dx12 on|off|get|dx11|ready|untick  Zenless Zone Zero's DX12 choice
-#   nothoyo logs                               every NotHoyo log in a zip on the Desktop
-#   nothoyo prefixes                           NotHoyo's prefixes, and which are unused
-#
-# Paths are Mac ones. Each section has its own notes.
+# NotHoyo's Mac side: everything it does outside Wine. Paths are Mac ones.
 
 here=$(cd "$(dirname "$0")" && pwd)
 helper="$here/nothoyo-steam"
@@ -710,12 +695,12 @@ game() {
 }
 
 # The launch options after the rows, from the game's backend and emulator. HoYoPlay can't draw
-# on Automatic in ARM64 prefixes. The overlay option only matters there, but stays set in case
-# the tool is switched.
+# on Automatic in ARM64 prefixes. Games get the overlay option, which only matters there but
+# stays set in case the tool is switched. HoYoPlay goes without, as its pop-up covers Start Game.
 game_options() {
   game_gfx="CX_GRAPHICS_BACKEND=$backend"
   [ -z "$emu" ] || game_gfx="$game_gfx CX_X86_EMULATOR=$emu"
-  game_gfx="$game_gfx NOTPROTON_FEX_OVERLAY=1"
+  [ -z "$biz" ] || game_gfx="$game_gfx NOTPROTON_FEX_OVERLAY=1"
   # DLSS for both backends, so it stays on if the backend is switched.
   [ -z "$dlss" ] || game_gfx="$game_gfx D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1"
   # Game Mode starves the in-game browser, so puzzle drags get lost.
@@ -781,15 +766,11 @@ crossarch_build() {
   runner_has "$1" "$crossarch_dll" && { [ "$backend" != d3dmetal ] || runner_has "$1" "$d3dmetal_arm64_dll"; }
 }
 
-# Picks the tool for this game's shortcut into t, with emu and backend to match, and redoes the
-# options. Games go to CrossArch, then Rosetta 2, then FEX, where ZZZ keeps D3DMetal only if the
-# build has it for ARM64. HoYoPlay follows the player's default, or the fallback, or keeps $1.
+# Picks the tool for this game's or HoYoPlay's shortcut into t, with emu and backend to match,
+# and redoes the options. They go to CrossArch, then Rosetta 2, then FEX, where ZZZ keeps
+# D3DMetal only if the build has it for ARM64. HoYoPlay is always on DXMT. Without any, keeps $1.
 game_tool() {
   t="" emu=""
-  if [ -z "$biz" ]; then
-    t=${steam_default:-${fallback:-$1}}
-    return 0
-  fi
   list=$(tool_list)
   if crossarch_ok; then
     t=$(printf '%s\n' "$list" | first_tool fex crossarch_build)
@@ -1133,7 +1114,6 @@ locked() {
 
 # Gives shortcut $1 the emulator its new tool wants, and ZZZ its backend, keeping its other options.
 retune() {
-  [ -n "$biz" ] || return 0
   opts=$("$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r i e o; do
     [ "$i" = "$1" ] && { printf '%s\n' "$o"; break; }
   done)
@@ -1142,6 +1122,17 @@ retune() {
     || opts=$(printf '%s\n' "$opts" | sed -E "s/(^| )CX_GRAPHICS_BACKEND=[^ ]*/\\1CX_GRAPHICS_BACKEND=$backend/")
   [ -z "$emu" ] || opts="CX_X86_EMULATOR=$emu $opts"
   "$helper" set-shortcut "$config/shortcuts.vdf" "$1" LaunchOptions "$opts" > /dev/null 2>&1
+}
+
+# What the installer gives HoYoPlay's shortcut, or a game's, for exe $1: its tool, emulator and
+# launch options, tab-separated.
+pick_cmd() {
+  game "$1" || return 1
+  d=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null) || d=""
+  steam_default=""
+  case "$d" in (notproton*) tool_gone "$d" || steam_default=$d ;; esac
+  game_tool ""
+  printf '%s\t%s\t%s\n' "$t" "$emu" "$on $game_gfx %command%"
 }
 
 apply() {
@@ -1215,6 +1206,7 @@ repair() {
     game_tool "$tool"
     "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$on $game_gfx %command%" \
       || { text "Couldn't reset {1}." "$name" >&2; continue; }
+    [ -n "$biz" ] || "$helper" set-overlay "$config/localconfig.vdf" "$id" off
     [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" > /dev/null 2>&1
     art "$id"
     text "{1} is back to NotHoyo's defaults." "$name"
@@ -1401,9 +1393,10 @@ case "$cmd" in
   text) text "$@" ;;
   dialog) dialog "$@" ;;
   dx12) dx12_cmd "$@" ;;
+  pick) pick_cmd "$1" ;;
   logs) logs_cmd ;;
   prefixes) prefixes_cmd ;;
   *)
-    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|logs|prefixes ..." >&2
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|pick|logs|prefixes ..." >&2
     exit 2 ;;
 esac
