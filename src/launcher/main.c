@@ -211,9 +211,9 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
     return 0;
 }
 
-// NotProton loads the hook into HYP.exe when it starts. If it's still missing after a couple of
-// seconds, Start Game would launch games unpatched, so HoYoPlay gets closed instead.
-#define HOOK_WAIT_MS 2000
+// NotProton loads the hook into HYP.exe before HoYoPlay's own HYLauncher.dll, so HYLauncher.dll without
+// the hook means it was missed and HoYoPlay is closed. Time alone is only a backstop for slow starts.
+#define HOOK_WAIT_MS 30000
 
 typedef struct {
     const wchar_t *root;
@@ -240,6 +240,9 @@ static void check_hook(watch_ctx *w, DWORD pid) {
         w->hyp[i].hooked = TRUE;
         log_msg("the hook is in HoYoPlay (%lu), %lu ms after it was first seen", pid,
                 GetTickCount() - w->hyp[i].seen);
+    } else if (proc_has_module(pid, L"HYLauncher.dll") && !proc_has_module(pid, L"nothoyo_hook.dll")) {
+        log_msg("HoYoPlay (%lu) loaded HYLauncher.dll without the hook", pid);
+        w->unhooked = TRUE;
     } else if (GetTickCount() - w->hyp[i].seen > HOOK_WAIT_MS) {
         log_msg("HoYoPlay (%lu) is running without the hook", pid);
         w->unhooked = TRUE;
