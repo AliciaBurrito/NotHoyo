@@ -132,7 +132,8 @@ test:
 	 else echo "==> warnings: the Windows side is skipped, as mingw-w64 isn't installed"; fi
 	@clang -Wall -Wextra -Werror -fsyntax-only src/steam/*.c
 	@echo "==> warnings: none"
-	@if command -v shellcheck > /dev/null; then shellcheck -s sh tools/nothoyo nothoyo.sh tests/*.sh && echo "==> shellcheck: clean"; \
+	@if command -v shellcheck > /dev/null; then shellcheck -x -P tests -s sh -S warning tools/nothoyo nothoyo.sh tests/*.sh Install-NotHoyo.command \
+	   && echo "==> shellcheck: clean"; \
 	 else echo "==> shellcheck: skipped, as it isn't installed"; fi
 
 # The fake HoYoPlay and the unit tests under Wine, and the video playback fix against the

@@ -1114,7 +1114,7 @@ locked() {
 
 # Gives shortcut $1 the emulator its new tool wants, and ZZZ its backend, keeping its other options.
 retune() {
-  opts=$("$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r i e o; do
+  opts=$("$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r i _ o; do
     [ "$i" = "$1" ] && { printf '%s\n' "$o"; break; }
   done)
   opts=$(printf '%s\n' "$opts" | sed -E 's/(^| )CX_X86_EMULATOR=[^ ]*//g; s/^ +//')

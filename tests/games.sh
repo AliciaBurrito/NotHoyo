@@ -1,6 +1,9 @@
 #!/bin/sh
 # Checks each game's setup against tests/games.expected, and that nothoyo, games.c and nothoyo.conf
 # agree on the games. --update rewrites games.expected after a deliberate change.
+
+# The variables come from tools/nothoyo, loaded below, which shellcheck can't see from here.
+# shellcheck disable=SC2154
 set -u
 suite=games
 . "$(dirname "$0")/lib.sh"
@@ -9,6 +12,7 @@ suite=games
 # a home of our own for the runners.
 export HOME="$work/home" NOTHOYO_MACOS=27.0 NOTHOYO_ROSETTA=1
 sed '/^cmd=\$1$/,$d' "$root/tools/nothoyo" > "$work/nothoyo.sh"
+# shellcheck source=/dev/null
 . "$work/nothoyo.sh"
 
 # A FEX tool and its Rosetta 2 twin, for game_tool. Build 1 has CrossArch and D3DMetal for ARM64.

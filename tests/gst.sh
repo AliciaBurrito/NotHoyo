@@ -17,6 +17,8 @@ for arch in aarch64 x86_64; do
   [ -d "$lib/gstreamer-1.0" ] || continue
   case $arch in (aarch64) a=arm64 ;; (*) a=x86_64 ;; esac
   echo "== $arch"
+  # pkg-config's flags are meant to split into separate words.
+  # shellcheck disable=SC2046
   clang -O1 -arch $a -I"$here/build/gst-include" $(pkg-config --cflags-only-I glib-2.0) \
     -o "$work/gst-$arch" "$here/tests/gst.c" \
     -L"$lib" -lgstreamer-1.0 -lgobject-2.0 -lglib-2.0

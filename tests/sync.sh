@@ -298,6 +298,7 @@ check "logs makes a zip on the Desktop" test -f "$zip"
 same "with each prefix's log, the sync log and Star Rail's dispatch log" "NotHoyo logs/3000000001 launcher nothoyo.log
 NotHoyo logs/nothoyo-block.log
 NotHoyo logs/nothoyo-sync.log" "$(unzip -Z1 "$zip" 2> /dev/null | grep '\.log$' | sort)"
+# shellcheck disable=SC2088
 same "with the Mac account's name and Steam's numbers left out" \
   "~/Library steam-user steam-user Z:\\Users\\you\\x" \
   "$(unzip -p "$zip" "NotHoyo logs/3000000001 launcher nothoyo.log" | sed -n 2p)"

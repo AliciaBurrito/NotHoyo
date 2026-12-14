@@ -295,7 +295,7 @@ If you keep it open, you'll need to run this installer again later to finish."; 
       stop "Nothing was removed. When you're ready, quit Steam and run this installer
 again to finish uninstalling."
     else
-      while IFS='	' read -r vdf id opts; do
+      while IFS='	' read -r vdf id _; do
         grid="$(dirname "$vdf")/grid"
         "$helper" remove-shortcut "$vdf" "$id" \
           && rm -f "$grid/${id}p.png" "$grid/${id}_hero.png" "$grid/${id}_logo.png" "$grid/${id}.png"

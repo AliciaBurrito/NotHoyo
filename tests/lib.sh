@@ -50,6 +50,7 @@ fails_ok() {
 
 finish() {
   if [ "$fails" -eq 0 ]; then
+    # shellcheck disable=SC2154
     echo "==> $suite: all $checks checks passed"
   else
     echo "==> $suite: $fails of $checks checks failed"
