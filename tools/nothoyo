@@ -495,14 +495,25 @@ deletes the games installed inside it."
 # Returns 1 when no Steam user has a shortcut for it.
 
 open_game() {
+  why=""
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
-    id=$("$helper" game-id "$vdf" "$1" 2> /dev/null) || continue
-    steam_running && { open "steam://rungameid/$id"; return; }
-    # Just after Steam quits, macOS can still think it's open and hand a link to a Steam that's
-    # gone, so start a fresh one with the game.
-    open -n -a Steam --args "steam://rungameid/$id"
-    return
+    if ! id=$("$helper" game-id "$vdf" "$1" 2>&1); then
+      why="$why${why:+; }$vdf: $id"
+      continue
+    fi
+    if steam_running; then
+      why=$(open "steam://rungameid/$id" 2>&1) && return 0
+    else
+      # Just after Steam quits, macOS can still think it's open and hand a link to a Steam that's
+      # gone, so start a fresh one with the game.
+      why=$(open -n -a Steam --args "steam://rungameid/$id" 2>&1) && return 0
+    fi
+    why="opening shortcut $id failed (status $?): $why"
+    break
   done
+  # Kept for bug reports, as a game that can't be opened looks like one that isn't in Steam.
+  mkdir -p "$(dirname "$sync_log")" 2> /dev/null
+  echo "$(date '+%F %T') couldn't open ${1##*/}: ${why:-no shortcuts file in $steam/userdata}" >> "$sync_log"
   return 1
 }
 
