@@ -5,11 +5,17 @@ set -u
 suite=games
 . "$(dirname "$0")/lib.sh"
 
-# The script's functions, without running a command.
+# Loads the script's functions without running a command, as on macOS 27 with Rosetta 2, and with
+# a home of our own for the runners.
+export HOME="$work/home" NOTHOYO_MACOS=27.0 NOTHOYO_ROSETTA=1
 sed '/^cmd=\$1$/,$d' "$root/tools/nothoyo" > "$work/nothoyo.sh"
 . "$work/nothoyo.sh"
 
-# A FEX tool and its Rosetta 2 twin, for game_tool.
+# A FEX tool and its Rosetta 2 twin, for game_tool. Build 1 has CrossArch and D3DMetal for ARM64.
+lib() { echo "$runners/crossover-$1/CrossOver/lib/$2"; }
+give() { mkdir -p "$(dirname "$(lib "$1" "$2")")" && touch "$(lib "$1" "$2")"; }
+give 1 "$crossarch_dll"
+give 1 "$d3dmetal_arm64_dll"
 steam=$work/steam
 for t in np-fex:fex np-ros:rosetta; do
   mkdir -p "$steam/compatibilitytools.d/${t%%:*}"
@@ -29,11 +35,12 @@ snapshot() {
       (*:cn) x="${x%:cn}"; game "$cn/$x" || continue; echo "$x (China)" ;;
       (*) game "$x" || { echo "$x: no settings"; continue; }; echo "$x" ;;
     esac
+    game_tool np-fex
     echo "  name     $name"
     echo "  row      $row"
     echo "  biz      $biz"
     echo "  options  $on $game_gfx %command%"
-    echo "  tool     $(game_tool np-fex) (HoYoPlay on np-fex)"
+    echo "  tool     $t (HoYoPlay on np-fex)"
     echo "  art      $cover"
     echo "           $hero"
     echo "           $logo"
@@ -105,18 +112,40 @@ game launcher.exe
 same "the installer gives HoYoPlay the script's launch options" "\"$on $game_gfx %command%\"" \
   "$(grep -o '"NOTPROTON_NOTHOYO_HOYOPLAY=1[^"]*"' "$root/nothoyo.sh")"
 
-# A tool of a kind NotProton doesn't make today still goes to its build's Rosetta 2 twin, and
-# a FEX tool without one is kept, with a warning.
+# Each game's tool, emulator and backend, as "tool emulator backend", from game_tool.
+picked() { game "$1" && game_tool np-fex && echo "$t ${emu:--} $backend"; }
 d="$steam/compatibilitytools.d"
-mkdir -p "$d/np-new" "$d/np-lone"
-echo arm64 > "$d/np-new/flavor"
-echo 1 > "$d/np-new/build"
-echo fex > "$d/np-lone/flavor"
-echo 9 > "$d/np-lone/build"
-game BH3.exe
-same "a new kind of tool goes to its Rosetta 2 twin" np-ros "$(game_tool np-new)"
-same "a FEX tool without a twin is kept" np-lone "$(game_tool np-lone 2> /dev/null)"
-check "with a warning" sh -c '[ -n "$1" ]' - "$(game_tool np-lone 2>&1 > /dev/null)"
-same "a Rosetta 2 tool stays" np-ros "$(game_tool np-ros)"
+same "CrossArch first" "np-fex crossarch dxmt" "$(picked GenshinImpact.exe)"
+same "ZZZ too, on D3DMetal" "np-fex crossarch d3dmetal" "$(picked ZenlessZoneZero.exe)"
+same "HoYoPlay keeps its tool, as it is" "np-fex - dxmt" "$(picked launcher.exe)"
+same "Rosetta 2 before macOS 27" "np-ros - dxmt" "$(NOTHOYO_MACOS=26.4 picked BH3.exe)"
+same "and for ZZZ" "np-ros - d3dmetal" "$(NOTHOYO_MACOS=26.4 picked ZenlessZoneZero.exe)"
+rm "$(lib 1 "$d3dmetal_arm64_dll")"
+same "ZZZ goes to Rosetta 2 when CrossArch has no D3DMetal" "np-ros - d3dmetal" "$(picked ZenlessZoneZero.exe)"
+same "while the rest stay on CrossArch" "np-fex crossarch dxmt" "$(picked StarRail.exe)"
+same "FEX last, on DXMT" "np-fex fex dxmt" "$(NOTHOYO_MACOS=26.4 NOTHOYO_ROSETTA=0 picked PetitPlanet.exe)"
+same "and ZZZ too without D3DMetal for ARM64" "np-fex fex dxmt" \
+  "$(NOTHOYO_MACOS=26.4 NOTHOYO_ROSETTA=0 picked ZenlessZoneZero.exe)"
+give 1 "$d3dmetal_arm64_dll"
+same "or on D3DMetal with it" "np-fex fex d3dmetal" "$(NOTHOYO_MACOS=26.4 NOTHOYO_ROSETTA=0 picked ZenlessZoneZero.exe)"
+NOTHOYO_ROSETTA=0 NOTHOYO_MACOS=26.4
+game ZenlessZoneZero.exe && game_tool np-fex
+NOTHOYO_ROSETTA=1 NOTHOYO_MACOS=27.0
+check "the emulator goes in the launch options" sh -c 'case " $1 " in (*" CX_X86_EMULATOR=fex "*) ;; (*) exit 1 ;; esac' - "$game_gfx"
+check "with the overlay option" sh -c 'case " $1 " in (*" NOTPROTON_FEX_OVERLAY=1 "*) ;; (*) exit 1 ;; esac' - "$game_gfx"
+# A newer build wins, unless the player's default is another one that qualifies.
+for t2 in np-fex2:fex np-ros2:rosetta; do
+  mkdir -p "$d/${t2%%:*}"
+  echo "${t2#*:}" > "$d/${t2%%:*}/flavor"
+  echo 2 > "$d/${t2%%:*}/build"
+done
+give 2 "$crossarch_dll"
+same "the newest build with CrossArch" "np-fex2 crossarch dxmt" "$(picked StarRail.exe)"
+same "or its Rosetta 2 tool" "np-ros2 - dxmt" "$(NOTHOYO_MACOS=26.4 picked StarRail.exe)"
+same "the player's default's build first" "np-fex crossarch dxmt" "$(steam_default=np-ros picked StarRail.exe)"
+same "and its Rosetta 2 tool" "np-ros - dxmt" "$(steam_default=np-fex NOTHOYO_MACOS=26.4 picked StarRail.exe)"
+same "a kind of tool NotProton doesn't make today isn't picked" "np-fex2 crossarch dxmt" \
+  "$(mkdir -p "$d/np-new" && echo arm64 > "$d/np-new/flavor" && echo 9 > "$d/np-new/build" && picked StarRail.exe)"
+rm -rf "$d/np-fex2" "$d/np-ros2" "$d/np-new"
 
 finish

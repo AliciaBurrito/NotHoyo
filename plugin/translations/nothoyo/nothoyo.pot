@@ -429,10 +429,6 @@ msgid "Updated to {1}."
 msgstr ""
 
 #: tools/nothoyo
-msgid "There's no Rosetta 2 version of {1}, so {2} uses it as it is."
-msgstr ""
-
-#: tools/nothoyo
 msgid "Steam's shortcuts file in {1} can't be read, so nothing was changed."
 msgstr ""
 

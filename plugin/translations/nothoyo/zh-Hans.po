@@ -503,9 +503,6 @@ msgstr ""
 msgid "Updated to {1}."
 msgstr "已更新到 {1}。"
 
-#: tools/nothoyo
-msgid "There's no Rosetta 2 version of {1}, so {2} uses it as it is."
-msgstr "{1} 没有 Rosetta 2 版本，因此 {2} 将直接使用它。"
 
 #: tools/nothoyo
 msgid "Steam's shortcuts file in {1} can't be read, so nothing was changed."

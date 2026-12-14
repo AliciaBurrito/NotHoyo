@@ -8,7 +8,7 @@ helper=$(steam_helper)
 
 mkdir -p "$work/bin"
 cp "$root/tools/nothoyo" "$helper" "$work/bin/"
-export HOME="$work/home" TMPDIR="$work" NOTHOYO_STEAM_OPEN=0 NOTHOYO_NO_ART=1
+export HOME="$work/home" TMPDIR="$work" NOTHOYO_STEAM_OPEN=0 NOTHOYO_NO_ART=1 NOTHOYO_MACOS=27.0 NOTHOYO_ROSETTA=1
 nothoyo() { sh "$work/bin/nothoyo" "$@"; }
 
 steam="$HOME/Library/Application Support/Steam"
@@ -20,6 +20,12 @@ for t in np-fex:fex np-ros:rosetta; do
   echo "${t#*:}" > "$steam/compatibilitytools.d/${t%%:*}/flavor"
   echo 1 > "$steam/compatibilitytools.d/${t%%:*}/build"
 done
+# Build 1's runner has CrossArch, and D3DMetal for ARM64.
+lib="$HOME/Library/Application Support/notproton/runners/crossover-1/CrossOver/lib"
+crossarch="$lib/apple_crossarchitecture/wine/aarch64-windows/libcrossarchitecture.dll"
+gptk="$lib/apple_gptk/wine/aarch64-windows/d3d11.dll"
+mkdir -p "$(dirname "$crossarch")" "$(dirname "$gptk")"
+touch "$crossarch" "$gptk"
 cat > "$steam/config/config.vdf" <<'EOF'
 "InstallConfigStore"
 {
@@ -92,12 +98,12 @@ check "and changes nothing" cmp -s "$vdf" "$work/before.vdf"
 check "apply" sh -c 'sh "$1" sync apply "$2" > "$3"' - "$work/bin/nothoyo" "$hyp" "$work/apply.log"
 check "the old shortcuts are backed up" cmp -s "$vdf.before-nothoyo-sync" "$work/before.vdf"
 same "Star Rail's launch options" \
-  "NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
+  "NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
   "$(opts_of "$sr")"
 check "ZZZ, from drive D:, is added" test -n "$(id_of "$zzz")"
 same "HI3 isn't, as HoYoPlay doesn't list it" "" "$(id_of "$hyp/games/BH3 Game/BH3.exe")"
-same "Star Rail stays on HoYoPlay's tool" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$sr")")"
-same "and so does ZZZ, as D3DMetal runs in ARM64 prefixes too" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
+same "Star Rail goes to the FEX tool, for CrossArch" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$sr")")"
+same "and so does ZZZ, as its build has D3DMetal for ARM64" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
 same "the launch picker's markers" "hkrpg hoyoplay nap " "$(ls "$hyp/NotHoyo/installed" | tr '\n' ' ')"
 check "check is happy now" nothoyo sync check "$hyp"
 # China's HoYoPlay keeps the same under miHoYo and 1_1.
@@ -126,6 +132,9 @@ zzz_opts=$(opts_of "$zzz")
 fails_ok "but not on DXMT" nothoyo dx12 ready "$zzz"
 "$helper" set-tool "$steam/config/config.vdf" "$(id_of "$zzz")" np-fex
 fails_ok "in either" nothoyo dx12 ready "$zzz"
+mv "$gptk" "$work/d3d11.dll"
+check "with no D3DMetal for ARM64 there's nothing to switch to" nothoyo dx12 ready "$zzz"
+mv "$work/d3d11.dll" "$gptk"
 "$helper" set-shortcut "$vdf" "$(id_of "$zzz")" LaunchOptions "$zzz_opts"
 
 # Repair puts changed options back, but leaves a shortcut with NotHoyo turned off alone.
@@ -196,9 +205,11 @@ check "both HI3 regions are added" test -n "$(id_of "$hyp/games/HI3 Global/BH3.e
 check "one named for Europe & Americas" grep -aq "Honkai Impact 3rd (Europe & Americas)" "$vdf"
 check "and one for Southeast Asia" grep -aq "Honkai Impact 3rd (Southeast Asia)" "$vdf"
 
-# A removed CrossOver takes its tools with it. HoYoPlay and the games on them move to the newest
-# tools left, its Rosetta 2 one first, and the Rosetta 2 games to that build's Rosetta 2 one.
-# Shortcuts on a tool that's still there, or with NotHoyo off, are left alone.
+# A removed CrossOver takes its tools with it. HoYoPlay moves to the newest tools left, its
+# Rosetta 2 one first. Without CrossArch, the games on them go to the newest Rosetta 2 tool and
+# lose their emulator option. Shortcuts on a tool that's still there, or with NotHoyo off, are
+# left alone.
+rm "$crossarch"
 d="$steam/compatibilitytools.d"
 for t in notproton-fex-2:fex notproton-fex-rosetta-2:rosetta notproton-fex-1:fex; do
   mkdir -p "$d/${t%%:*}"
@@ -216,7 +227,8 @@ hi3="$hyp/games/HI3 Global/BH3.exe"
 fails_ok "check sees the missing tools" nothoyo sync check "$hyp"
 nothoyo sync apply "$hyp" > "$work/stale.log"
 same "HoYoPlay moves to the newest tool, Rosetta 2 first" notproton-fex-rosetta-2 "$(tool_of 3000000001)"
-same "HI3 goes to that build's Rosetta 2 tool" notproton-fex-rosetta-2 "$(tool_of "$(id_of "$hi3")")"
+same "HI3 goes to the newest Rosetta 2 tool" notproton-fex-rosetta-2 "$(tool_of "$(id_of "$hi3")")"
+fails_ok "without CrossArch in its options" sh -c 'case " $1 " in (*" CX_X86_EMULATOR="*) ;; (*) exit 1 ;; esac' - "$(opts_of "$hi3")"
 same "a game on a tool that's still there keeps it" np-ros "$(tool_of "$(id_of "$pp")")"
 same "and ZZZ, with NotHoyo off, is left alone" notproton-fex-rosetta-0 "$(tool_of "$(id_of "$zzz")")"
 check "and it says what moved" grep -q "Honkai Impact 3rd's tool isn't installed anymore" "$work/stale.log"
@@ -287,18 +299,22 @@ same "with the Mac account's name and Steam's numbers left out" \
   "~/Library steam-user steam-user Z:\\Users\\you\\x" \
   "$(unzip -p "$zip" "NotHoyo logs/3000000001 launcher nothoyo.log" | sed -n 2p)"
 
-# Games with no tool of their own, and HoYoPlay, follow the player's default. Without one they
-# take the newest build's Rosetta 2 tool, or its FEX one if that's all there is.
+# Games take CrossArch, then Rosetta 2, then FEX, newest build first. HoYoPlay follows the
+# player's default.
 registry sr zzz pp2 hi3g hi3s
 nothoyo sync apply "$hyp" > /dev/null
-same "Star Rail without a default takes the Rosetta 2 tool" notproton-fex-rosetta-2 "$(tool_of "$(id_of "$sr")")"
-mv "$d/notproton-fex-rosetta-2" "$work/rosetta-2"
+same "Star Rail without CrossArch takes the newest Rosetta 2 tool" notproton-fex-rosetta-2 "$(tool_of "$(id_of "$sr")")"
+export NOTHOYO_ROSETTA=0
 nothoyo sync repair "$hyp" > /dev/null 2>&1
-same "or FEX without one" notproton-fex-2 "$(tool_of "$(id_of "$sr")")"
-mv "$work/rosetta-2" "$d/notproton-fex-rosetta-2"
+same "or FEX without Rosetta 2" notproton-fex-2 "$(tool_of "$(id_of "$sr")")"
+check "set to FEX in its options" sh -c 'case " $1 " in (*" CX_X86_EMULATOR=fex "*) ;; (*) exit 1 ;; esac' - "$(opts_of "$sr")"
+export NOTHOYO_ROSETTA=1
+lib2="$HOME/Library/Application Support/notproton/runners/crossover-2/CrossOver/lib"
+mkdir -p "$lib2/apple_crossarchitecture/wine/aarch64-windows"
+touch "$lib2/apple_crossarchitecture/wine/aarch64-windows/libcrossarchitecture.dll"
 "$helper" set-tool "$steam/config/config.vdf" 0 notproton-fex-1
 nothoyo sync repair "$hyp" > /dev/null 2>&1
-same "and the player's default once there is one" notproton-fex-1 "$(tool_of "$(id_of "$sr")")"
-same "as does HoYoPlay" notproton-fex-1 "$(tool_of 3000000001)"
+same "CrossArch wins over the player's default without it" notproton-fex-2 "$(tool_of "$(id_of "$sr")")"
+same "while HoYoPlay follows the default" notproton-fex-1 "$(tool_of 3000000001)"
 
 finish

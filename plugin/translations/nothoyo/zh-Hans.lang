@@ -23,8 +23,8 @@ description = 修复播放时黑屏的视频。
 label       = 启用 NotHoyo
 
 [NOTPROTON_NOTHOYO_GENSHIN_ARM64]
-label       = ARM64 游戏容器兼容方案
-description = 绕过 FEX 在 ARM64 游戏容器中导致游戏加载时卡住的问题。加载会变得很慢，因此建议改用 Rosetta。使用 CrossArch 时无效。
+label       = FEX 崩溃规避方案
+description = 绕过 FEX 在游戏加载时的崩溃，但开启后加载会变得很慢。CrossArch 和 Rosetta 2 不会出现这个崩溃，能换的话请改用其中之一。
 
 [NOTPROTON_NOTHOYO_GENSHIN_HDR]
 label       = HDR 支持
@@ -45,8 +45,8 @@ description = 通过增大游戏连接服务器超时时间的内存数值，防
 label       = 启用 NotHoyo
 
 [NOTPROTON_NOTHOYO_HONKAI3_ARM64]
-label       = ARM64 游戏容器兼容方案
-description = 绕过 FEX 在 ARM64 游戏容器中导致游戏加载时卡住的问题。加载会变得很慢，因此建议改用 Rosetta。使用 CrossArch 时无效。
+label       = FEX 崩溃规避方案
+description = 绕过 FEX 在游戏加载时的崩溃，但开启后加载会变得很慢。CrossArch 和 Rosetta 2 不会出现这个崩溃，能换的话请改用其中之一。
 
 [NOTPROTON_NOTHOYO_HONKAI3_CUTSCENES]
 label       = 视频播放修复

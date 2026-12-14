@@ -2,7 +2,7 @@ StarRail.exe
   name     Honkai: Star Rail
   row      NOTPROTON_NOTHOYO_STARRAIL
   biz      hkrpg
-  options  NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  options  NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
   tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/7de88187918ddefb552555ae0a7fc9b6.png
            https://cdn2.steamgriddb.com/hero/6f61e7cf378ca73c9e07a049dbde7ba3.png
@@ -11,8 +11,8 @@ GenshinImpact.exe
   name     Genshin Impact
   row      NOTPROTON_NOTHOYO_GENSHIN
   biz      hk4e
-  options  NOTPROTON_NOTHOYO_GENSHIN=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
-  tool     np-ros (HoYoPlay on np-fex)
+  options  NOTPROTON_NOTHOYO_GENSHIN=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/128c4e5468edba9fb15b643d4c71dca2.png
            https://cdn2.steamgriddb.com/hero/226982ab9123047f22996f01ae642335.png
            https://cdn2.steamgriddb.com/logo/944eefd22dfe99fe7631b8ecc732c7cf.png
@@ -20,8 +20,8 @@ YuanShen.exe
   name     原神
   row      NOTPROTON_NOTHOYO_GENSHIN
   biz      hk4e
-  options  NOTPROTON_NOTHOYO_GENSHIN=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
-  tool     np-ros (HoYoPlay on np-fex)
+  options  NOTPROTON_NOTHOYO_GENSHIN=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/e8e98025305be35bfdbea13282b28aac.jpg
            https://cdn2.steamgriddb.com/hero/226982ab9123047f22996f01ae642335.png
            https://cdn2.steamgriddb.com/logo/40b1b5b40b318a2d24bcb77cf2435664.png
@@ -29,7 +29,7 @@ ZenlessZoneZero.exe
   name     Zenless Zone Zero
   row      NOTPROTON_NOTHOYO_ZENLESS
   biz      nap
-  options  NOTPROTON_NOTHOYO_ZENLESS=1 CX_GRAPHICS_BACKEND=d3dmetal D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  options  NOTPROTON_NOTHOYO_ZENLESS=1 CX_GRAPHICS_BACKEND=d3dmetal CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
   tool     np-fex (HoYoPlay on np-fex)
   art      https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/bae92fe95e33651e06bf6fdaa877bcf44ac11918/library_capsule_2x.jpg
            https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/c1b97d591e5c5ccc4e6dccba52bd2119db0d21ac/library_hero_2x.jpg
@@ -39,8 +39,8 @@ BH3.exe
   name     Honkai Impact 3rd
   row      NOTPROTON_NOTHOYO_HONKAI3
   biz      bh3
-  options  NOTPROTON_NOTHOYO_HONKAI3=1 NOTPROTON_NOTHOYO_HONKAI3_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
-  tool     np-ros (HoYoPlay on np-fex)
+  options  NOTPROTON_NOTHOYO_HONKAI3=1 NOTPROTON_NOTHOYO_HONKAI3_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  tool     np-fex (HoYoPlay on np-fex)
   art      https://shared.steamstatic.com/store_item_assets/steam/apps/1671200/library_600x900_2x.jpg
            https://shared.steamstatic.com/store_item_assets/steam/apps/1671200/library_hero_2x.jpg
            https://shared.steamstatic.com/store_item_assets/steam/apps/1671200/logo_2x.png
@@ -49,8 +49,8 @@ PetitPlanet.exe
   name     Petit Planet
   row      NOTPROTON_NOTHOYO_PETITPLANET
   biz      hyg
-  options  NOTPROTON_NOTHOYO_PETITPLANET=1 NOTPROTON_NOTHOYO_PETITPLANET_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
-  tool     np-ros (HoYoPlay on np-fex)
+  options  NOTPROTON_NOTHOYO_PETITPLANET=1 NOTPROTON_NOTHOYO_PETITPLANET_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/b0b4eb564334d66967173c69e9b31572.png
            https://cdn2.steamgriddb.com/hero/a38fdf88677c4b3458f109b11838a5c2.png
            https://cdn2.steamgriddb.com/logo/d945f6524dccaaf95dd00ef2280b6c4f.png
@@ -67,7 +67,7 @@ StarRail.exe (China)
   name     崩坏：星穹铁道
   row      NOTPROTON_NOTHOYO_STARRAIL
   biz      hkrpg
-  options  NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  options  NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
   tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/c8e5bc7a5af6276972f539c449bfeae5.jpg
            https://cdn2.steamgriddb.com/hero/6f61e7cf378ca73c9e07a049dbde7ba3.png
@@ -76,8 +76,8 @@ GenshinImpact.exe (China)
   name     原神
   row      NOTPROTON_NOTHOYO_GENSHIN
   biz      hk4e
-  options  NOTPROTON_NOTHOYO_GENSHIN=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
-  tool     np-ros (HoYoPlay on np-fex)
+  options  NOTPROTON_NOTHOYO_GENSHIN=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/e8e98025305be35bfdbea13282b28aac.jpg
            https://cdn2.steamgriddb.com/hero/226982ab9123047f22996f01ae642335.png
            https://cdn2.steamgriddb.com/logo/40b1b5b40b318a2d24bcb77cf2435664.png
@@ -85,7 +85,7 @@ ZenlessZoneZero.exe (China)
   name     绝区零
   row      NOTPROTON_NOTHOYO_ZENLESS
   biz      nap
-  options  NOTPROTON_NOTHOYO_ZENLESS=1 CX_GRAPHICS_BACKEND=d3dmetal D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  options  NOTPROTON_NOTHOYO_ZENLESS=1 CX_GRAPHICS_BACKEND=d3dmetal CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
   tool     np-fex (HoYoPlay on np-fex)
   art      https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/8cb11f8041f830d14b7d8288cc166608802dc939/library_capsule_schinese_2x.jpg
            https://shared.steamstatic.com/store_item_assets/steam/apps/4162040/c1b97d591e5c5ccc4e6dccba52bd2119db0d21ac/library_hero_2x.jpg
@@ -95,8 +95,8 @@ BH3.exe (China)
   name     崩坏3
   row      NOTPROTON_NOTHOYO_HONKAI3
   biz      bh3
-  options  NOTPROTON_NOTHOYO_HONKAI3=1 NOTPROTON_NOTHOYO_HONKAI3_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
-  tool     np-ros (HoYoPlay on np-fex)
+  options  NOTPROTON_NOTHOYO_HONKAI3=1 NOTPROTON_NOTHOYO_HONKAI3_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/0b3b149db6897e8b374ddf180d4e9521.jpg
            https://shared.steamstatic.com/store_item_assets/steam/apps/1671200/library_hero_2x.jpg
            https://cdn2.steamgriddb.com/logo/38ee6a1e32fb38c76d0d621f8a11cbd7.png
@@ -104,8 +104,8 @@ PetitPlanet.exe (China)
   name     星布谷地
   row      NOTPROTON_NOTHOYO_PETITPLANET
   biz      hyg
-  options  NOTPROTON_NOTHOYO_PETITPLANET=1 NOTPROTON_NOTHOYO_PETITPLANET_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
-  tool     np-ros (HoYoPlay on np-fex)
+  options  NOTPROTON_NOTHOYO_PETITPLANET=1 NOTPROTON_NOTHOYO_PETITPLANET_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%
+  tool     np-fex (HoYoPlay on np-fex)
   art      https://cdn2.steamgriddb.com/grid/b0b4eb564334d66967173c69e9b31572.png
            https://cdn2.steamgriddb.com/hero/a38fdf88677c4b3458f109b11838a5c2.png
            https://cdn2.steamgriddb.com/logo/536441c217ea25bbc9bdc9cb30895054.png

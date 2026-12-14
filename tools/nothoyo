@@ -259,21 +259,6 @@ zzz_shortcut() {
   return 1
 }
 
-# The Rosetta 2 version of tool $1, from the same CrossOver build. $1 itself if it's already
-# Rosetta 2, or NotProton's native tool. Fails if there's none.
-rosetta_of() {
-  case "$(cat "$steam/compatibilitytools.d/$1/flavor" 2> /dev/null)" in
-    rosetta | native) echo "$1"; return ;;
-  esac
-  build=$(cat "$steam/compatibilitytools.d/$1/build" 2> /dev/null)
-  [ -n "$build" ] || return 1
-  for dir in "$steam"/compatibilitytools.d/*/; do
-    [ "$(cat "$dir/flavor" 2> /dev/null)" = rosetta ] || continue
-    [ "$(cat "$dir/build" 2> /dev/null)" = "$build" ] && { basename "$dir"; return; }
-  done
-  return 1
-}
-
 # Puts ZZZ's shortcut on D3DMetal, keeping its tool. Steam has to be closed.
 dx12_switch() {
   zzz_shortcut "$1" || return 1
@@ -320,6 +305,9 @@ dx12_cmd() {
       # NotHoyo turned off for ZZZ, or not a Wine tool, so nothing to switch.
       case " $zzz_opts " in (*" NOTPROTON_NOTHOYO_ZENLESS=1 "*) ;; (*) return 0 ;; esac
       [ "$zzz_flavor" = native ] && return 0
+      # A FEX build without D3DMetal for ARM64 can't run DX12 at all.
+      [ "$zzz_flavor" = fex ] && ! runner_has "$(cat "$steam/compatibilitytools.d/$zzz_tool/build" 2> /dev/null)" \
+        "$d3dmetal_arm64_dll" && return 0
       [ "$zzz_backend" != dxmt ] ;;
     *)
       echo "usage: nothoyo dx12 on|off|get|dx11, ready <game exe> or untick <prefix>" >&2
@@ -623,9 +611,11 @@ update_cmd() {
 # Keeps one Steam shortcut per game installed in HoYoPlay, with its artwork. Steam rewrites its
 # shortcuts when it quits, so they only change while it's closed. Takes HoYoPlay's launcher.exe folder.
 
-# HoYoPlay can't draw on Automatic in ARM64 prefixes. The overlay option only matters on ARM64,
-# but stays set in case the prefix is switched.
-gfx="CX_GRAPHICS_BACKEND=dxmt NOTPROTON_FEX_OVERLAY=1"
+# Where NotProton keeps each CrossOver build, and what in one says it has CrossArch, or D3DMetal
+# for ARM64 prefixes.
+runners="$HOME/Library/Application Support/notproton/runners"
+crossarch_dll=apple_crossarchitecture/wine/aarch64-windows/libcrossarchitecture.dll
+d3dmetal_arm64_dll=apple_gptk/wine/aarch64-windows/d3d11.dll
 cdn="https://cdn2.steamgriddb.com"
 steam_cdn="https://shared.steamstatic.com/store_item_assets/steam/apps"
 exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe BH3.exe PetitPlanet.exe"
@@ -640,7 +630,7 @@ block_log="$HOME/Library/Logs/NotHoyo/nothoyo-block.log"
 # wide cover is the Steam header, or cut from the background without one. Given the exe's path,
 # China's games get their Chinese names and China's artwork, told apart by their config.ini.
 game() {
-  wide="" video_fix="" dlss="" rosetta="" backend=dxmt china=""
+  wide="" video_fix="" dlss="" emu="" backend=dxmt china=""
   set -- "${1#\"}"
   set -- "${1%\"}"
   case "$1" in (*/*) grep -qs '^cps=hyp_mihoyo' "${1%/*}/config.ini" && china=1 ;; esac
@@ -656,8 +646,7 @@ game() {
         logo=$cdn/logo/46ea705a8b490eb87ce405797eced93e.png
       fi ;;
     GenshinImpact.exe|YuanShen.exe)
-      # A FEX bug freezes it while it loads.
-      name="Genshin Impact" row=NOTPROTON_NOTHOYO_GENSHIN biz=hk4e rosetta=1
+      name="Genshin Impact" row=NOTPROTON_NOTHOYO_GENSHIN biz=hk4e
       cover=$cdn/grid/128c4e5468edba9fb15b643d4c71dca2.png
       hero=$cdn/hero/226982ab9123047f22996f01ae642335.png
       logo=$cdn/logo/944eefd22dfe99fe7631b8ecc732c7cf.png
@@ -667,7 +656,7 @@ game() {
         logo=$cdn/logo/40b1b5b40b318a2d24bcb77cf2435664.png
       fi ;;
     ZenlessZoneZero.exe)
-      # D3DMetal, as DXMT has no DX12. It runs in ARM64 prefixes too, so any tool will do.
+      # D3DMetal, as DXMT has no DX12.
       name="Zenless Zone Zero" row=NOTPROTON_NOTHOYO_ZENLESS biz=nap dlss=1 backend=d3dmetal
       a="$steam_cdn/4162040"
       cover=$a/bae92fe95e33651e06bf6fdaa877bcf44ac11918/library_capsule_2x.jpg
@@ -681,8 +670,7 @@ game() {
         wide=$a/f12d6c666480cddcac7e9bc9f190942a1d4dbde0/header_alt_assets_3_schinese_2x.jpg
       fi ;;
     BH3.exe)
-      # The same FEX bug as Genshin.
-      name="Honkai Impact 3rd" row=NOTPROTON_NOTHOYO_HONKAI3 biz=bh3 video_fix=1 rosetta=1
+      name="Honkai Impact 3rd" row=NOTPROTON_NOTHOYO_HONKAI3 biz=bh3 video_fix=1
       a="$steam_cdn/1671200"
       cover=$a/library_600x900_2x.jpg hero=$a/library_hero_2x.jpg logo=$a/logo_2x.png wide=$a/header.jpg
       # Steam has no Chinese artwork for it, so the wide cover is cut from the background.
@@ -693,8 +681,7 @@ game() {
         wide=""
       fi ;;
     PetitPlanet.exe)
-      # It makes threads often, and each one is slow to start under FEX.
-      name="Petit Planet" row=NOTPROTON_NOTHOYO_PETITPLANET biz=hyg video_fix=1 dlss=1 rosetta=1
+      name="Petit Planet" row=NOTPROTON_NOTHOYO_PETITPLANET biz=hyg video_fix=1 dlss=1
       cover=$cdn/grid/b0b4eb564334d66967173c69e9b31572.png
       hero=$cdn/hero/a38fdf88677c4b3458f109b11838a5c2.png
       logo=$cdn/logo/d945f6524dccaaf95dd00ef2280b6c4f.png
@@ -718,16 +705,21 @@ game() {
   # The rows turned on along with NotHoyo, and the launch options after them.
   on="$row=1"
   [ -z "$video_fix" ] || on="$on ${row}_CUTSCENES=1"
-  if [ "$backend" = d3dmetal ]; then
-    game_gfx="CX_GRAPHICS_BACKEND=d3dmetal"
-  else
-    game_gfx=$gfx
-  fi
+  game_options
+  return 0
+}
+
+# The launch options after the rows, from the game's backend and emulator. HoYoPlay can't draw
+# on Automatic in ARM64 prefixes. The overlay option only matters there, but stays set in case
+# the tool is switched.
+game_options() {
+  game_gfx="CX_GRAPHICS_BACKEND=$backend"
+  [ -z "$emu" ] || game_gfx="$game_gfx CX_X86_EMULATOR=$emu"
+  game_gfx="$game_gfx NOTPROTON_FEX_OVERLAY=1"
   # DLSS for both backends, so it stays on if the backend is switched.
   [ -z "$dlss" ] || game_gfx="$game_gfx D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1"
   # Game Mode starves the in-game browser, so puzzle drags get lost.
   game_gfx="$game_gfx WINEMSYNC=1 NOTPROTON_GAME_MODE=0"
-  return 0
 }
 
 # HI3's region, from the file HoYoPlay puts in its folder. Each region is its own install.
@@ -741,18 +733,81 @@ region() {
   esac
 }
 
-# The tool for this game's shortcut, from HoYoPlay's tool $1: its Rosetta 2 version for games
-# that need it, and for the rest the player's own default, or the fallback without one.
+# Whether CrossOver build $1 has file $2 under its lib folder.
+runner_has() {
+  [ -f "$runners/crossover-$1/CrossOver/lib/$2" ]
+}
+
+# CrossArch needs macOS 27, where NotProton can start it with the 4K pages it needs. Tests say
+# for themselves with NOTHOYO_MACOS.
+crossarch_ok() {
+  v=${NOTHOYO_MACOS:-$(sw_vers -productVersion 2> /dev/null)}
+  [ "${v%%.*}" -ge 27 ] 2> /dev/null
+}
+
+# Tests say for themselves with NOTHOYO_ROSETTA=0 or 1.
+rosetta_ok() {
+  case "${NOTHOYO_ROSETTA-}" in
+    0) return 1 ;;
+    1) return 0 ;;
+  esac
+  [ -e /Library/Apple/usr/libexec/oah/libRosettaRuntime ]
+}
+
+# Every FEX and Rosetta 2 tool as "build flavor name", the player's default's build first, then
+# the newest.
+tool_list() {
+  pref=""
+  [ -z "${steam_default-}" ] || pref=$(cat "$steam/compatibilitytools.d/$steam_default/build" 2> /dev/null)
+  for dir in "$steam"/compatibilitytools.d/*/; do
+    f=$(cat "$dir/flavor" 2> /dev/null)
+    case "$f" in (fex | rosetta) ;; (*) continue ;; esac
+    b=$(cat "$dir/build" 2> /dev/null)
+    p=1
+    [ -z "$pref" ] || [ "$b" != "$pref" ] || p=0
+    printf '%s %s %s %s\n' "$p" "$b" "$f" "$(basename "$dir")"
+  done | sort -k1,1n -k2,2Vr -k4,4 | cut -d' ' -f2-
+}
+
+# The first tool of flavor $1 in the list on stdin that passes test $2. The test gets the tool's build.
+first_tool() {
+  while read -r b f n; do
+    [ "$f" = "$1" ] && "$2" "$b" && { echo "$n"; return; }
+  done
+}
+any_build() { :; }
+# ZZZ needs D3DMetal for ARM64 too.
+crossarch_build() {
+  runner_has "$1" "$crossarch_dll" && { [ "$backend" != d3dmetal ] || runner_has "$1" "$d3dmetal_arm64_dll"; }
+}
+
+# Picks the tool for this game's shortcut into t, with emu and backend to match, and redoes the
+# options. Games go to CrossArch, then Rosetta 2, then FEX, where ZZZ keeps D3DMetal only if the
+# build has it for ARM64. HoYoPlay follows the player's default, or the fallback, or keeps $1.
 game_tool() {
-  if [ -z "$rosetta" ]; then
-    t=${steam_default:-${fallback-}}
-    echo "${t:-$1}"
-    return
+  t="" emu=""
+  if [ -z "$biz" ]; then
+    t=${steam_default:-${fallback:-$1}}
+    return 0
   fi
-  [ -n "$1" ] || return 0
-  rosetta_of "$1" && return
-  text "There's no Rosetta 2 version of {1}, so {2} uses it as it is." "$1" "$name" >&2
-  echo "$1"
+  list=$(tool_list)
+  if crossarch_ok; then
+    t=$(printf '%s\n' "$list" | first_tool fex crossarch_build)
+    [ -z "$t" ] || emu=crossarch
+  fi
+  if [ -z "$t" ] && rosetta_ok; then
+    t=$(printf '%s\n' "$list" | first_tool rosetta any_build)
+  fi
+  if [ -z "$t" ]; then
+    t=$(printf '%s\n' "$list" | first_tool fex any_build)
+    if [ -n "$t" ]; then
+      emu=fex
+      b=$(cat "$steam/compatibilitytools.d/$t/build" 2> /dev/null)
+      [ "$backend" != d3dmetal ] || runner_has "$b" "$d3dmetal_arm64_dll" || backend=dxmt
+    fi
+  fi
+  [ -n "$t" ] || t=$1
+  game_options
 }
 
 # Whether Steam's tool $1 is a NotProton tool that's gone, as when its CrossOver was removed.
@@ -1076,6 +1131,19 @@ locked() {
   return "$status"
 }
 
+# Gives shortcut $1 the emulator its new tool wants, and ZZZ its backend, keeping its other options.
+retune() {
+  [ -n "$biz" ] || return 0
+  opts=$("$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r i e o; do
+    [ "$i" = "$1" ] && { printf '%s\n' "$o"; break; }
+  done)
+  opts=$(printf '%s\n' "$opts" | sed -E 's/(^| )CX_X86_EMULATOR=[^ ]*//g; s/^ +//')
+  [ "$biz" != nap ] \
+    || opts=$(printf '%s\n' "$opts" | sed -E "s/(^| )CX_GRAPHICS_BACKEND=[^ ]*/\\1CX_GRAPHICS_BACKEND=$backend/")
+  [ -z "$emu" ] || opts="CX_X86_EMULATOR=$emu $opts"
+  "$helper" set-shortcut "$config/shortcuts.vdf" "$1" LaunchOptions "$opts" > /dev/null 2>&1
+}
+
 apply() {
   mark_installed
   plan || return 1
@@ -1100,9 +1168,9 @@ apply() {
       [ -z "$area" ] || name="$name ($area)"
     fi
     id=$("$helper" shortcut-id "$exe" "$name")
+    game_tool "$tool"
     "$helper" add-shortcut "$config/shortcuts.vdf" "$id" "$name" "$exe" "$(dirname "$exe")" \
       "$on $game_gfx %command%" || { text "Couldn't add {1} to Steam." "$name" >&2; continue; }
-    t=$(game_tool "$tool")
     [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" \
       || text "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam." "$name" "$t"
     art "$id"
@@ -1113,8 +1181,9 @@ apply() {
   printf '%s' "$stale" | while IFS='	' read -r id exe; do
     game "$exe" || continue
     had=$("$helper" tool-of "$steam/config/config.vdf" "$id" 2> /dev/null)
-    t=$(game_tool "$tool")
+    game_tool "$tool"
     [ -n "$t" ] && "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" || continue
+    retune "$id"
     if [ -n "$had" ]; then
       text "{1}'s tool isn't installed anymore, so it now uses {2}." "$name" "$t"
     else
@@ -1143,9 +1212,9 @@ repair() {
       game "$exe" || continue
       case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     fi
+    game_tool "$tool"
     "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$on $game_gfx %command%" \
       || { text "Couldn't reset {1}." "$name" >&2; continue; }
-    t=$(game_tool "$tool")
     [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" > /dev/null 2>&1
     art "$id"
     text "{1} is back to NotHoyo's defaults." "$name"
