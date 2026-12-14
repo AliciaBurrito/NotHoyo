@@ -6,8 +6,8 @@ set -eu
 
 release_zip="https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/NotHoyo.zip"
 # The patch, pinned to one release and checked before it's used.
-patch_zip="${NOTHOYO_PATCH_ZIP:-https://github.com/AliciaBurrito/patch/releases/download/1.0/patch.zip}"
-patch_sha256="${NOTHOYO_PATCH_SHA256:-64003c07c2944254700fe7eed5ed7ba584ed723c9ec5e372b3f6a879050a73dd}"
+patch_zip="${NOTHOYO_PATCH_ZIP:-https://github.com/AliciaBurrito/patch/releases/download/1.1/patch.zip}"
+patch_sha256="${NOTHOYO_PATCH_SHA256:-3e034960275104913a347f91bf539d1f94b3aeb9f636e2fe724b50335580c7cb}"
 hoyoplay_setup="${NOTHOYO_HOYOPLAY_SETUP:-https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default}"
 hoyoplay_setup_cn="${NOTHOYO_HOYOPLAY_SETUP_CN:-https://hyp-webstatic.mihoyo.com/hyp-client/miHoYoLauncher_1.20.exe}"
 
