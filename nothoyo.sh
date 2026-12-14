@@ -702,11 +702,9 @@ elif [ "$exe" != "$shortcut_exe" ]; then
     && say "Your {1} shortcut now points to {2}." "$name" "$(dirname "$exe")"
 fi
 others > "$tmp/others"
+# One repair resets every NotHoyo shortcut, the other HoYoPlays' ones included.
 if [ "$repair" = 1 ]; then
   sh "$nothoyo" sync repair "$(dirname "$exe")" || say "Couldn't reset the shortcuts."
-  while IFS= read -r d; do
-    sh "$nothoyo" sync repair "$d" || say "Couldn't reset the shortcuts."
-  done < "$tmp/others"
   gapped=0
 fi
 

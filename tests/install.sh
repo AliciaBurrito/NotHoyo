@@ -196,6 +196,8 @@ check "and without the note for a first setup" sh -c '! grep -q "Run this instal
 check "with both, the menu" menu 8
 check "names both" grep -qx "NotHoyo, HoYoPlay and 米哈游启动器 are already set up." "$work/out"
 check "offers to reinstall each" sh -c 'grep -qx "  2  Reinstall HoYoPlay" "$1" && grep -qx "  3  Reinstall 米哈游启动器" "$1"' - "$work/out"
+check "with both, --repair" installer --yes --repair
+check "resets each shortcut just once" sh -c '[ "$(grep -c "back to NotHoyo'"'"'s defaults" "$1")" = 2 ]' - "$work/out"
 check "and neither region to add" sh -c '! grep -q "^  [0-9]  Install" "$1"' - "$work/out"
 check "and with --cn, the same menu" menu 8 --cn
 check "still names both" grep -qx "NotHoyo, HoYoPlay and 米哈游启动器 are already set up." "$work/out"
