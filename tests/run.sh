@@ -13,6 +13,7 @@ pfx=$(cd "$pfx" && pwd -P)
 make -C "$root" -s check-tools build/nothoyo.exe build/nothoyo_hook.dll || exit 1
 mingw="x86_64-w64-mingw32-gcc -O2 -municode -DUNICODE -D_UNICODE -I$root/src/common"
 $mingw -mwindows -o "$root/build/fake_hoyo.exe" "$root/tests/fake_hoyo.c" -lshell32 -ladvapi32 || exit 1
+echo 'int hylauncher;' | x86_64-w64-mingw32-gcc -shared -x c -o "$root/build/HYLauncher.dll" - || exit 1
 $mingw -o "$root/build/unit.exe" "$root/tests/unit.c" "$root"/src/common/*.c -ladvapi32 || exit 1
 
 echo "== unit"
@@ -31,6 +32,7 @@ for f in launcher.exe 1.0.0/HYP.exe 1.0.0/HYPWorker.exe "games/Star Rail Games/S
          "games/Petit Planet Game/PetitPlanet.exe"; do
   cp "$root/build/fake_hoyo.exe" "$hyp/$f"
 done
+cp "$root/build/HYLauncher.dll" "$hyp/1.0.0/"
 
 # nothoyo.exe looks for the patcher next to itself, so give it an install folder like the real one.
 inst="$pfx/drive_c/nothoyo-test"
@@ -89,7 +91,7 @@ check "and not the second" has "$fake" "hook isn't loaded"
 echo "== the analytics block"
 x86_64-w64-mingw32-gcc -O2 -o "$work/wlookup.exe" "$root/tests/block/wlookup.c" -lws2_32 -ldnsapi || exit 1
 clang -O1 -arch arm64 -arch x86_64 -dynamiclib -fvisibility=hidden -lresolv -DBLOCK_TEST_HOST='"blocked.nothoyo.test"' \
-  -o "$work/block.dylib" "$root/src/block/nothoyo-block.c" || exit 1
+  -o "$work/block.dylib" "$root/src/block/nothoyo-block.c" "$root/src/block/timeout.c" || exit 1
 blocked() { NOTHOYO_INSERT="$work/block.dylib" "$wine" "$pfx" "$work/wlookup.exe" "$@" 2> "$work/block.err" | tr -d '\r'; }
 same "a game's lookup gets both kinds of address" "0.0.0.0:443 [::]:443" "$(blocked getaddrinfo blocked.nothoyo.test)"
 same "an old-style one gets 0.0.0.0" "0.0.0.0" "$(blocked gethostbyname blocked.nothoyo.test)"
@@ -99,7 +101,9 @@ if grep -q "answered blocked.nothoyo.test" "$work/block.err"; then
   same "Windows' DNS API finds no such name" "error 9003" "$(blocked dns blocked.nothoyo.test)"
   check "and the block is what said so" grep -q "answered blocked.nothoyo.test" "$work/block.err"
 fi
-same "other names are looked up as usual" "127.0.0.1:443 [::1]:443" "$(blocked getaddrinfo localhost)"
+# Sorted, as the Mac's resolver can give the two addresses either way round.
+same "other names are looked up as usual" "127.0.0.1:443 [::1]:443" \
+  "$(blocked getaddrinfo localhost | tr ' ' '\n' | LC_ALL=C sort | xargs)"
 
 if [ "$fails" -ne 0 ]; then
   echo "== nothoyo.log"

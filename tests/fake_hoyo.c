@@ -111,6 +111,12 @@ static void be_hyp(void) {
     if (GetEnvironmentVariableW(L"FAKE_HOYO_HOOK", hook, MAX_PATH)) loaded = LoadLibraryW(hook);
     say("hook %s", loaded ? "is loaded" : "isn't loaded");
 
+    // Then HoYoPlay's own HYLauncher.dll, which tells nothoyo.exe the hook's chance has passed.
+    wchar_t hyl[MAX_PATH];
+    _snwprintf(hyl, MAX_PATH, L"%ls\\HYLauncher.dll", g_dir);
+    if (LoadLibraryW(hyl)) Sleep(1500);
+    else say("no HYLauncher.dll");
+
     read_gpu();
     ask_worker("dx12_gpu_list");
     ask_worker("dx_feature_level");
