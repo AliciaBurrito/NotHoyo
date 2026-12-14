@@ -24,7 +24,7 @@ for arch in aarch64 x86_64; do
     -L"$lib" -lgstreamer-1.0 -lgobject-2.0 -lglib-2.0
   DYLD_LIBRARY_PATH="$lib" GST_REGISTRY_FORK=no GST_PLUGIN_SYSTEM_PATH="$lib/gstreamer-1.0" \
     GST_PLUGIN_PATH="$work/plugins" GST_REGISTRY="$work/registry.$arch.bin" \
-    "$work/gst-$arch" || fail=1
+    "$work/gst-$arch" "$here/tests/gst.h264" || fail=1
 done
 
 [ $fail -eq 0 ] && echo "All good."

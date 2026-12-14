@@ -1,11 +1,9 @@
-// Decodes a VideoToolbox clip after an early flush, with and without our decoder.
+// Decodes a sample H.264 clip after an early flush, with and without our decoder.
 
 #include <gst/gst.h>
 #include <stdio.h>
 #include <string.h>
 
-#define W 640
-#define H 360
 #define FRAMES 30
 
 typedef struct {
@@ -78,14 +76,6 @@ static GstPad *make_src(GstElement *element) {
     return pad;
 }
 
-static void start(GstPad *src, GstCaps *caps) {
-    GstSegment segment;
-    gst_segment_init(&segment, GST_FORMAT_TIME);
-    gst_pad_push_event(src, gst_event_new_stream_start("test"));
-    gst_pad_push_event(src, gst_event_new_caps(caps));
-    gst_pad_push_event(src, gst_event_new_segment(&segment));
-}
-
 static gboolean wait_eos(sink_t *s) {
     gint64 until = g_get_monotonic_time() + 5 * G_TIME_SPAN_SECOND;
     gboolean ok = TRUE;
@@ -95,41 +85,32 @@ static gboolean wait_eos(sink_t *s) {
     return ok;
 }
 
-static gboolean encode(GstCaps **caps, GPtrArray **bufs) {
-    GstElement *bin = gst_bin_new(NULL), *enc = gst_element_factory_make("vtenc_h264", NULL);
-    GstCaps *raw;
-    GstPad *src, *sink;
+// The sample clip as the decoders get it: one buffer per frame, with its caps. gst.h264 came from
+// ffmpeg's testsrc2 at 640x360: 30 frames of libx264, Main profile, no B-frames.
+static gboolean load(const char *path, GstCaps **caps, GPtrArray **bufs) {
+    GstElement *pipe = gst_pipeline_new(NULL), *file = gst_element_factory_make("filesrc", NULL),
+               *parse = gst_element_factory_make("h264parse", NULL),
+               *filter = gst_element_factory_make("capsfilter", NULL);
+    GstCaps *want;
+    GstPad *sink;
     sink_t s;
 
-    if (!enc) { printf("no vtenc_h264 in this runner\n"); return FALSE; }
-    gst_bin_add(GST_BIN(bin), enc);
-    src = make_src(enc);
-    sink = make_sink(&s, enc);
-    gst_element_set_state(bin, GST_STATE_PLAYING);
-    raw = gst_caps_new_simple("video/x-raw", "format", G_TYPE_STRING, "NV12", "width", G_TYPE_INT, W,
-        "height", G_TYPE_INT, H, "framerate", GST_TYPE_FRACTION, 30, 1, NULL);
-    start(src, raw);
-    gst_caps_unref(raw);
-    for (int i = 0; i < FRAMES; i++) {
-        GstBuffer *buf = gst_buffer_new_allocate(NULL, W * H * 3 / 2, NULL);
-        GstMapInfo map;
-        gst_buffer_map(buf, &map, GST_MAP_WRITE);
-        for (int y = 0; y < H; y++) memset(map.data + y * W, (y + i * 8) & 0xff, W);
-        memset(map.data + W * H, 128, W * H / 2);
-        gst_buffer_unmap(buf, &map);
-        GST_BUFFER_PTS(buf) = i * GST_SECOND / 30;
-        GST_BUFFER_DURATION(buf) = GST_SECOND / 30;
-        gst_pad_push(src, buf);
-    }
-    gst_pad_push_event(src, gst_event_new_eos());
+    if (!file || !parse || !filter) { printf("no filesrc or h264parse in this runner\n"); return FALSE; }
+    g_object_set(file, "location", path, NULL);
+    want = gst_caps_from_string("video/x-h264, stream-format=avc, alignment=au, framerate=30/1");
+    g_object_set(filter, "caps", want, NULL);
+    gst_caps_unref(want);
+    gst_bin_add_many(GST_BIN(pipe), file, parse, filter, NULL);
+    gst_element_link_many(file, parse, filter, NULL);
+    sink = make_sink(&s, filter);
+    gst_element_set_state(pipe, GST_STATE_PLAYING);
     wait_eos(&s);
-    gst_element_set_state(bin, GST_STATE_NULL);
+    gst_element_set_state(pipe, GST_STATE_NULL);
     *caps = s.caps;
     *bufs = s.bufs;
-    gst_object_unref(src);
     gst_object_unref(sink);
-    gst_object_unref(bin);
-    return *caps && (*bufs)->len > 0;
+    gst_object_unref(pipe);
+    return *caps && (*bufs)->len == FRAMES;
 }
 
 static guint decode(const char *name, gboolean early_flush, GstCaps *caps, GPtrArray *bufs) {
@@ -192,7 +173,7 @@ int main(int argc, char **argv) {
 
     gst_init(&argc, &argv);
     printf("GStreamer %s\n", gst_version_string());
-    if (!encode(&caps, &bufs)) { printf("FAIL couldn't encode the clip\n"); return 1; }
+    if (argc < 2 || !load(argv[1], &caps, &bufs)) { printf("FAIL couldn't load the clip\n"); return 1; }
 
     pick = wine_pick(caps);
     printf("%s Wine picks %s\n", strcmp(pick, "nothoyoh264dec") ? "FAIL" : "ok  ", pick);
