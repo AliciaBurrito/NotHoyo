@@ -28,8 +28,10 @@ if grep '^!' "$work/run"; then
   fail=1
 fi
 
-# The app's parser.
-cc -O1 -o "$work/confdump" "$np/dylib/tests/confdump.c" "$np/dylib/feats/conf.c"
+# The app's parser. Newer NotProtons need file.c too, for np_config_path.
+extra=""
+[ -f "$np/dylib/util/file.c" ] && extra=$np/dylib/util/file.c
+cc -O1 -o "$work/confdump" "$np/dylib/tests/confdump.c" "$np/dylib/feats/conf.c" ${extra:+"$extra"}
 "$work/confdump" "$work" > "$work/app"
 if grep '^!' "$work/app"; then
   echo "FAIL: the app rejects the rows above"
