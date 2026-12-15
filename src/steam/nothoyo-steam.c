@@ -382,126 +382,155 @@ static const char *trimmed(const char *s) {
     return s;
 }
 
-// The line holding CompatToolMapping's "{", or -1.
-static int mapping_open(const lines_t *l) {
-    for (int i = 0; i + 1 < l->count; i++)
-        if (!strcmp(trimmed(l->line[i]), "\"CompatToolMapping\"") && !strcmp(trimmed(l->line[i + 1]), "{"))
-            return i + 1;
+static int is_line(const lines_t *l, int i, const char *s) {
+    return i >= 0 && i < l->count && !strcmp(trimmed(l->line[i]), s);
+}
+
+// Whether line i is "key", its quotes included. Steam's keys ignore case.
+static int is_key(const lines_t *l, int i, const char *key) {
+    const char *t = trimmed(l->line[i]);
+    size_t n = strlen(key);
+    return t[0] == '"' && !strncasecmp(t + 1, key, n) && t[n + 1] == '"' && !t[n + 2];
+}
+
+// The line with the "}" that closes the block opened on line open, or -1.
+static int block_end(const lines_t *l, int open) {
+    for (int i = open + 1, depth = 1; i < l->count; i++) {
+        if (is_line(l, i, "{")) depth++;
+        else if (is_line(l, i, "}") && --depth == 0) return i;
+    }
     return -1;
 }
 
-// The first value of key inside the mapping's entry for appid, or NULL.
-static const char *mapping_value(const lines_t *l, const char *appid, const char *key) {
-    char want[64];
-    snprintf(want, sizeof want, "\"%s\"", appid);
-    int depth = 0;
-    for (int i = mapping_open(l); i >= 0 && i < l->count; i++) {
-        const char *t = trimmed(l->line[i]);
-        if (!strcmp(t, "{")) depth++;
-        else if (!strcmp(t, "}") && --depth == 0) return NULL;
-        else if (depth == 1 && !strcmp(t, want)) {
-            static char value[256];
-            char k[64];
-            snprintf(k, sizeof k, "\"%s\"", key);
-            for (int j = i + 2; j < l->count && strcmp(trimmed(l->line[j]), "}"); j++) {
-                const char *s = trimmed(l->line[j]);
-                if (strncmp(s, k, strlen(k)) != 0) continue;
-                s = strchr(s + strlen(k), '"');
-                if (!s) return NULL;
-                snprintf(value, sizeof value, "%s", s + 1);
-                char *q = strchr(value, '"');
-                if (q) *q = 0;
-                return value;
-            }
-            return NULL;
-        }
+// The "{" line of key's block, directly inside the block opened on line open, or -1.
+static int child_block(const lines_t *l, int open, const char *key) {
+    for (int i = open + 1, depth = 1; i < l->count; i++) {
+        if (is_line(l, i, "{")) depth++;
+        else if (is_line(l, i, "}") && --depth == 0) return -1;
+        else if (depth == 1 && is_key(l, i, key) && is_line(l, i + 1, "{")) return i + 1;
     }
-    return NULL;
+    return -1;
 }
 
-static int default_tool(const char *vdf) {
-    lines_t l;
-    if (!read_lines(vdf, &l)) return fail("couldn't read config.vdf");
-    const char *tool = mapping_value(&l, "0", "name");
-    if (!tool || !*tool) return 1;
-    printf("%s\n", tool);
-    return 0;
+// The line of key's value directly inside the block opened on line open, or -1.
+static int child_value(const lines_t *l, int open, const char *key) {
+    size_t n = strlen(key);
+    for (int i = open + 1, depth = 1; i < l->count; i++) {
+        const char *t = trimmed(l->line[i]);
+        if (!strcmp(t, "{")) depth++;
+        else if (!strcmp(t, "}") && --depth == 0) return -1;
+        else if (depth == 1 && t[0] == '"' && !strncasecmp(t + 1, key, n) && t[n + 1] == '"' && t[n + 2]) return i;
+    }
+    return -1;
+}
+
+static int root_open(const lines_t *l) {
+    for (int i = 0; i < l->count; i++)
+        if (is_line(l, i, "{")) return i;
+    return -1;
+}
+
+// Line i's indent: everything before its first stop character, up to 60 of them.
+static void indent_of(const lines_t *l, int i, char stop, char *out, size_t size) {
+    size_t n = strcspn(l->line[i], (char[]){ stop, 0 });
+    snprintf(out, size, "%.*s", (int)(n < 60 ? n : 60), l->line[i]);
+}
+
+static void put_line(buf_t *b, const char *indent, int tabs, const char *s) {
+    put(b, indent, strlen(indent));
+    for (int i = 0; i < tabs; i++) put(b, "\t", 1);
+    put(b, s, strlen(s));
+    put(b, "\n", 1);
+}
+
+static void put_pair(buf_t *b, const char *indent, int tabs, const char *key, const char *value) {
+    char line[512];
+    snprintf(line, sizeof line, "\"%s\"\t\t\"%s\"", key, value);
+    put_line(b, indent, tabs, line);
+}
+
+static void put_lines(buf_t *b, const lines_t *l, int from, int to) {
+    for (int i = from; i < to; i++) put_line(b, "", 0, l->line[i]);
+}
+
+// Steam's tool mapping: the line with CompatToolMapping's "{", wherever it is, or -1.
+static int mapping_open(const lines_t *l) {
+    for (int i = 0; i + 1 < l->count; i++)
+        if (is_key(l, i, "CompatToolMapping") && is_line(l, i + 1, "{")) return i + 1;
+    return -1;
+}
+
+// The tool the mapping gives appid, or NULL. Appid 0 is Steam's default for everything.
+static const char *mapping_tool(const lines_t *l, const char *appid) {
+    int entry = child_block(l, mapping_open(l), appid);
+    int at = entry < 0 ? -1 : child_value(l, entry, "name");
+    if (at < 0) return NULL;
+    static char value[256];
+    const char *s = strchr(trimmed(l->line[at]) + strlen("\"name\""), '"');
+    if (!s) return NULL;
+    snprintf(value, sizeof value, "%s", s + 1);
+    char *q = strchr(value, '"');
+    if (q) *q = 0;
+    return *value ? value : NULL;
 }
 
 static int tool_of(const char *vdf, const char *appid) {
     lines_t l;
     if (!read_lines(vdf, &l)) return fail("couldn't read config.vdf");
-    const char *tool = mapping_value(&l, appid, "name");
-    if (!tool || !*tool) return 1;
+    const char *tool = mapping_tool(&l, appid);
+    if (!tool) return 1;
     printf("%s\n", tool);
     return 0;
 }
 
-// A Steam that's never had a compatibility tool picked has no CompatToolMapping yet, so it goes
-// in under InstallConfigStore > Software > Valve > Steam. Returns its "{" line, or -1.
-static int add_mapping(lines_t *l) {
-    for (int i = 0, depth = 0; i + 1 < l->count; i++) {
-        const char *t = trimmed(l->line[i]);
-        if (!strcmp(t, "{")) { depth++; continue; }
-        if (!strcmp(t, "}")) { depth--; continue; }
-        if (depth != 3 || strcasecmp(t, "\"Steam\"") || strcmp(trimmed(l->line[i + 1]), "{")) continue;
-        size_t n = strcspn(l->line[i + 1], "{");
-        if (n > 60) n = 60;
-        char *add[3];
-        const char *text[3] = { "\"CompatToolMapping\"", "{", "}" };
-        for (int k = 0; k < 3; k++) {
-            size_t size = n + 2 + strlen(text[k]);
-            add[k] = malloc(size);
-            if (!add[k]) return -1;
-            snprintf(add[k], size, "%.*s\t%s", (int)n, l->line[i + 1], text[k]);
-        }
-        l->line = realloc(l->line, sizeof *l->line * (size_t)(l->count + 3));
-        if (!l->line) return -1;
-        memmove(l->line + i + 5, l->line + i + 2, sizeof *l->line * (size_t)(l->count - i - 2));
-        for (int k = 0; k < 3; k++) l->line[i + 2 + k] = add[k];
-        l->count += 3;
-        return i + 3;
-    }
-    return -1;
+static int default_tool(const char *vdf) {
+    return tool_of(vdf, "0");
 }
 
 static int set_tool(const char *vdf, const char *appid, const char *tool) {
     lines_t l;
     if (!read_lines(vdf, &l)) return fail("couldn't read config.vdf");
     int open = mapping_open(&l);
-    if (open < 0) open = add_mapping(&l);
-    if (open < 0) return fail("config.vdf isn't in a format this reads");
-
-    // Drop an entry left by an earlier run.
-    char want[64];
-    snprintf(want, sizeof want, "\"%s\"", appid);
-    for (int i = open + 1, depth = 1; i < l.count && depth > 0; i++) {
-        const char *t = trimmed(l.line[i]);
-        if (!strcmp(t, "{")) depth++;
-        else if (!strcmp(t, "}")) depth--;
-        else if (depth == 1 && !strcmp(t, want) && i + 1 < l.count && !strcmp(trimmed(l.line[i + 1]), "{")) {
-            int end = i + 2;
-            while (end < l.count && strcmp(trimmed(l.line[end]), "}")) end++;
-            memmove(l.line + i, l.line + end + 1, sizeof *l.line * (size_t)(l.count - end - 1));
-            l.count -= end + 1 - i;
-            break;
-        }
+    // A Steam that's never had a tool picked has no mapping yet. It goes under
+    // InstallConfigStore > Software > Valve > Steam.
+    int steam = -1;
+    if (open < 0) {
+        int root = root_open(&l);
+        int software = child_block(&l, root, "Software");
+        int valve = software < 0 ? -1 : child_block(&l, software, "Valve");
+        steam = valve < 0 ? -1 : child_block(&l, valve, "Steam");
+        if (steam < 0) return fail("config.vdf isn't in a format this reads");
     }
 
+    // An entry left by an earlier run is dropped.
+    int old = open < 0 ? -1 : child_block(&l, open, appid);
+    int old_end = old < 0 ? -1 : block_end(&l, old);
+
     char indent[64];
-    size_t n = strcspn(l.line[open], "{");
-    snprintf(indent, sizeof indent, "%.*s\t", (int)(n < 60 ? n : 60), l.line[open]);
+    indent_of(&l, open >= 0 ? open : steam, '{', indent, sizeof indent);
+    int inner = open >= 0 ? 1 : 2;
     buf_t out = {0};
-    for (int i = 0; i < l.count; i++) {
-        put(&out, l.line[i], strlen(l.line[i]));
-        put(&out, "\n", 1);
-        if (i != open) continue;
-        char entry[1024];
-        int len = snprintf(entry, sizeof entry,
-                           "%s\"%s\"\n%s{\n%s\t\"name\"\t\t\"%s\"\n%s\t\"config\"\t\t\"\"\n"
-                           "%s\t\"priority\"\t\t\"250\"\n%s}\n",
-                           indent, appid, indent, indent, tool, indent, indent, indent);
-        put(&out, entry, (size_t)len);
+    int after = open >= 0 ? open : steam;
+    put_lines(&out, &l, 0, after + 1);
+    if (open < 0) {
+        put_line(&out, indent, 1, "\"CompatToolMapping\"");
+        put_line(&out, indent, 1, "{");
+    }
+    char key[64];
+    snprintf(key, sizeof key, "\"%s\"", appid);
+    put_line(&out, indent, inner, key);
+    put_line(&out, indent, inner, "{");
+    put_pair(&out, indent, inner + 1, "name", tool);
+    put_pair(&out, indent, inner + 1, "config", "");
+    put_pair(&out, indent, inner + 1, "priority", "250");
+    put_line(&out, indent, inner, "}");
+    if (open < 0) put_line(&out, indent, 1, "}");
+    if (old >= 0 && old_end >= 0) {
+        // The old entry's key line is the one before its "{".
+        put_lines(&out, &l, after + 1, old - 1);
+        put_lines(&out, &l, old_end + 1, l.count);
+    } else {
+        put_lines(&out, &l, after + 1, l.count);
     }
     if (!write_file(vdf, out.p, out.len)) return fail("couldn't write config.vdf");
     return 0;
@@ -512,62 +541,47 @@ static int set_tool(const char *vdf, const char *appid, const char *tool) {
 static int set_overlay(const char *vdf, const char *appid_s, int on) {
     lines_t l;
     if (!read_lines(vdf, &l)) return fail("couldn't read localconfig.vdf");
-    char want[32];
-    snprintf(want, sizeof want, "\"%d\"", (int32_t)(uint32_t)strtoul(appid_s, NULL, 10));
+    char appid[32], value[2] = { on ? '1' : '0', 0 };
+    snprintf(appid, sizeof appid, "%d", (int32_t)(uint32_t)strtoul(appid_s, NULL, 10));
 
-    // apps sits right under the root, and gets added before the root's end if it's not there.
-    int apps = -1, last = -1;
-    for (int i = 0, depth = 0; i < l.count; i++) {
-        const char *t = trimmed(l.line[i]);
-        if (!strcmp(t, "{")) depth++;
-        else if (!strcmp(t, "}") && --depth == 0) last = i;
-        else if (depth == 1 && !strcmp(t, "\"apps\"") && i + 1 < l.count && !strcmp(trimmed(l.line[i + 1]), "{")) {
-            apps = i + 1;
-            break;
-        }
+    int root = root_open(&l), root_end = root < 0 ? -1 : block_end(&l, root);
+    if (root_end < 0) return fail("localconfig.vdf isn't in a format this reads");
+    int apps = child_block(&l, root, "apps");
+    int entry = apps < 0 ? -1 : child_block(&l, apps, appid);
+    int field = entry < 0 ? -1 : child_value(&l, entry, "OverlayAppEnable");
+
+    // The new line goes right after the "{" it's in. A missing apps block goes before the root's "}".
+    char indent[64], key[40];
+    snprintf(key, sizeof key, "\"%s\"", appid);
+    buf_t add = {0};
+    int after;
+    if (apps < 0) {
+        indent_of(&l, root_end, '}', indent, sizeof indent);
+        put_line(&add, indent, 1, "\"apps\"");
+        put_line(&add, indent, 1, "{");
+        put_line(&add, indent, 2, key);
+        put_line(&add, indent, 2, "{");
+        put_pair(&add, indent, 3, "OverlayAppEnable", value);
+        put_line(&add, indent, 2, "}");
+        put_line(&add, indent, 1, "}");
+        after = root_end - 1;
+    } else if (entry < 0) {
+        indent_of(&l, apps, '{', indent, sizeof indent);
+        put_line(&add, indent, 1, key);
+        put_line(&add, indent, 1, "{");
+        put_pair(&add, indent, 2, "OverlayAppEnable", value);
+        put_line(&add, indent, 1, "}");
+        after = apps;
+    } else {
+        indent_of(&l, apps, '{', indent, sizeof indent);
+        put_pair(&add, indent, 2, "OverlayAppEnable", value);
+        after = entry;
     }
-    if (apps < 0 && last < 0) return fail("localconfig.vdf isn't in a format this reads");
-
-    // The app's own "{", if it has an entry, and its OverlayAppEnable line, if that's set.
-    int entry = -1, field = -1;
-    for (int i = apps + 1, depth = 1; apps >= 0 && i < l.count && depth > 0; i++) {
-        const char *t = trimmed(l.line[i]);
-        if (!strcmp(t, "{")) depth++;
-        else if (!strcmp(t, "}")) depth--;
-        else if (depth == 1 && !strcmp(t, want) && i + 1 < l.count && !strcmp(trimmed(l.line[i + 1]), "{")) {
-            entry = i + 1;
-            for (int j = i + 2, d = 1; j < l.count && d > 0; j++) {
-                const char *s = trimmed(l.line[j]);
-                if (!strcmp(s, "{")) d++;
-                else if (!strcmp(s, "}")) d--;
-                else if (d == 1 && !strncmp(s, "\"OverlayAppEnable\"", 18)) { field = j; break; }
-            }
-            break;
-        }
-    }
-
-    int at = apps >= 0 ? apps : last;
-    size_t n = strcspn(l.line[at], apps >= 0 ? "{" : "}");
-    char in[64], text[256];
-    snprintf(in, sizeof in, "%.*s", (int)(n < 60 ? n : 60), l.line[at]);
-    if (apps < 0)
-        snprintf(text, sizeof text, "%s\t\"apps\"\n%s\t{\n%s\t\t%s\n%s\t\t{\n%s\t\t\t\"OverlayAppEnable\"\t\t\"%d\"\n"
-                 "%s\t\t}\n%s\t}\n", in, in, in, want, in, in, on, in, in);
-    else if (entry < 0)
-        snprintf(text, sizeof text, "%s\t%s\n%s\t{\n%s\t\t\"OverlayAppEnable\"\t\t\"%d\"\n%s\t}\n", in, want, in, in, on, in);
-    else
-        snprintf(text, sizeof text, "%s\t\t\"OverlayAppEnable\"\t\t\"%d\"\n", in, on);
-    // A new apps goes before the root's end, anything else right after the "{" it's in.
-    int before = apps < 0 ? last : -1, after = apps < 0 ? -1 : entry >= 0 ? entry : apps;
 
     buf_t out = {0};
     for (int i = 0; i < l.count; i++) {
-        if (i == before) put(&out, text, strlen(text));
-        if (i != field) {
-            put(&out, l.line[i], strlen(l.line[i]));
-            put(&out, "\n", 1);
-        }
-        if (i == after) put(&out, text, strlen(text));
+        if (i != field) put_line(&out, "", 0, l.line[i]);
+        if (i == after) put(&out, add.p, add.len);
     }
     if (!write_file(vdf, out.p, out.len)) return fail("couldn't write localconfig.vdf");
     return 0;
