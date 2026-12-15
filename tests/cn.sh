@@ -14,7 +14,8 @@ cn_setup=${1:-$root/build/cn-setup/miHoYoLauncher.exe}
 if [ ! -f "$cn_setup" ]; then
   echo "Downloading China's HoYoPlay setup..."
   mkdir -p "$(dirname "$cn_setup")"
-  curl -fL --connect-timeout 60 -o "$cn_setup.part" https://hyp-webstatic.mihoyo.com/hyp-client/miHoYoLauncher_1.20.exe \
+  url=$(sed -n 's|^hoyoplay_setup_cn="${[A-Z_]*:-\(.*\)}"$|\1|p' "$root/nothoyo.sh")
+  curl -fL --connect-timeout 60 -o "$cn_setup.part" "$url" \
     && mv "$cn_setup.part" "$cn_setup" || { echo "couldn't download it" >&2; exit 1; }
 fi
 cn_setup=$(cd "$(dirname "$cn_setup")" && pwd -P)/$(basename "$cn_setup")

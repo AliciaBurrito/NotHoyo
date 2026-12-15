@@ -9,6 +9,8 @@ release_zip="https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/N
 patch_zip="${NOTHOYO_PATCH_ZIP:-https://github.com/AliciaBurrito/patch/releases/download/1.1/patch.zip}"
 patch_sha256="${NOTHOYO_PATCH_SHA256:-3e034960275104913a347f91bf539d1f94b3aeb9f636e2fe724b50335580c7cb}"
 hoyoplay_setup="${NOTHOYO_HOYOPLAY_SETUP:-https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default}"
+# China's has no always-latest link that works outside China. When HoYoPlay moves past 1.20, the
+# download button on launcher.mihoyo.com has the new one.
 hoyoplay_setup_cn="${NOTHOYO_HOYOPLAY_SETUP_CN:-https://hyp-webstatic.mihoyo.com/hyp-client/miHoYoLauncher_1.20.exe}"
 
 support="$HOME/Library/Application Support"
