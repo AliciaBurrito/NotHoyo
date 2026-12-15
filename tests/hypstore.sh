@@ -4,7 +4,7 @@
 set -u
 suite=hypstore
 . "$(dirname "$0")/lib.sh"
-steam=$(steam_helper)
+steam=$(steam_helper checked)
 db() { python3 "$root/tests/leveldb.py" "$@"; }
 
 on='{"nap_global":{"userSelectedDX12":true,"other":1},"hk4e_global":{"x":2}}'

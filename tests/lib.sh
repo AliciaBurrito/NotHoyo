@@ -49,6 +49,12 @@ fails_ok() {
 }
 
 finish() {
+  for f in "$work"/sanitizer.*; do
+    [ -e "$f" ] || continue
+    checks=$((checks + 1)) fails=$((fails + 1))
+    echo "FAIL: a sanitizer report"
+    grep -m 6 -E 'ERROR|runtime error|#[0-3] ' "$f"
+  done
   if [ "$fails" -eq 0 ]; then
     # shellcheck disable=SC2154
     echo "==> $suite: all $checks checks passed"
@@ -59,12 +65,15 @@ finish() {
 }
 
 # The Steam helper, built if it's missing or older than its source.
+# With checked, the sanitizer build. Its reports land in $work, where finish counts them.
 steam_helper() {
   command -v clang > /dev/null \
     || { echo "==> $suite: needs Xcode's command line tools: xcode-select --install" >&2; exit 1; }
-  make -C "$root" -s build/nothoyo-steam >&2 || exit 1
-  echo "$root/build/nothoyo-steam"
+  b=nothoyo-steam${1:+-$1}
+  make -C "$root" -s "build/$b" >&2 || exit 1
+  echo "$root/build/$b"
 }
+export ASAN_OPTIONS="log_path=$work/sanitizer" UBSAN_OPTIONS="log_path=$work/sanitizer:print_stacktrace=1"
 
 # Skips the rest of the test when this Mac can't do a full build, saying what it's missing.
 needs_full_build() {

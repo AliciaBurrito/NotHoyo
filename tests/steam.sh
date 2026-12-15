@@ -4,7 +4,7 @@
 set -u
 suite=steam
 . "$(dirname "$0")/lib.sh"
-steam=$(steam_helper)
+steam=$(steam_helper checked)
 
 mkdir -p "$work/games/A" "$work/games/B" "$work/games/C"
 touch "$work/games/A/a.exe" "$work/games/B/b.exe" "$work/games/C/c.exe"
@@ -55,7 +55,7 @@ printf '"UserLocalConfigStore"\n{\n\t"friends"\n\t{\n\t}\n}\n' > "$work/lc.vdf"
 same "and a file without apps gets one" \
   "$(printf '"UserLocalConfigStore"\n{\n\t"friends"\n\t{\n\t}\n\t"apps"\n\t{\n\t\t"-2080614230"\n\t\t{\n\t\t\t"OverlayAppEnable"\t\t"1"\n\t\t}\n\t}\n}')" \
   "$(cat "$work/lc.vdf")"
-fails_ok "it only takes on or off" "$steam" set-overlay "$work/lc.vdf" 2214353066 0
+fails_ok "it only takes on or off" sh -c '"$1" set-overlay "$2" 2214353066 0 2> /dev/null' - "$steam" "$work/lc.vdf"
 
 # Tabs and line breaks in options would break the columns.
 "$steam" set-shortcut "$work/set.vdf" 3000000001 LaunchOptions "A=1	B=2
@@ -149,5 +149,39 @@ check "keeping the rest" grep -q '"Other"' "$work/fresh.vdf"
 
 printf '"InstallConfigStore"\n{\n}\n' > "$work/bare.vdf"
 fails_ok "a config.vdf without Steam's settings" sh -c '"$1" set-tool "$2" 1 np 2> /dev/null' - "$steam" "$work/bare.vdf"
+
+# Files cut short, as a full disk or a crash could leave them, must be refused and left alone. It tries
+# every length through the first entry, then a sample of the rest. Bad memory shows up in the sanitizer.
+n=$(wc -c < "$three" | tr -d ' ')
+untouched=yes
+len=1
+while [ "$len" -lt "$n" ]; do
+  if [ "$len" -le 300 ] || [ "$len" -ge $((n - 16)) ] || [ $((len % 13)) = 0 ]; then
+    head -c "$len" "$three" > "$work/cut.vdf"
+    cp "$work/cut.vdf" "$work/cut-before.vdf"
+    "$steam" shortcuts "$work/cut.vdf" > /dev/null 2>&1
+    "$steam" set-shortcut "$work/cut.vdf" 3000000002 LaunchOptions X > /dev/null 2>&1 && untouched=no
+    cmp -s "$work/cut.vdf" "$work/cut-before.vdf" || untouched=no
+  fi
+  len=$((len + 1))
+done
+same "a cut shortcuts.vdf is never rewritten" yes "$untouched"
+
+printf '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n\t\t\t\t\t"0"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"np"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' > "$work/full-config.vdf"
+printf '"UserLocalConfigStore"\n{\n\t"apps"\n\t{\n\t\t"-1"\n\t\t{\n\t\t\t"OverlayAppEnable"\t\t"1"\n\t\t}\n\t}\n}\n' > "$work/full-local.vdf"
+for f in config local; do
+  n=$(wc -c < "$work/full-$f.vdf" | tr -d ' ')
+  len=1
+  while [ "$len" -lt "$n" ]; do
+    head -c "$len" "$work/full-$f.vdf" > "$work/cut.vdf"
+    if [ "$f" = config ]; then
+      "$steam" tool-of "$work/cut.vdf" 0
+      "$steam" set-tool "$work/cut.vdf" 3000000001 np2
+    else
+      "$steam" set-overlay "$work/cut.vdf" 4294967295 off
+    fi > /dev/null 2>&1
+    len=$((len + 1))
+  done
+done
 
 finish

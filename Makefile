@@ -22,6 +22,11 @@ $(BUILD)/nothoyo_hook.dll: src/hook/*.c src/common/*.c src/common/*.h | $(BUILD)
 $(BUILD)/nothoyo-steam: src/steam/*.c src/steam/*.h | $(BUILD)
 	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -o $@ src/steam/*.c
 
+# The Steam helper with AddressSanitizer and UBSan, for its own tests. This Mac's architecture only.
+$(BUILD)/nothoyo-steam-checked: src/steam/*.c src/steam/*.h | $(BUILD)
+	clang -g -O1 -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all \
+	  -fno-omit-frame-pointer -o $@ src/steam/*.c
+
 # The analytics block and the timeout fix, loaded into the game's Wine processes under Rosetta 2 or FEX.
 $(BUILD)/nothoyo_block.dylib: src/block/*.c src/block/*.h src/common/blocked.h | $(BUILD)
 	clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -dynamiclib \
