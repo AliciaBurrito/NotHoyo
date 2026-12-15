@@ -1,14 +1,19 @@
 #!/bin/sh
-# Checks plugin/nothoyo.conf with both of NotProton's plugin parsers (the app's and the run
-# script's), so a row NotProton would reject gets caught before a release.
-#
-#   tests/conf.sh <NotProton checkout>
+# Runs plugin/nothoyo.conf through both of NotProton's plugin parsers, so a row NotProton would reject
+# is caught before a release. With a tag, checks that release from a worktree of the checkout.
 set -eu
 
 np=$1
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+at=""
+if [ -n "${2-}" ]; then
+  git -C "$np" worktree add -q --detach "$work/np" "$2" 2> /dev/null \
+    || { echo "FAIL: $np has no $2, so the conf can't be checked against it"; exit 1; }
+  trap 'git -C "$np" worktree remove --force "$work/np"; rm -rf "$work"' EXIT
+  np=$work/np at=" $2"
+fi
 mkdir -p "$work/plugins"
 cp "$here/plugin/nothoyo.conf" "$work/plugins/"
 fail=0
@@ -50,7 +55,7 @@ if grep -q -- '--lang' "$np/dylib/tests/confdump.c"; then
   [ ! -s "$work/launch" ] || { cat "$work/launch"; fail=1; }
   langs=" and its translations"
 else
-  echo "==> conf: translations skipped, as $np's NotProton can't read them"
+  echo "==> conf: translations skipped, as NotProton$at can't read them"
   langs=""
 fi
 
@@ -63,5 +68,5 @@ for out in run app; do
   fi
 done
 
-[ "$fail" -eq 0 ] && echo "==> conf: NotProton's app and run script both take all $rows rows$langs"
+[ "$fail" -eq 0 ] && echo "==> conf: NotProton$at's app and run script both take all $rows rows$langs"
 exit "$fail"

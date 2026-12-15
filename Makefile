@@ -127,10 +127,13 @@ uninstall:
 # that's missing a tool says so and is skipped. NOTPROTON_SRC is a NotProton checkout, for conf.sh.
 TESTS := text block steam hypstore games sync dx12 hosts update prelaunch install
 NOTPROTON_SRC ?= Reference/NotProton
+# The oldest NotProton the installer takes, read from its own message so the two can't drift.
+NOTPROTON_MIN := $(shell sed -n 's/.*needs NotProton \([0-9.]*\) or newer.*/\1/p' nothoyo.sh)
 
 test:
 	@for t in $(TESTS); do sh tests/$$t.sh || exit 1; done
-	@if [ -d "$(NOTPROTON_SRC)" ]; then sh tests/conf.sh "$(NOTPROTON_SRC)"; \
+	@if [ -d "$(NOTPROTON_SRC)" ]; then sh tests/conf.sh "$(NOTPROTON_SRC)" \
+	   && sh tests/conf.sh "$(NOTPROTON_SRC)" "v$(NOTPROTON_MIN)"; \
 	 else echo "==> conf: skipped, as NOTPROTON_SRC=$(NOTPROTON_SRC) isn't a NotProton checkout"; fi
 	@if command -v $(CC) > /dev/null; then \
 	   $(CC) $(CFLAGS) -Werror -fsyntax-only src/launcher/*.c src/hook/*.c src/common/*.c tests/fake_hoyo.c tests/unit.c; \
