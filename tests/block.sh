@@ -53,6 +53,9 @@ said() { sed 's/^.* pid [0-9]* //' "$1" 2> /dev/null; }
 untouched="1000 1000 | 1000 0 | 5000 1000 | 1000 1000 | 1000 1000"
 fixed="60000 60000 | 60000 0 | 5000 1000 | 1000 1000 | 1000 1000"
 
+# Runs a command, killing it after the given seconds.
+limit() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
+
 for wine in fex rosetta; do
   case $wine in
     fex) name=FEX loads="first last" load=first ;;
@@ -80,18 +83,18 @@ for wine in fex rosetta; do
   same "$name: any case, with or without the last dot" \
     "Blocked.NotHoyo.TEST. 0.0.0.0:443" "$(ask "$wine" $load getaddrinfo4 Blocked.NotHoyo.TEST.)"
   same "$name: other names are looked up as usual" "localhost 127.0.0.1:443" "$(ask "$wine" $load getaddrinfo4 localhost)"
-  # The answer is two lookups joined, which freeaddrinfo has to take apart like its own. Guard
-  # Malloc can't run under Rosetta 2 in some VMs, GitHub's included, so that's tried first.
+  # The answer is two lookups joined, which freeaddrinfo has to free like its own. Guard Malloc fails or
+  # hangs under Rosetta 2 in some VMs, GitHub's included, so it's tried first with a 30 second limit.
   case $wine in
     fex) gm="arch -e DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib -arm64 $work/client $work/block.dylib" ;;
     *) gm="arch -e DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib:$work/block.dylib -x86_64 $work/client -" ;;
   esac
-  if [ "$wine" = rosetta ] && [ -z "$(arch -e DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib -x86_64 \
+  if [ "$wine" = rosetta ] && [ -z "$(limit 30 arch -e DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib -x86_64 \
        "$work/client" - "$work/lookup.dylib" first getaddrinfo localhost 2> /dev/null)" ]; then
     echo "== $name: skipping the Guard Malloc check, as it doesn't run under Rosetta 2 here"
   else
     want="blocked.nothoyo.test 0.0.0.0:443 :::443"
-    freed=$($gm "$work/lookup.dylib" first getaddrinfo blocked.nothoyo.test 2> "$work/freed.err")
+    freed=$(limit 30 $gm "$work/lookup.dylib" first getaddrinfo blocked.nothoyo.test 2> "$work/freed.err")
     same "$name: the answer frees cleanly" "$want" "$freed"
     [ "$freed" = "$want" ] || tail -n 5 "$work/freed.err"
   fi
