@@ -1,12 +1,11 @@
 #pragma once
 
-// HoYoverse's analytics servers, global then China, blocked in every game's processes.
+// HoYoverse's analytics servers, global then China. The device fingerprint servers are left out, as
+// Star Rail's login fails now and then without them (400_0).
 static const char *const BLOCKED_HOSTS[] = {
     "log-upload-os.hoyoverse.com",
-    "sg-public-data-api.hoyoverse.com",
     "overseauspider.yuanshen.com",
     "log-upload.mihoyo.com",
-    "public-data-api.mihoyo.com",
     "uspider.yuanshen.com",
     0,
 };
