@@ -80,14 +80,21 @@ for wine in fex rosetta; do
   same "$name: any case, with or without the last dot" \
     "Blocked.NotHoyo.TEST. 0.0.0.0:443" "$(ask "$wine" $load getaddrinfo4 Blocked.NotHoyo.TEST.)"
   same "$name: other names are looked up as usual" "localhost 127.0.0.1:443" "$(ask "$wine" $load getaddrinfo4 localhost)"
-  # The answer is two lookups joined, which freeaddrinfo has to take apart like its own.
+  # The answer is two lookups joined, which freeaddrinfo has to take apart like its own. Guard
+  # Malloc can't run under Rosetta 2 in some VMs, GitHub's included, so that's tried first.
   case $wine in
-    fex) freed=$(arch -e DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib -arm64 "$work/client" "$work/block.dylib" \
-      "$work/lookup.dylib" first getaddrinfo blocked.nothoyo.test 2> /dev/null) ;;
-    *) freed=$(arch -e "DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib:$work/block.dylib" -x86_64 "$work/client" - \
-      "$work/lookup.dylib" first getaddrinfo blocked.nothoyo.test 2> /dev/null) ;;
+    fex) gm="arch -e DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib -arm64 $work/client $work/block.dylib" ;;
+    *) gm="arch -e DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib:$work/block.dylib -x86_64 $work/client -" ;;
   esac
-  same "$name: the answer frees cleanly" "blocked.nothoyo.test 0.0.0.0:443 :::443" "$freed"
+  if [ "$wine" = rosetta ] && [ -z "$(arch -e DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib -x86_64 \
+       "$work/client" - "$work/lookup.dylib" first getaddrinfo localhost 2> /dev/null)" ]; then
+    echo "== $name: skipping the Guard Malloc check, as it doesn't run under Rosetta 2 here"
+  else
+    want="blocked.nothoyo.test 0.0.0.0:443 :::443"
+    freed=$($gm "$work/lookup.dylib" first getaddrinfo blocked.nothoyo.test 2> "$work/freed.err")
+    same "$name: the answer frees cleanly" "$want" "$freed"
+    [ "$freed" = "$want" ] || tail -n 5 "$work/freed.err"
+  fi
 
   # The timeout fix changes only the game's connections still on one second, and nothing else.
   same "$name: the timeout fix gives the game's connections a minute" "$fixed" \
