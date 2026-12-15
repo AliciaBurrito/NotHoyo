@@ -4,7 +4,6 @@
 // Star Rail's login fails now and then without them (400_0).
 static const char *const BLOCKED_HOSTS[] = {
     "log-upload-os.hoyoverse.com",
-    "overseauspider.yuanshen.com",
     "log-upload.mihoyo.com",
     "uspider.yuanshen.com",
     0,
