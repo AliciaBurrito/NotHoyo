@@ -21,11 +21,11 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The conf check reads NotProton's own parsers, at main and at the oldest release NotHoyo takes.
       - name: Check out NotProton
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: NotProtonNot/NotProton
           path: Reference/NotProton
@@ -36,7 +36,7 @@ jobs:
 
       # GStreamer's headers come from its source release, which the Makefile pins.
       - name: Cache GStreamer's headers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/gst-include
           key: gst-include-${{ hashFiles('Makefile') }}
@@ -50,13 +50,13 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install the build tools
         run: brew bundle --file=Brewfile
 
       - name: Cache GStreamer's headers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/gst-include
           key: gst-include-${{ hashFiles('Makefile') }}
