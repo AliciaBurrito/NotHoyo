@@ -43,8 +43,8 @@ snapshot() {
     echo "  name     $name"
     echo "  row      $row"
     echo "  biz      $biz"
-    echo "  options  $on $game_gfx %command%"
-    echo "  tool     $t (HoYoPlay on np-fex)"
+    echo "  options  $launch_options"
+    echo "  tool     $pick_tool (HoYoPlay on np-fex)"
     echo "  art      $cover"
     echo "           $hero"
     echo "           $logo"
@@ -113,11 +113,11 @@ check "and China's by its own name" has NOTPROTON_NOTHOYO_HOYOPLAY launch "ç±³å“
 
 # The installer adds HoYoPlay's shortcut itself, before the script takes over.
 game launcher.exe
-same "the installer gives HoYoPlay the script's launch options" "\"$on $game_gfx %command%\"" \
+same "the installer gives HoYoPlay the script's launch options" "\"$launch_options\"" \
   "$(grep -o '"NOTPROTON_NOTHOYO_HOYOPLAY=1[^"]*"' "$root/nothoyo.sh")"
 
 # Each game's tool, emulator and backend, as "tool emulator backend", from game_tool.
-picked() { game "$1" && game_tool np-fex && echo "$t ${emu:--} $backend"; }
+picked() { game "$1" && game_tool np-fex && echo "$pick_tool ${emu:--} $backend"; }
 d="$steam/compatibilitytools.d"
 same "CrossArch first" "np-fex crossarch dxmt" "$(picked GenshinImpact.exe)"
 same "ZZZ too, on D3DMetal" "np-fex crossarch d3dmetal" "$(picked ZenlessZoneZero.exe)"

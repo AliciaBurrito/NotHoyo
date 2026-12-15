@@ -4,7 +4,12 @@
 here=$(cd "$(dirname "$0")" && pwd)
 helper="$here/nothoyo-steam"
 steam="$HOME/Library/Application Support/Steam"
+# A Steam account's 64-bit ID is this plus the number its userdata folder goes by.
+steam_id_base=76561197960265728
 data_dir="$HOME/Library/Application Support/NotHoyo"
+nl='
+'
+tab='	'
 
 # Whether Steam is open. Tests say for themselves with NOTHOYO_STEAM_OPEN=0 or 1.
 steam_running() {
@@ -368,7 +373,7 @@ logs_cmd() {
     d=$(basename "$d")
     # Real ones are long, and a short one would match ordinary numbers.
     case "$d" in (*[!0-9]* | "" | ? | ?? | ??? | ????) continue ;; esac
-    ids="$ids $d $((d + 76561197960265728))"
+    ids="$ids $d $((d + steam_id_base))"
   done
   for f in "$out"/*; do
     [ -f "$f" ] && ME=$(basename "$HOME") IDS="$ids" /usr/bin/perl -pi -e '
@@ -404,8 +409,7 @@ prefixes_cmd() {
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
     [ -f "$vdf" ] || continue
     list=$("$helper" shortcuts "$vdf" 2> /dev/null) || readable=0
-    shortcuts="$shortcuts$list
-"
+    shortcuts="$shortcuts$list$nl"
   done
   ids=$({
     cut -f1 "$data_dir/prefixes" 2> /dev/null
@@ -609,11 +613,8 @@ sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 # Written by nothoyo_block.dylib in Star Rail's launches.
 block_log="$HOME/Library/Logs/NotHoyo/nothoyo-block.log"
 
-# Everything NotHoyo sets up for a game, by its exe: its name, its plugin row, HoYoPlay's short
-# name for it (what Steam's launch picker passes to nothoyo.exe), its artwork, and what its
-# shortcut starts with. The artwork is Steam's own for games on Steam, else SteamGridDB's. The
-# wide cover is the Steam header, or cut from the background without one. Given the exe's path,
-# China's games get their Chinese names and China's artwork, told apart by their config.ini.
+# Everything NotHoyo sets up for a game, by its exe: name, row, biz, china, backend, emu, artwork and
+# launch_options, with Chinese names and art for China's games. Returns 1 for an exe it doesn't know.
 game() {
   wide="" video_fix="" dlss="" emu="" backend=dxmt china=""
   set -- "${1#\"}"
@@ -694,9 +695,8 @@ game() {
   return 0
 }
 
-# The launch options after the rows, from the game's backend and emulator. HoYoPlay can't draw
-# on Automatic in ARM64 prefixes. Games get the overlay option, which only matters there but
-# stays set in case the tool is switched. HoYoPlay goes without, as its pop-up covers Start Game.
+# The launch options after the rows, from the game's backend and emulator. Games keep the overlay
+# option in case of a tool switch. HoYoPlay goes without, as its pop-up covers Start Game.
 game_options() {
   game_gfx="CX_GRAPHICS_BACKEND=$backend"
   [ -z "$emu" ] || game_gfx="$game_gfx CX_X86_EMULATOR=$emu"
@@ -705,6 +705,7 @@ game_options() {
   [ -z "$dlss" ] || game_gfx="$game_gfx D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1"
   # Game Mode starves the in-game browser, so puzzle drags get lost.
   game_gfx="$game_gfx WINEMSYNC=1 NOTPROTON_GAME_MODE=0"
+  launch_options="$on $game_gfx %command%"
 }
 
 # HI3's region, from the file HoYoPlay puts in its folder. Each region is its own install.
@@ -766,28 +767,28 @@ crossarch_build() {
   runner_has "$1" "$crossarch_dll" && { [ "$backend" != d3dmetal ] || runner_has "$1" "$d3dmetal_arm64_dll"; }
 }
 
-# Picks the tool for this game's or HoYoPlay's shortcut into t, with emu and backend to match,
-# and redoes the options. They go to CrossArch, then Rosetta 2, then FEX, where ZZZ keeps
+# Picks the tool for this game's or HoYoPlay's shortcut into pick_tool, with emu and backend to
+# match, and redoes launch_options. They go to CrossArch, then Rosetta 2, then FEX, where ZZZ keeps
 # D3DMetal only if the build has it for ARM64. HoYoPlay is always on DXMT. Without any, keeps $1.
 game_tool() {
-  t="" emu=""
+  pick_tool="" emu=""
   list=$(tool_list)
   if crossarch_ok; then
-    t=$(printf '%s\n' "$list" | first_tool fex crossarch_build)
-    [ -z "$t" ] || emu=crossarch
+    pick_tool=$(printf '%s\n' "$list" | first_tool fex crossarch_build)
+    [ -z "$pick_tool" ] || emu=crossarch
   fi
-  if [ -z "$t" ] && rosetta_ok; then
-    t=$(printf '%s\n' "$list" | first_tool rosetta any_build)
+  if [ -z "$pick_tool" ] && rosetta_ok; then
+    pick_tool=$(printf '%s\n' "$list" | first_tool rosetta any_build)
   fi
-  if [ -z "$t" ]; then
-    t=$(printf '%s\n' "$list" | first_tool fex any_build)
-    if [ -n "$t" ]; then
+  if [ -z "$pick_tool" ]; then
+    pick_tool=$(printf '%s\n' "$list" | first_tool fex any_build)
+    if [ -n "$pick_tool" ]; then
       emu=fex
-      b=$(cat "$steam/compatibilitytools.d/$t/build" 2> /dev/null)
+      b=$(cat "$steam/compatibilitytools.d/$pick_tool/build" 2> /dev/null)
       [ "$backend" != d3dmetal ] || runner_has "$b" "$d3dmetal_arm64_dll" || backend=dxmt
     fi
   fi
-  [ -n "$t" ] || t=$1
+  [ -n "$pick_tool" ] || pick_tool=$1
   game_options
 }
 
@@ -806,21 +807,20 @@ lost_tool() {
   [ -z "$had" ] || tool_gone "$had"
 }
 
-# The tool NotHoyo's shortcuts follow, HoYoPlay's or the Steam Play default. With neither, it
-# falls back to the newest NotProton tool by CrossOver build, Rosetta 2 first, as the installer
-# picks.
+# The tool NotHoyo's shortcuts follow: HoYoPlay's, the Steam Play default, or else the newest NotProton
+# tool, Rosetta 2 first. Sets follow_tool, and steam_default when the default is a NotProton tool.
 base_tool() {
-  t=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null) || t=""
+  d=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null) || d=""
   steam_default=""
-  case "$t" in (notproton*) tool_gone "$t" || steam_default=$t ;; esac
+  case "$d" in (notproton*) tool_gone "$d" || steam_default=$d ;; esac
   fallback=$(for dir in "$steam"/compatibilitytools.d/notproton*/; do
       [ -x "$dir/run" ] || continue
       case "$(cat "$dir/flavor" 2> /dev/null)" in (fex) r=1 ;; (*) r=0 ;; esac
       printf '%s %s %s\n' "$(cat "$dir/build" 2> /dev/null || echo 0)" "$r" "$(basename "$dir")"
     done | sort -k1,1Vr -k2,2n -k3,3 | head -n 1 | cut -d' ' -f3)
-  tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) || tool=""
-  [ -n "$tool" ] && ! tool_gone "$tool" && return 0
-  tool=${steam_default:-$fallback}
+  follow_tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) || follow_tool=""
+  [ -n "$follow_tool" ] && ! tool_gone "$follow_tool" && return 0
+  follow_tool=${steam_default:-$fallback}
 }
 
 # Why HoYoPlay's shortcut wasn't found: a shortcuts file that can't be read, or no shortcut.
@@ -911,10 +911,14 @@ added_file() {
   echo "$data_dir/added-$(basename "$(dirname "$config")")"
 }
 
-# What's out of step: shortcuts whose game is gone, and installed games without one. Only
-# shortcuts with their game's NotHoyo row on count as ours to remove, and that includes one for
-# a game left in HoYoPlay's prefix or games folder that HoYoPlay no longer lists. A game on a
-# drive that isn't plugged in keeps its shortcut.
+# Notes shortcut $1, for exe $2, as one to remove.
+mark_gone() {
+  gone="$gone$1$nl"
+  gone_list="$gone_list$1$tab$2$nl"
+}
+
+# What's out of step: shortcuts whose game is gone (only ones with their NotHoyo row on), and installed
+# games without one. Unplugged drives keep theirs. Sets gone, gone_list, missing, stale, ours, listed, added.
 plan() {
   # A shortcuts file that can't be read would look like one with no games in it.
   if ! list=$("$helper" shortcuts "$config/shortcuts.vdf" 2> /dev/null); then
@@ -933,29 +937,22 @@ plan() {
     game "$exe"
     case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     if [ ! -f "$exe" ]; then
-      unplugged "$exe" || { gone="$gone$id
-"; gone_list="$gone_list$id	$exe
-"; }
+      unplugged "$exe" || mark_gone "$id" "$exe"
       continue
     fi
     r=$(real "$exe")
-    ours="$ours$r
-"
-    lost_tool "$id" && stale="$stale$id	$exe
-"
+    ours="$ours$r$nl"
+    lost_tool "$id" && stale="$stale$id$tab$exe$nl"
     if have_registry; then
       case "$exe" in
         ("$games"/* | "${pfx:-/nonexistent}"/*)
-          printf '%s\n' "$listed" | grep -Fxq "$r" || { gone="$gone$id
-"; gone_list="$gone_list$id	$exe
-"; } ;;
+          printf '%s\n' "$listed" | grep -Fxq "$r" || mark_gone "$id" "$exe" ;;
       esac
     fi
   done <<EOF
 $list
 EOF
-  lost_tool "$hoyo_id" && stale="$stale$hoyo_id	$hoyo_exe
-"
+  lost_tool "$hoyo_id" && stale="$stale$hoyo_id$tab$hoyo_exe$nl"
   have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do [ -f "$exe" ] && real "$exe"; done)
   missing=""
   seen=""
@@ -964,10 +961,8 @@ EOF
     r=$(real "$f")
     printf '%s\n' "$have$seen" | grep -Fxq "$r" && continue
     printf '%s\n' "$added" | grep -Fxq "$r" && continue
-    seen="$seen
-$r"
-    missing="$missing$f
-"
+    seen="$seen$nl$r"
+    missing="$missing$f$nl"
   done
 }
 
@@ -1132,7 +1127,7 @@ pick_cmd() {
   steam_default=""
   case "$d" in (notproton*) tool_gone "$d" || steam_default=$d ;; esac
   game_tool ""
-  printf '%s\t%s\t%s\n' "$t" "$emu" "$on $game_gfx %command%"
+  printf '%s\t%s\t%s\n' "$pick_tool" "$emu" "$launch_options"
 }
 
 apply() {
@@ -1159,11 +1154,11 @@ apply() {
       [ -z "$area" ] || name="$name ($area)"
     fi
     id=$("$helper" shortcut-id "$exe" "$name")
-    game_tool "$tool"
+    game_tool "$follow_tool"
     "$helper" add-shortcut "$config/shortcuts.vdf" "$id" "$name" "$exe" "$(dirname "$exe")" \
-      "$on $game_gfx %command%" || { text "Couldn't add {1} to Steam." "$name" >&2; continue; }
-    [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" \
-      || text "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam." "$name" "$t"
+      "$launch_options" || { text "Couldn't add {1} to Steam." "$name" >&2; continue; }
+    [ -z "$pick_tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$pick_tool" \
+      || text "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam." "$name" "$pick_tool"
     art "$id"
     text "{1} has been successfully added to your Steam Library, with NotHoyo enabled." "$name"
   done
@@ -1172,13 +1167,13 @@ apply() {
   printf '%s' "$stale" | while IFS='	' read -r id exe; do
     game "$exe" || continue
     had=$("$helper" tool-of "$steam/config/config.vdf" "$id" 2> /dev/null)
-    game_tool "$tool"
-    [ -n "$t" ] && "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" || continue
+    game_tool "$follow_tool"
+    [ -n "$pick_tool" ] && "$helper" set-tool "$steam/config/config.vdf" "$id" "$pick_tool" || continue
     retune "$id"
     if [ -n "$had" ]; then
-      text "{1}'s tool isn't installed anymore, so it now uses {2}." "$name" "$t"
+      text "{1}'s tool isn't installed anymore, so it now uses {2}." "$name" "$pick_tool"
     else
-      text "{1} had no tool set, so it now uses {2}." "$name" "$t"
+      text "{1} had no tool set, so it now uses {2}." "$name" "$pick_tool"
     fi
   done
 
@@ -1203,11 +1198,11 @@ repair() {
       game "$exe" || continue
       case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     fi
-    game_tool "$tool"
-    "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$on $game_gfx %command%" \
+    game_tool "$follow_tool"
+    "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$launch_options" \
       || { text "Couldn't reset {1}." "$name" >&2; continue; }
     [ -n "$biz" ] || "$helper" set-overlay "$config/localconfig.vdf" "$id" off
-    [ -z "$t" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$t" > /dev/null 2>&1
+    [ -z "$pick_tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$pick_tool" > /dev/null 2>&1
     art "$id"
     text "{1} is back to NotHoyo's defaults." "$name"
   done

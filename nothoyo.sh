@@ -14,6 +14,8 @@ hoyoplay_setup_cn="${NOTHOYO_HOYOPLAY_SETUP_CN:-https://hyp-webstatic.mihoyo.com
 support="$HOME/Library/Application Support"
 plugins="$support/notproton/plugins"
 steam="$support/Steam"
+# A Steam account's 64-bit ID is this plus the number its userdata folder goes by.
+steam_id_base=76561197960265728
 name="HoYoPlay"
 
 plugin_only=0
@@ -448,7 +450,7 @@ user=$(awk '
   /"timestamp"/ { gsub(/[^0-9]/, "", $2); if ($2 + 0 > newest) { newest = $2 + 0; latest = id } }
   END { print (recent != "" ? recent : latest) }
 ' "$steam/config/loginusers.vdf" 2>/dev/null || true)
-[ -n "$user" ] && user=$((user - 76561197960265728))
+[ -n "$user" ] && user=$((user - steam_id_base))
 if [ -z "$user" ] || [ ! -d "$steam/userdata/$user" ]; then
   say ""
   say "Couldn't find your Steam account, so {1} wasn't added to Steam." "$name"

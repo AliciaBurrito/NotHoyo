@@ -40,7 +40,7 @@ user=12345
 config="$steam/userdata/$user/config"
 tool="$steam/compatibilitytools.d/notproton-fex-rosetta-1"
 mkdir -p "$config" "$steam/config" "$tool"
-printf '"users"\n{\n\t"%s"\n\t{\n\t\t"MostRecent"\t\t"1"\n\t}\n}\n' $((76561197960265728 + user)) \
+printf '"users"\n{\n\t"%s"\n\t{\n\t\t"MostRecent"\t\t"1"\n\t}\n}\n' $((steam_id_base + user)) \
   > "$steam/config/loginusers.vdf"
 printf '"InstallConfigStore"\n{\n\t"CompatToolMapping"\n\t{\n\t}\n}\n' > "$steam/config/config.vdf"
 echo rosetta > "$tool/flavor"

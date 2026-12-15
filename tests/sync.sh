@@ -98,9 +98,14 @@ check "and changes nothing" cmp -s "$vdf" "$work/before.vdf"
 
 check "apply" sh -c 'sh "$1" sync apply "$2" > "$3"' - "$work/bin/nothoyo" "$hyp" "$work/apply.log"
 check "the old shortcuts are backed up" cmp -s "$vdf.before-nothoyo-sync" "$work/before.vdf"
-same "Star Rail's launch options" \
-  "NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
-  "$(opts_of "$sr")"
+# The launch options NotHoyo gives a shortcut on CrossArch: its rows, the graphics options, any
+# game-only ones, then what every launch gets.
+on_crossarch="CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch"
+every_launch="WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%"
+sr_opts="NOTPROTON_NOTHOYO_STARRAIL=1 NOTPROTON_NOTHOYO_STARRAIL_CUTSCENES=1 $on_crossarch"
+sr_opts="$sr_opts NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEXT=1 $every_launch"
+hyp_opts="NOTPROTON_NOTHOYO_HOYOPLAY=1 $on_crossarch $every_launch"
+same "Star Rail's launch options" "$sr_opts" "$(opts_of "$sr")"
 check "ZZZ, from drive D:, is added" test -n "$(id_of "$zzz")"
 same "HI3 isn't, as HoYoPlay doesn't list it" "" "$(id_of "$hyp/games/BH3 Game/BH3.exe")"
 same "Star Rail goes to the FEX tool, for CrossArch" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$sr")")"
@@ -145,8 +150,7 @@ mv "$work/d3d11.dll" "$gptk"
 nothoyo sync repair "$hyp" > /dev/null
 check "repair resets Star Rail" sh -c 'case "$1" in (*MINE*) exit 1 ;; (NOTPROTON_NOTHOYO_STARRAIL=1*) exit 0 ;; esac; exit 1' - "$(opts_of "$sr")"
 same "and leaves ZZZ, with NotHoyo off" "MINE=1 %command%" "$(opts_of "$zzz")"
-same "and resets HoYoPlay" "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
-  "$(opts_of "$hyp/launcher.exe")"
+same "and resets HoYoPlay" "$hyp_opts" "$(opts_of "$hyp/launcher.exe")"
 # A shortcut's overlay checkbox, keyed by its appid as a signed number. Unset means on.
 overlay_of() { grep -A2 "\"$(($1 - 4294967296))\"" "$config/localconfig.vdf" | tail -1 | tr -cd 0-9; }
 same "with HoYoPlay's overlay off" 0 "$(overlay_of 3000000001)"

@@ -7,6 +7,9 @@ work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work"' EXIT
 checks=0
 fails=0
+# As the scripts have it: a Steam account's 64-bit ID is this plus its userdata folder's number.
+# shellcheck disable=SC2034 # used by the tests that source this
+steam_id_base=76561197960265728
 # In English whatever this Mac's language, as the tests look for English messages.
 export NOTHOYO_LANGUAGES=en
 # Stand-ins so no test can find, quit or open the real Steam. A test's own go in front.

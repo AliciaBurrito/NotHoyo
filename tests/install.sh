@@ -85,7 +85,7 @@ steam="$support/Steam"
 user=12345
 config="$steam/userdata/$user/config"
 mkdir -p "$config" "$steam/config" "$steam/compatibilitytools.d/notproton-fex-1"
-printf '"users"\n{\n\t"%s"\n\t{\n\t\t"MostRecent"\t\t"1"\n\t}\n}\n' $((76561197960265728 + user)) \
+printf '"users"\n{\n\t"%s"\n\t{\n\t\t"MostRecent"\t\t"1"\n\t}\n}\n' $((steam_id_base + user)) \
   > "$steam/config/loginusers.vdf"
 printf '"InstallConfigStore"\n{\n\t"CompatToolMapping"\n\t{\n\t}\n}\n' > "$steam/config/config.vdf"
 printf '"UserLocalConfigStore"\n{\n}\n' > "$config/localconfig.vdf"
@@ -183,9 +183,10 @@ check "--cn with the global HoYoPlay in Steam" installer --yes --cn
 cn_id=$("$root/build/nothoyo-steam" find-shortcut "$config/shortcuts.vdf" "米哈游启动器")
 check "adds 米哈游启动器" test -n "$cn_id"
 same "its setup runs on CrossArch" crossarch "$(cat "$work/emu" 2> /dev/null)"
-same "and its shortcut starts on CrossArch and DXMT, without the overlay" \
-  "NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%" \
-  "$("$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | awk -F'\t' -v id="$cn_id" '$1 == id { print $3 }')"
+hyp_opts="NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt CX_X86_EMULATOR=crossarch"
+hyp_opts="$hyp_opts WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%"
+cn_opts=$("$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | awk -F'\t' -v id="$cn_id" '$1 == id { print $3 }')
+same "and its shortcut starts on CrossArch and DXMT, without the overlay" "$hyp_opts" "$cn_opts"
 same "and Steam's overlay off" 0 "$(grep -A2 "\"$((cn_id - 4294967296))\"" "$config/localconfig.vdf" | tail -1 | tr -cd 0-9)"
 check "ending with what running it again does" sh -c 'tail -n 2 "$1" | grep -q "Run this installer again any time"' - "$work/out"
 check "with a prefix of its own" test "$cn_id" != 3000000001 -a -f "$steam/steamapps/compatdata/$cn_id/pfx/user.reg"
