@@ -150,6 +150,10 @@ test:
 # runner's GStreamer. RUNNER is a runner's CrossOver folder, NotProton's newest by default.
 RUNNER ?=
 
+# Run before tagging a release, with TAG=v1.2.3 if the tag is known. Uses the network.
+release-check:
+	sh tests/release.sh $(TAG)
+
 test-wine:
 	NOTHOYO_RUNNER="$(RUNNER)" sh tests/run.sh
 	NOTHOYO_RUNNER="$(RUNNER)" sh tests/gst.sh
@@ -170,10 +174,11 @@ help:
 	@echo "make uninstall      remove the installed plugin"
 	@echo "make pot            update the template for translating NotHoyo's own words"
 	@echo "make test           the tests that need only this Mac (NOTPROTON_SRC=<checkout> for conf.sh)"
+	@echo "make release-check  before tagging: the zip, the binaries and the pinned downloads (TAG=v1.2.3)"
 	@echo "make test-wine      the tests under Wine, with NotProton's runner (RUNNER=<CrossOver folder>)"
 	@echo "make test-cn        install the real China HoYoPlay under Wine; needs a click (SETUP=<exe>)"
 	@echo "make dist           NotHoyo.zip and nothoyo.sh for a release, in build/dist"
 	@echo "make check-tools    say which build tools are missing; brew bundle installs them"
 	@echo "make clean          remove build/"
 
-.PHONY: all check-tools dist install pot uninstall clean help test test-wine test-cn
+.PHONY: all check-tools dist install pot uninstall clean help test test-wine test-cn release-check
