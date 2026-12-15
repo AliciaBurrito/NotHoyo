@@ -539,104 +539,100 @@ static void put_varint(uint8_t *p, size_t *i, uint64_t v) {
     p[(*i)++] = (uint8_t)v;
 }
 
-int set_dx12_choice(const char *dir, int on) {
-    db_t db;
-    log_t newest;
-    text_t t;
-    if (!open_db(dir, &db, &newest, 1)) {
-        fprintf(stderr, "nothoyo-steam: couldn't read HoYoPlay's storage cleanly, so it's left alone\n");
-        return 1;
-    }
-    if (!db.found || db.deleted || !to_text(&db.value, &t)) {
-        fprintf(stderr, "nothoyo-steam: HoYoPlay hasn't stored its DX12 settings yet\n");
-        return 1;
-    }
-    size_t s, e, vs, ve, brace;
-    if (!zzz_entry(&t, &s, &e)) {
-        fprintf(stderr, "nothoyo-steam: HoYoPlay has no DX12 settings for Zenless Zone Zero\n");
-        return 1;
-    }
-
-    // The new text: the old with userSelectedDX12 set or added.
+// The stored value with userSelectedDX12 turned on, adding it to ZZZ's entry at s if it's missing, in
+// the value's own encoding. Returns 1 with the new value, 2 if it's already on, 0 if it can't be done.
+static int edited_value(const bytes_t *old, const text_t *t, size_t s, int on, bytes_t *out) {
     const char *lit = on ? "true" : "false";
     char add[64];
-    size_t from, to;
-    int found = find_key(&t, s, "userSelectedDX12", 0, &vs, &ve, &brace);
+    size_t vs, ve, brace, cut_from, cut_to;
+    int found = find_key(t, s, "userSelectedDX12", 0, &vs, &ve, &brace);
     if (found == 2) {
-        if (literal(&t, vs, ve, lit)) return 0;
+        if (literal(t, vs, ve, lit)) return 2;
         snprintf(add, sizeof add, "%s", lit);
-        from = vs;
-        to = ve;
+        cut_from = vs;
+        cut_to = ve;
     } else if (found == 1) {
         size_t before = brace;
-        while (before > s && is_space(t.u[before - 1])) before--;
-        snprintf(add, sizeof add, "%s\"userSelectedDX12\":%s", t.u[before - 1] == '{' ? "" : ",", lit);
-        from = to = brace;
+        while (before > s && is_space(t->u[before - 1])) before--;
+        snprintf(add, sizeof add, "%s\"userSelectedDX12\":%s", t->u[before - 1] == '{' ? "" : ",", lit);
+        cut_from = cut_to = brace;
     } else {
-        return 1;
-    }
-    size_t an = strlen(add), n = t.n - (to - from) + an;
-    int wide = db.value.p[0] == 0;
-    size_t vlen = 1 + n * (wide ? 2 : 1);
-    uint8_t *v = malloc(vlen);
-    if (!v) return 1;
-    v[0] = db.value.p[0];
-    for (size_t i = 0, o = 0; i < n; i++, o++) {
-        uint16_t c = i < from ? t.u[i] : i < from + an ? (uint8_t)add[i - from] : t.u[i - an + (to - from)];
-        if (wide) { v[1 + 2 * o] = c & 0xff; v[2 + 2 * o] = c >> 8; }
-        else v[1 + o] = (uint8_t)c;
+        return 0;
     }
 
-    // One write batch with one put, after everything already there.
-    size_t blen = 12 + 1 + 10 + db.key.len + 10 + vlen, bi = 12;
-    uint8_t *b = malloc(blen);
-    if (!b) return 1;
-    uint64_t seq = db.max_seq + 1;
-    for (int k = 0; k < 8; k++) b[k] = (uint8_t)(seq >> (8 * k));
-    b[8] = 1; b[9] = b[10] = b[11] = 0;
-    b[bi++] = 1;
-    put_varint(b, &bi, db.key.len);
-    memcpy(b + bi, db.key.p, db.key.len);
-    bi += db.key.len;
-    put_varint(b, &bi, vlen);
-    memcpy(b + bi, v, vlen);
-    bi += vlen;
+    // The text with [cut_from, cut_to) swapped for add.
+    size_t add_len = strlen(add), cut_len = cut_to - cut_from, n = t->n - cut_len + add_len;
+    int wide = old->p[0] == 0;
+    out->len = 1 + n * (wide ? 2 : 1);
+    out->p = malloc(out->len);
+    if (!out->p) return 0;
+    out->p[0] = old->p[0];
+    for (size_t i = 0; i < n; i++) {
+        uint16_t c = i < cut_from ? t->u[i]
+                   : i < cut_from + add_len ? (uint8_t)add[i - cut_from]
+                   : t->u[i - add_len + cut_len];
+        if (wide) { out->p[1 + 2 * i] = c & 0xff; out->p[2 + 2 * i] = c >> 8; }
+        else out->p[1 + i] = (uint8_t)c;
+    }
+    return 1;
+}
 
-    char path[4096], backup[4096];
-    snprintf(path, sizeof path, "%s/%s", dir, newest.name);
-    struct stat st;
-    if (stat(path, &st) != 0) return 1;
-    size_t at = (size_t)st.st_size;
+// A LevelDB write batch with one put, numbered seq: an 8-byte sequence number, a 4-byte count,
+// then the put's type, key and value.
+static int write_batch(const bytes_t *key, const bytes_t *value, uint64_t seq, bytes_t *out) {
+    out->p = malloc(12 + 1 + 10 + key->len + 10 + value->len);
+    if (!out->p) return 0;
+    size_t i = 0;
+    for (int k = 0; k < 8; k++) out->p[i++] = (uint8_t)(seq >> (8 * k));
+    out->p[i++] = 1; out->p[i++] = 0; out->p[i++] = 0; out->p[i++] = 0;
+    out->p[i++] = 1;
+    put_varint(out->p, &i, key->len);
+    memcpy(out->p + i, key->p, key->len);
+    i += key->len;
+    put_varint(out->p, &i, value->len);
+    memcpy(out->p + i, value->p, value->len);
+    i += value->len;
+    out->len = i;
+    return 1;
+}
 
-    // The record, split across log blocks as LevelDB does.
-    uint8_t *out = malloc(bi + (bi / (LOG_BLOCK - 7) + 2) * 7 + LOG_BLOCK);
-    if (!out) return 1;
-    size_t w = 0, left = bi, done = 0;
+// The batch as log records at offset at. The log is 32 KB blocks of records with a 7-byte header, split
+// into first, middle and last parts across blocks, and a block with under 7 bytes left is zero-filled.
+static int log_records(const bytes_t *batch, size_t at, bytes_t *out) {
+    out->p = malloc(batch->len + (batch->len / (LOG_BLOCK - 7) + 2) * 7 + LOG_BLOCK);
+    if (!out->p) return 0;
+    size_t w = 0, left = batch->len, done = 0;
     int first = 1;
     while (first || left) {
         size_t room = LOG_BLOCK - (at + w) % LOG_BLOCK;
         if (room < 7) {
-            memset(out + w, 0, room);
+            memset(out->p + w, 0, room);
             w += room;
             continue;
         }
-        size_t frag = left < room - 7 ? left : room - 7;
-        int last = frag == left;
+        size_t part = left < room - 7 ? left : room - 7;
+        int last = part == left;
         uint8_t type = first && last ? 1 : first ? 2 : last ? 4 : 3;
-        uint8_t *h = out + w;
-        h[4] = frag & 0xff;
-        h[5] = frag >> 8;
+        uint8_t *h = out->p + w;
+        h[4] = part & 0xff;
+        h[5] = part >> 8;
         h[6] = type;
-        memcpy(h + 7, b + done, frag);
-        uint32_t crc = masked_crc(h + 6, frag + 1);
+        memcpy(h + 7, batch->p + done, part);
+        uint32_t crc = masked_crc(h + 6, part + 1);
         h[0] = crc & 0xff; h[1] = crc >> 8 & 0xff; h[2] = crc >> 16 & 0xff; h[3] = crc >> 24;
-        w += frag + 7;
-        done += frag;
-        left -= frag;
+        w += part + 7;
+        done += part;
+        left -= part;
         first = 0;
     }
+    out->len = w;
+    return 1;
+}
 
-    // A copy of the log as it was, outside the folder so LevelDB never sees it.
+// Appends the records to the log after backing it up outside the folder, where LevelDB won't see it.
+// If the tick then doesn't read back as on, the log is cut back to its old length.
+static int append_checked(const char *dir, const char *path, size_t at, const bytes_t *records, int on) {
+    char backup[4096];
     snprintf(backup, sizeof backup, "%s.nothoyo-backup.log", dir);
     bytes_t old;
     if (!slurp(path, &old)) return 1;
@@ -650,8 +646,8 @@ int set_dx12_choice(const char *dir, int on) {
 
     int fd = open(path, O_WRONLY | O_APPEND);
     if (fd < 0) return 1;
-    ssize_t put = write(fd, out, w);
-    if (put != (ssize_t)w) {
+    ssize_t put = write(fd, records->p, records->len);
+    if (put != (ssize_t)records->len) {
         if (ftruncate(fd, (off_t)at) != 0) fprintf(stderr, "nothoyo-steam: a copy of the log is at %s\n", backup);
         close(fd);
         return 1;
@@ -659,10 +655,10 @@ int set_dx12_choice(const char *dir, int on) {
     fsync(fd);
     close(fd);
 
-    // Check it reads back as written.
     db_t again;
-    text_t t2;
-    if (!open_db(dir, &again, &newest, 1) || !again.found || !to_text(&again.value, &t2) || ticked(&t2) != on) {
+    log_t newest;
+    text_t t;
+    if (!open_db(dir, &again, &newest, 1) || !again.found || !to_text(&again.value, &t) || ticked(&t) != on) {
         int back = open(path, O_WRONLY);
         if (back < 0 || ftruncate(back, (off_t)at) != 0)
             fprintf(stderr, "nothoyo-steam: a copy of the log is at %s\n", backup);
@@ -670,4 +666,38 @@ int set_dx12_choice(const char *dir, int on) {
         return 1;
     }
     return 0;
+}
+
+int set_dx12_choice(const char *dir, int on) {
+    db_t db;
+    log_t newest;
+    text_t t;
+    if (!open_db(dir, &db, &newest, 1)) {
+        fprintf(stderr, "nothoyo-steam: couldn't read HoYoPlay's storage cleanly, so it's left alone\n");
+        return 1;
+    }
+    if (!db.found || db.deleted || !to_text(&db.value, &t)) {
+        fprintf(stderr, "nothoyo-steam: HoYoPlay hasn't stored its DX12 settings yet\n");
+        return 1;
+    }
+    size_t s, e;
+    if (!zzz_entry(&t, &s, &e)) {
+        fprintf(stderr, "nothoyo-steam: HoYoPlay has no DX12 settings for Zenless Zone Zero\n");
+        return 1;
+    }
+
+    bytes_t value, batch, records;
+    int edited = edited_value(&db.value, &t, s, on, &value);
+    if (edited == 2) return 0;
+    if (!edited) return 1;
+    // After everything already there, so it's the newest value.
+    if (!write_batch(&db.key, &value, db.max_seq + 1, &batch)) return 1;
+
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%s", dir, newest.name);
+    struct stat st;
+    if (stat(path, &st) != 0) return 1;
+    size_t at = (size_t)st.st_size;
+    if (!log_records(&batch, at, &records)) return 1;
+    return append_checked(dir, path, at, &records, on);
 }
