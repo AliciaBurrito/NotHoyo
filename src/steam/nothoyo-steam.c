@@ -450,9 +450,10 @@ static int add_mapping(lines_t *l) {
         char *add[3];
         const char *text[3] = { "\"CompatToolMapping\"", "{", "}" };
         for (int k = 0; k < 3; k++) {
-            add[k] = malloc(n + 2 + strlen(text[k]));
+            size_t size = n + 2 + strlen(text[k]);
+            add[k] = malloc(size);
             if (!add[k]) return -1;
-            sprintf(add[k], "%.*s\t%s", (int)n, l->line[i + 1], text[k]);
+            snprintf(add[k], size, "%.*s\t%s", (int)n, l->line[i + 1], text[k]);
         }
         l->line = realloc(l->line, sizeof *l->line * (size_t)(l->count + 3));
         if (!l->line) return -1;

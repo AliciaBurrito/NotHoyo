@@ -135,7 +135,9 @@ test:
 	@if command -v $(CC) > /dev/null; then \
 	   $(CC) $(CFLAGS) -Werror -fsyntax-only src/launcher/*.c src/hook/*.c src/common/*.c tests/fake_hoyo.c tests/unit.c; \
 	 else echo "==> warnings: the Windows side is skipped, as mingw-w64 isn't installed"; fi
-	@clang -Wall -Wextra -Werror -fsyntax-only src/steam/*.c
+	@clang -Wall -Wextra -Werror -fsyntax-only src/steam/*.c src/block/*.c
+	@$(MAKE) -s $(GST_INC)/gst/gstversion.h && clang -Wall -Wextra -Werror -fsyntax-only -I$(GST_INC) $(GLIB_CFLAGS) \
+	  -DNH_VERSION='"0"' src/gst/nothoyo-gst.c
 	@echo "==> warnings: none"
 	@if command -v shellcheck > /dev/null; then shellcheck -x -P tests -s sh -S warning tools/nothoyo nothoyo.sh tests/*.sh Install-NotHoyo.command \
 	   && echo "==> shellcheck: clean"; \
