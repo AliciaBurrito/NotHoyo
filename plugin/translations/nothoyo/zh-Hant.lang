@@ -44,10 +44,6 @@ description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，
 [NOTPROTON_NOTHOYO_HONKAI3]
 label       = 啟用 NotHoyo
 
-[NOTPROTON_NOTHOYO_HONKAI3_ARM64]
-label       = FEX 崩潰規避方案
-description = 避開 FEX 在遊戲載入時的崩潰，但開啟後載入會變得非常緩慢。CrossArch 和 Rosetta 2 不會發生這個崩潰，能換的話請改用其中之一。
-
 [NOTPROTON_NOTHOYO_HONKAI3_CUTSCENES]
 label       = 影片播放修正
 description = 修正播放時只顯示黑畫面的影片。
