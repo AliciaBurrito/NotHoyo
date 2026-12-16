@@ -359,6 +359,10 @@ msgid "Couldn't add the games to Steam."
 msgstr ""
 
 #: nothoyo.sh
+msgid "Here's what the installer can do from now on. Run it again any time to come back here."
+msgstr ""
+
+#: nothoyo.sh
 msgid ""
 "Run this installer again any time to update NotHoyo, reinstall HoYoPlay,\n"
 "repair your Steam shortcuts, save your logs for a bug report, or uninstall."

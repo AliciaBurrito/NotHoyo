@@ -179,7 +179,7 @@ touch "$STEAM_COMPAT_DATA_PATH/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 printf '[Software\\\\miHoYo\\\\HYP\\\\1_1] 1\n' > "$STEAM_COMPAT_DATA_PATH/pfx/user.reg"
 EOF2
 export NOTHOYO_HOYOPLAY_SETUP="file://$work/global.exe" NOTHOYO_HOYOPLAY_SETUP_CN="file://$work/cn.exe"
-check "--cn with the global HoYoPlay in Steam" installer --yes --cn
+check "--cn with the global HoYoPlay in Steam" menu 8 --yes --cn
 cn_id=$("$root/build/nothoyo-steam" find-shortcut "$config/shortcuts.vdf" "米哈游启动器")
 check "adds 米哈游启动器" test -n "$cn_id"
 same "its setup runs on CrossArch" crossarch "$(cat "$work/emu" 2> /dev/null)"
@@ -188,7 +188,9 @@ hyp_opts="$hyp_opts WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%"
 cn_opts=$("$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | awk -F'\t' -v id="$cn_id" '$1 == id { print $3 }')
 same "and its shortcut starts on CrossArch and DXMT, without the overlay" "$hyp_opts" "$cn_opts"
 same "and Steam's overlay off" 0 "$(grep -A2 "\"$((cn_id - 4294967296))\"" "$config/localconfig.vdf" | tail -1 | tr -cd 0-9)"
-check "ending with what running it again does" sh -c 'tail -n 2 "$1" | grep -q "Run this installer again any time"' - "$work/out"
+check "then shows the menu" grep -qx "NotHoyo, HoYoPlay and 米哈游启动器 are already set up." "$work/out"
+check "saying it's there any time" grep -q "Run it again any time to come back here" "$work/out"
+check "instead of the note" sh -c '! grep -q "Run this installer again any time" "$1"' - "$work/out"
 check "with a prefix of its own" test "$cn_id" != 3000000001 -a -f "$steam/steamapps/compatdata/$cn_id/pfx/user.reg"
 check "and keeps the global one" sh -c '"$1" shortcuts "$2" | cut -f1 | grep -qx 3000000001' - "$root/build/nothoyo-steam" "$config/shortcuts.vdf"
 check "a second run finds it" installer --yes --cn

@@ -435,6 +435,10 @@ msgstr ""
 "以后可以随时再次运行此安装程序，来更新 NotHoyo、重新安装 HoYoPlay、\n"
 "修复 Steam 快捷方式、保存日志以提交错误报告，或卸载 NotHoyo。"
 
+#: nothoyo.sh
+msgid "Here's what the installer can do from now on. Run it again any time to come back here."
+msgstr "以下是安装程序之后能做的事。以后随时再次运行它，就能回到这里。"
+
 #: Install-NotHoyo.command
 msgid "Press Return to finish. You can then close this window."
 msgstr "按 Return 键结束。之后可以关闭此窗口。"

@@ -719,11 +719,18 @@ while IFS= read -r d; do
   sh "$nothoyo" sync apply "$d" || say "Couldn't add the games to Steam."
 done < "$tmp/others"
 gapped=0
-# After a first setup, so players know the installer does more than install.
+# Opens a new Steam, since right after it quits, macOS can still hand the request to the old one.
+[ "$was_running" = 0 ] || open -n -a Steam
+# After a first setup, the installer's menu, so players see what else it does. Without anyone to
+# answer it, just a note. --yes skips it too, but tests answer it with NOTHOYO_MENU_ANSWER anyway.
 if [ "$have_hoyoplay" = 0 ]; then
   say ""
+  if { [ "$yes" = 0 ] && { : < /dev/tty; } 2> /dev/null; } || [ -n "${NOTHOYO_MENU_ANSWER-}" ]; then
+    say "Here's what the installer can do from now on. Run it again any time to come back here."
+    say ""
+    sh "$files/nothoyo.sh"
+    exit
+  fi
   say "Run this installer again any time to update NotHoyo, reinstall HoYoPlay,
 repair your Steam shortcuts, save your logs for a bug report, or uninstall."
 fi
-# Opens a new Steam, since right after it quits, macOS can still hand the request to the old one.
-[ "$was_running" = 0 ] || open -n -a Steam
