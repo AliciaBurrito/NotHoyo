@@ -11,11 +11,14 @@ make -C "$here" -s build/libgstnothoyo.dylib
 mkdir -p "$work/plugins"
 cp "$here/build/libgstnothoyo.dylib" "$work/plugins/"
 fail=0
+ran=0
 
-for arch in aarch64 x86_64; do
-  lib="$cx/lib/$arch"
+# CrossOver 27 keeps GStreamer in lib/<arch>, and 26 in lib64.
+for dir in lib/aarch64 lib/x86_64 lib64; do
+  lib="$cx/$dir"
   [ -d "$lib/gstreamer-1.0" ] || continue
-  case $arch in (aarch64) a=arm64 ;; (*) a=x86_64 ;; esac
+  case $dir in (lib/aarch64) arch=aarch64 a=arm64 ;; (*) arch=x86_64 a=x86_64 ;; esac
+  ran=$((ran + 1))
   echo "== $arch"
   # pkg-config's flags are meant to split into separate words.
   # shellcheck disable=SC2046
@@ -27,5 +30,6 @@ for arch in aarch64 x86_64; do
     "$work/gst-$arch" "$here/tests/gst.h264" || fail=1
 done
 
+[ $ran -gt 0 ] || { echo "No GStreamer found in $cx." >&2; exit 1; }
 [ $fail -eq 0 ] && echo "All good."
 exit $fail
