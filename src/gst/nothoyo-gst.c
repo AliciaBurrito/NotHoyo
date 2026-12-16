@@ -120,5 +120,5 @@ static gboolean plugin_init(GstPlugin *plugin) {
 // Asks for 1.20 so older runners load it too.
 GST_PLUGIN_EXPORT const GstPluginDesc gst_plugin_desc = {
     1, 20, "nothoyo", "Fixes black H.264 videos on VideoToolbox", plugin_init,
-    NH_VERSION, "LGPL", "nothoyo", "NotHoyo", "NotHoyo", NULL, GST_PADDING_INIT
+    NH_VERSION, "GPL", "nothoyo", "NotHoyo", "NotHoyo", NULL, GST_PADDING_INIT
 };
