@@ -248,6 +248,16 @@ fails_ok "check sees it" nothoyo sync check "$hyp"
 nothoyo sync apply "$hyp" > "$work/lost.log"
 same "and puts it back" notproton-fex-rosetta-2 "$(tool_of "$hi3_id")"
 check "saying so" grep -q "Honkai Impact 3rd had no tool set" "$work/lost.log"
+# If HI3's prefix is ARM64, it goes to FEX instead, since Rosetta 2 would need a rebuild.
+ntdll="$steam/steamapps/compatdata/$hi3_id/pfx/drive_c/windows/system32/ntdll.dll"
+mkdir -p "$(dirname "$ntdll")"
+{ printf 'MZ'; head -c 58 /dev/zero; printf '\100\000\000\000PE\000\000\144\252'; } > "$ntdll"
+"$helper" set-tool "$steam/config/config.vdf" "$hi3_id" notproton-fex-0
+nothoyo sync apply "$hyp" > /dev/null
+same "an ARM64 prefix stays ARM64" notproton-fex-2 "$(tool_of "$hi3_id")"
+check "with FEX in its options" sh -c 'case " $1 " in (*" CX_X86_EMULATOR=fex "*) ;; (*) exit 1 ;; esac' - "$(opts_of "$hi3")"
+rm -r "$steam/steamapps/compatdata/$hi3_id/pfx"
+"$helper" set-tool "$steam/config/config.vdf" "$hi3_id" notproton-fex-rosetta-2
 
 # A game HoYoPlay moved keeps its shortcut, and with it its prefix and settings.
 pp_id=$(id_of "$pp")

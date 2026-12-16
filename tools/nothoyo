@@ -767,20 +767,28 @@ crossarch_build() {
   runner_has "$1" "$crossarch_dll" && { [ "$backend" != d3dmetal ] || runner_has "$1" "$d3dmetal_arm64_dll"; }
 }
 
-# Picks the tool for this game's or HoYoPlay's shortcut into pick_tool, with emu and backend to
-# match, and redoes launch_options. They go to CrossArch, then Rosetta 2, then FEX, where ZZZ keeps
-# D3DMetal only if the build has it for ARM64. HoYoPlay is always on DXMT. Without any, keeps $1.
+# Picks this shortcut's tool into pick_tool, with emu and backend to match: CrossArch, then Rosetta 2,
+# then FEX. A tool matching the prefix's architecture ($2) wins. Without any, keeps $1.
 game_tool() {
   pick_tool="" emu=""
   list=$(tool_list)
-  if crossarch_ok; then
+  pick_for "${2-}"
+  [ -n "$pick_tool" ] || [ -z "${2-}" ] || pick_for ""
+  [ -n "$pick_tool" ] || pick_tool=$1
+  game_options
+}
+
+# Same order as game_tool, but only tools for architecture $1 (aa64 or 8664) if it's set.
+# Rosetta 2 runs x86 prefixes. CrossArch and FEX run ARM64 ones.
+pick_for() {
+  if [ "$1" != 8664 ] && crossarch_ok; then
     pick_tool=$(printf '%s\n' "$list" | first_tool fex crossarch_build)
     [ -z "$pick_tool" ] || emu=crossarch
   fi
-  if [ -z "$pick_tool" ] && rosetta_ok; then
+  if [ -z "$pick_tool" ] && [ "$1" != aa64 ] && rosetta_ok; then
     pick_tool=$(printf '%s\n' "$list" | first_tool rosetta any_build)
   fi
-  if [ -z "$pick_tool" ]; then
+  if [ -z "$pick_tool" ] && [ "$1" != 8664 ]; then
     pick_tool=$(printf '%s\n' "$list" | first_tool fex any_build)
     if [ -n "$pick_tool" ]; then
       emu=fex
@@ -788,8 +796,18 @@ game_tool() {
       [ "$backend" != d3dmetal ] || runner_has "$b" "$d3dmetal_arm64_dll" || backend=dxmt
     fi
   fi
-  [ -n "$pick_tool" ] || pick_tool=$1
-  game_options
+}
+
+# Prints aa64 or 8664 for shortcut $1's prefix, read from its ntdll the same way NotProton does.
+# Prints nothing if the prefix doesn't exist yet.
+prefix_arch() {
+  f="$steam/steamapps/compatdata/$1/pfx/drive_c/windows/system32/ntdll.dll"
+  [ -f "$f" ] || return 0
+  pe=$(od -An -tu4 -j60 -N4 "$f" | tr -d ' ')
+  case "$(od -An -tx2 -j$((pe + 4)) -N2 "$f" 2> /dev/null | tr -d ' ')" in
+    aa64) echo aa64 ;;
+    8664 | 014c) echo 8664 ;;
+  esac
 }
 
 # Whether Steam's tool $1 is a NotProton tool that's gone, as when its CrossOver was removed.
@@ -1154,7 +1172,7 @@ apply() {
       [ -z "$area" ] || name="$name ($area)"
     fi
     id=$("$helper" shortcut-id "$exe" "$name")
-    game_tool "$follow_tool"
+    game_tool "$follow_tool" "$(prefix_arch "$id")"
     "$helper" add-shortcut "$config/shortcuts.vdf" "$id" "$name" "$exe" "$(dirname "$exe")" \
       "$launch_options" || { text "Couldn't add {1} to Steam." "$name" >&2; continue; }
     [ -z "$pick_tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$pick_tool" \
@@ -1167,7 +1185,7 @@ apply() {
   printf '%s' "$stale" | while IFS='	' read -r id exe; do
     game "$exe" || continue
     had=$("$helper" tool-of "$steam/config/config.vdf" "$id" 2> /dev/null)
-    game_tool "$follow_tool"
+    game_tool "$follow_tool" "$(prefix_arch "$id")"
     [ -n "$pick_tool" ] && "$helper" set-tool "$steam/config/config.vdf" "$id" "$pick_tool" || continue
     retune "$id"
     if [ -n "$had" ]; then
@@ -1198,7 +1216,7 @@ repair() {
       game "$exe" || continue
       case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     fi
-    game_tool "$follow_tool"
+    game_tool "$follow_tool" "$(prefix_arch "$id")"
     "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$launch_options" \
       || { text "Couldn't reset {1}." "$name" >&2; continue; }
     [ -n "$biz" ] || "$helper" set-overlay "$config/localconfig.vdf" "$id" off

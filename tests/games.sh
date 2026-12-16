@@ -140,6 +140,30 @@ check "the emulator goes in the launch options" sh -c 'case " $1 " in (*" CX_X86
 check "with the overlay option" sh -c 'case " $1 " in (*" NOTPROTON_FEX_OVERLAY=1 "*) ;; (*) exit 1 ;; esac' - "$game_gfx"
 game launcher.exe
 fails_ok "but not for HoYoPlay" sh -c 'case " $1 " in (*" NOTPROTON_FEX_OVERLAY="*) ;; (*) exit 1 ;; esac' - "$game_gfx"
+
+# A shortcut that already has a prefix sticks to its architecture, or NotProton would ask for a rebuild.
+picked_on() { game "$1" && game_tool np-fex "$2" && echo "$pick_tool ${emu:--} $backend"; }
+same "an x86 prefix stays on Rosetta 2" "np-ros - dxmt" "$(picked_on GenshinImpact.exe 8664)"
+same "an ARM64 one stays on CrossArch" "np-fex crossarch dxmt" "$(picked_on GenshinImpact.exe aa64)"
+same "or goes to FEX before macOS 27" "np-fex fex dxmt" "$(NOTHOYO_MACOS=26.4 picked_on GenshinImpact.exe aa64)"
+same "an x86 prefix goes to CrossArch if Rosetta 2 isn't installed" "np-fex crossarch dxmt" \
+  "$(NOTHOYO_ROSETTA=0 picked_on GenshinImpact.exe 8664)"
+
+# The architecture is read from the prefix's ntdll.
+ntdll() {
+  f="$steam/steamapps/compatdata/$1/pfx/drive_c/windows/system32/ntdll.dll"
+  mkdir -p "$(dirname "$f")"
+  printf 'MZ' > "$f"
+  head -c 58 /dev/zero >> "$f"
+  printf '\100\000\000\000PE\000\000'"$2" >> "$f"
+}
+ntdll 3100000001 '\144\252'
+ntdll 3100000002 '\144\206'
+ntdll 3100000003 '\114\001'
+same "an ARM64 prefix" aa64 "$(prefix_arch 3100000001)"
+same "an x86-64 one" 8664 "$(prefix_arch 3100000002)"
+same "a 32-bit x86 one counts as x86" 8664 "$(prefix_arch 3100000003)"
+same "and nothing when there's no prefix" "" "$(prefix_arch 3100000004)"
 # A newer build wins, unless the player's default is another one that qualifies.
 for t2 in np-fex2:fex np-ros2:rosetta; do
   mkdir -p "$d/${t2%%:*}"
