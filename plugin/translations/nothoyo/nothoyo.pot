@@ -189,6 +189,18 @@ msgid "The download doesn't look like a NotHoyo release."
 msgstr ""
 
 #: nothoyo.sh
+msgid "NotHoyo {1} is installed, which is newer than this installer's {2}."
+msgstr ""
+
+#: nothoyo.sh
+msgid "Install {1} anyway?"
+msgstr ""
+
+#: nothoyo.sh
+msgid "Nothing was changed, so NotHoyo {1} is still installed."
+msgstr ""
+
+#: nothoyo.sh
 msgid "Downloading the plugin..."
 msgstr ""
 

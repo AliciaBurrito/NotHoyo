@@ -73,6 +73,17 @@ same "Update runs the installer" "--plugin-only file://$work/rel/download/v9.0.0
   "$(cat "$work/installed" 2> /dev/null)"
 check "and clears the note" test ! -f "$state/available"
 
+# A question already up isn't asked again by a second game closing.
+printf 'v9.0.0\nnotes\n' > "$state/available"
+mkdir "$state/asking" && echo $$ > "$state/asking/pid"
+(NOTHOYO_UPDATE_ANSWER="Skip This Version" nothoyo update ask-now)
+check "one question at a time" test ! -f "$state/skipped"
+echo 999999 > "$state/asking/pid"
+(NOTHOYO_UPDATE_ANSWER="Skip This Version" nothoyo update ask-now)
+check "unless the one asking is gone" test -f "$state/skipped"
+check "and it tidies up after" test ! -e "$state/asking"
+rm "$state/skipped"
+
 # update offer asks on its own, after the game's session has ended.
 printf 'v9.0.0\nnotes\n' > "$state/available"
 (NOTHOYO_UPDATE_ANSWER="Skip This Version" nothoyo update offer)

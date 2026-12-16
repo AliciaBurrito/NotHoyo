@@ -55,4 +55,19 @@ fails_ok "HoYoPlay's box over the last pick" nothoyo dx12 get
 "$helper" set-dx12-choice "$db" on
 check "either way" nothoyo dx12 get
 
+# With China's HoYoPlay listed first, ZZZ still follows the box in its own HoYoPlay.
+zzz="$pfx/drive_c/HoYoPlay/games/ZZZ/ZenlessZoneZero.exe"
+mkdir -p "$(dirname "$zzz")" && touch "$zzz"
+printf 'WINE REGISTRY Version 2\n\n[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\nap_global] 1\n"GameInstallPath"="C:\\\\HoYoPlay\\\\games\\\\ZZZ"\n' > "$pfx/user.reg"
+cn="$steam/steamapps/compatdata/3000000002/pfx"
+python3 "$root/tests/leveldb.py" make "$cn/drive_c/users/me/AppData/Roaming/miHoYo/HYP/1_1/fedata/Local Storage/leveldb" \
+  '{"nap_cn":{"userSelectedDX12":true}}'
+mkdir -p "$cn/drive_c/HoYoPlay"
+vdf="$steam/userdata/1/config/shortcuts.vdf"
+"$helper" remove-shortcut "$vdf" 3000000001
+"$helper" add-shortcut "$vdf" 3000000002 "China" "$cn/drive_c/HoYoPlay/launcher.exe" "$cn/drive_c/HoYoPlay" "%command%"
+"$helper" add-shortcut "$vdf" 3000000001 HoYoPlay "$pfx/drive_c/HoYoPlay/launcher.exe" "$pfx/drive_c/HoYoPlay" "%command%"
+"$helper" set-dx12-choice "$db" off
+fails_ok "ZZZ follows its own HoYoPlay's box" nothoyo dx12 get "$zzz"
+
 finish

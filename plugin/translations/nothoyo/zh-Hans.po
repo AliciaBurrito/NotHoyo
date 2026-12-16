@@ -232,6 +232,18 @@ msgid "The download doesn't look like a NotHoyo release."
 msgstr "下载的文件不像是 NotHoyo 的发布版本。"
 
 #: nothoyo.sh
+msgid "NotHoyo {1} is installed, which is newer than this installer's {2}."
+msgstr "NotHoyo {1} 已安装，比这个安装器的 {2} 更新。"
+
+#: nothoyo.sh
+msgid "Install {1} anyway?"
+msgstr "仍然安装 {1}？"
+
+#: nothoyo.sh
+msgid "Nothing was changed, so NotHoyo {1} is still installed."
+msgstr "没有做任何更改，NotHoyo {1} 仍然已安装。"
+
+#: nothoyo.sh
 msgid "Downloading the plugin..."
 msgstr "正在下载插件…"
 

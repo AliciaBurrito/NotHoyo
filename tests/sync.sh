@@ -128,6 +128,22 @@ cp "$vdf" "$work/after.vdf"
 nothoyo sync apply "$hyp" > /dev/null
 check "a second apply changes nothing" cmp -s "$vdf" "$work/after.vdf"
 
+# China's HoYoPlay beside it is kept in step by either one's sync.
+cnp="$steam/steamapps/compatdata/3000000003/pfx"
+cnh="$cnp/drive_c/Program Files/miHoYo Launcher"
+cn_sr="$cnh/games/Star Rail/StarRail.exe"
+mkdir -p "$(dirname "$cn_sr")" && touch "$cnh/launcher.exe" "$cn_sr"
+printf 'WINE REGISTRY Version 2\n\n[Software\\\\miHoYo\\\\HYP\\\\1_1\\\\hkrpg_cn] 1\n"GameInstallPath"="C:\\\\Program Files\\\\miHoYo Launcher\\\\games\\\\Star Rail"\n' > "$cnp/user.reg"
+"$helper" add-shortcut "$vdf" 3000000003 "China" "$cnh/launcher.exe" "$cnh" "NOTPROTON_NOTHOYO_HOYOPLAY=1 %command%"
+fails_ok "check sees the other HoYoPlay's game" nothoyo sync check "$hyp"
+nothoyo sync apply "$hyp" > /dev/null
+check "and apply adds it" test -n "$(id_of "$cn_sr")"
+check "after which both are in step" nothoyo sync check "$cnh"
+"$helper" remove-shortcut "$vdf" "$(id_of "$cn_sr")"
+"$helper" remove-shortcut "$vdf" 3000000003
+rm -rf "$steam/steamapps/compatdata/3000000003"
+cp "$work/after.vdf" "$vdf"
+
 # ZZZ is ready for DX12 on any backend but DXMT, in ARM64 and Rosetta 2 prefixes alike.
 check "ZZZ is ready for DX12 in ARM64" nothoyo dx12 ready "$zzz"
 "$helper" set-tool "$steam/config/config.vdf" "$(id_of "$zzz")" np-ros

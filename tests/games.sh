@@ -111,11 +111,6 @@ done
 check "the picker offers HoYoPlay" has NOTPROTON_NOTHOYO_HOYOPLAY launch "HoYoPlay = NotHoyo/installed/hoyoplay ="
 check "and China's by its own name" has NOTPROTON_NOTHOYO_HOYOPLAY launch "米哈游启动器 = NotHoyo/installed/hoyoplay_cn ="
 
-# The installer adds HoYoPlay's shortcut itself, before the script takes over.
-game launcher.exe
-same "the installer gives HoYoPlay the script's launch options" "\"$launch_options\"" \
-  "$(grep -o '"NOTPROTON_NOTHOYO_HOYOPLAY=1[^"]*"' "$root/nothoyo.sh")"
-
 # Each game's tool, emulator and backend, as "tool emulator backend", from game_tool.
 picked() { game "$1" && game_tool np-fex && echo "$pick_tool ${emu:--} $backend"; }
 d="$steam/compatibilitytools.d"

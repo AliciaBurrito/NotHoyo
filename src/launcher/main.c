@@ -119,7 +119,7 @@ static BOOL dx12_possible(void) {
 // Starts ZZZ in DX12 unless HoYoPlay's Launch with DX12 was last unticked.
 static int run_zzz(const wchar_t *exe, const wchar_t *args) {
     static wchar_t dx12[CMDLINE_MAX];
-    if (!unix_nothoyo(g_self_dir, "dx12", "get", NULL)) {
+    if (!unix_nothoyo(g_self_dir, "dx12", "get", exe)) {
         log_msg("Launch with DX12 is off, so DX11");
         return run_plain(exe, args);
     }
@@ -215,12 +215,15 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
 // the hook means it was missed and HoYoPlay is closed. Time alone is only a backstop for slow starts.
 #define HOOK_WAIT_MS 30000
 
+// Created by a Start Game hand-off that worked, and held until it exits.
+#define HAND_OFF_EVENT L"Local\\NotHoyoHandOff"
+
 typedef struct {
     const wchar_t *root;
     struct { DWORD pid, seen; BOOL hooked; } hyp[64];
     int nhyp;
     int alive;
-    BOOL unhooked;
+    BOOL unhooked, handed;
 } watch_ctx;
 
 static void check_hook(watch_ctx *w, DWORD pid) {
@@ -240,7 +243,7 @@ static void check_hook(watch_ctx *w, DWORD pid) {
         w->hyp[i].hooked = TRUE;
         log_msg("the hook is in HoYoPlay (%lu), %lu ms after it was first seen", pid,
                 GetTickCount() - w->hyp[i].seen);
-    } else if (proc_has_module(pid, L"HYLauncher.dll") && !proc_has_module(pid, L"nothoyo_hook.dll")) {
+    } else if (proc_has_module(pid, L"HYLauncher.dll")) {
         log_msg("HoYoPlay (%lu) loaded HYLauncher.dll without the hook", pid);
         w->unhooked = TRUE;
     } else if (GetTickCount() - w->hyp[i].seen > HOOK_WAIT_MS) {
@@ -304,13 +307,20 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
                         L"Start Game would launch games unpatched.\n\nUpdate NotProton, then run NotHoyo's "
                         L"installer again.");
         }
+        HANDLE handed = OpenEventW(SYNCHRONIZE, FALSE, HAND_OFF_EVENT);
+        if (handed) {
+            w.handed = TRUE;
+            CloseHandle(handed);
+        }
         BOOL launcher_done = WaitForSingleObject(p, 0) == WAIT_OBJECT_0;
         idle = (w.alive == 0 && launcher_done) ? idle + 1 : 0;
         Sleep(500);
     }
     CloseHandle(p);
     log_msg("HoYoPlay and its games are gone");
-    update("offer");
+    // A game handed to its own shortcut is starting now, and offers the update once it closes.
+    if (w.handed) log_msg("a game was handed off, so it offers any update once it closes");
+    else update("offer");
     return 0;
 }
 
@@ -335,6 +345,8 @@ static int hand_off(const game_info *game, const wchar_t *exe, const wchar_t *ro
         return 0;
     }
     log_msg("handed %ls to its own Steam shortcut", shown);
+    // Lets HoYoPlay's own nothoyo.exe see it, until this one exits.
+    CreateEventW(NULL, TRUE, TRUE, HAND_OFF_EVENT);
     if (root[0]) proc_each(close_visit, (void *)root);
     // Steam's steam.exe only notices its program has gone if it's still running once steam.exe
     // has settled in, so don't leave straight away.

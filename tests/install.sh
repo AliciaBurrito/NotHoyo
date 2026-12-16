@@ -68,6 +68,12 @@ echo 0.0.1 > "$plugins/nothoyo/VERSION"
 check "an update" installer --plugin-only
 check "says which version it came from" grep -qx "NotHoyo has been updated from 0.0.1 to $(cat "$root/VERSION")." "$work/out"
 check "and drops a translation it no longer has" test ! -e "$plugins/translations/nothoyo/xx.lang"
+echo 99.0.0 > "$plugins/nothoyo/VERSION"
+fails_ok "an older release isn't installed without asking" installer --plugin-only
+check "saying so" grep -qx "Nothing was changed, so NotHoyo 99.0.0 is still installed." "$work/out"
+same "and keeping the newer one" 99.0.0 "$(cat "$plugins/nothoyo/VERSION")"
+echo 0.0.1 > "$plugins/nothoyo/VERSION"
+installer --plugin-only
 check "but not another plugin's" test -f "$plugins/translations/other/it.lang"
 same "leaving nothing half done" "nothoyo nothoyo.conf translations" "$(ls "$plugins" | tr '\n' ' ' | sed 's/ $//')"
 

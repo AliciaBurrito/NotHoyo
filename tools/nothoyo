@@ -212,8 +212,6 @@ hyp_store() {
   if [ -z "${1-}" ]; then
     for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
       "$helper" shortcuts "$vdf" 2> /dev/null | while IFS='	' read -r id exe opts; do
-        exe=${exe#\"}
-        exe=${exe%\"}
         [ "${exe##*/}" = launcher.exe ] || continue
         pfx="$steam/steamapps/compatdata/$id/pfx"
         [ -d "$pfx" ] || case "$exe" in (*/pfx/*) pfx="${exe%%/pfx/*}/pfx" ;; (*) continue ;; esac
@@ -233,8 +231,7 @@ zzz_shortcut() {
   want=$(real "$1") || return 1
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
     line=$("$helper" shortcuts "$vdf" 2> /dev/null | while IFS='	' read -r id exe opts; do
-      exe=${exe#\"}
-      [ "$(real "${exe%\"}")" = "$want" ] && { printf '%s\t%s\n' "$id" "$opts"; break; }
+      [ "$(real "$exe")" = "$want" ] && { printf '%s\t%s\n' "$id" "$opts"; break; }
     done)
     [ -n "$line" ] || continue
     zzz_id=${line%%	*}
@@ -273,7 +270,10 @@ dx12_cmd() {
       choice=$(cat "$next" 2> /dev/null)
       rm -f "$next"
       [ -n "$recent" ] && { [ "$choice" != off ]; return; }
-      db=$(hyp_store)
+      # The tick in the HoYoPlay this ZZZ belongs to, as each region's has its own.
+      db=""
+      [ -z "${2-}" ] || ! find_hoyoplay_for "$2" || [ -z "$pfx" ] || db=$(hyp_store "$pfx")
+      [ -n "$db" ] || db=$(hyp_store)
       [ -n "$db" ] && choice=$("$helper" dx12-choice "$db" 2> /dev/null) && { [ "$choice" = on ]; return; }
       [ "$(cat "$file" 2> /dev/null)" != off ] ;;
     dx11)
@@ -300,7 +300,7 @@ dx12_cmd() {
         "$d3dmetal_arm64_dll" && return 0
       [ "$zzz_backend" != dxmt ] ;;
     *)
-      echo "usage: nothoyo dx12 on|off|get|dx11, ready <game exe> or untick <prefix>" >&2
+      echo "usage: nothoyo dx12 on|off|dx11, get [game exe], ready <game exe> or untick <prefix>" >&2
       return 2 ;;
   esac
 }
@@ -563,6 +563,16 @@ update_cmd() {
       [ -n "$tag" ] && newer "$version" "$current" || { rm -f "$state/available"; return 0; }
       [ "$(cat "$state/skipped" 2>/dev/null)" = "$version" ] && return 0
       [ "$(cat "$state/later-until" 2>/dev/null || echo 0)" -gt "$(date +%s)" ] && return 0
+      # One question at a time, however many games close while it's up.
+      if ! mkdir "$state/asking" 2> /dev/null; then
+        holder=$(cat "$state/asking/pid" 2> /dev/null)
+        if [ -n "$holder" ]; then kill -0 "$holder" 2> /dev/null && return 0
+        else [ -n "$(find "$state/asking" -maxdepth 0 -mmin +1 2> /dev/null)" ] || return 0; fi
+        rm -rf "$state/asking"
+        mkdir "$state/asking" 2> /dev/null || return 0
+      fi
+      echo $$ > "$state/asking/pid"
+      trap 'rm -rf "$state/asking"' EXIT
 
       case "$(update_ask "$version" "$current" "$notes")" in
         Update)
@@ -617,8 +627,6 @@ block_log="$HOME/Library/Logs/NotHoyo/nothoyo-block.log"
 # launch_options, with Chinese names and art for China's games. Returns 1 for an exe it doesn't know.
 game() {
   wide="" video_fix="" dlss="" emu="" backend=dxmt china=""
-  set -- "${1#\"}"
-  set -- "${1%\"}"
   case "$1" in (*/*) grep -qs '^cps=hyp_mihoyo' "${1%/*}/config.ini" && china=1 ;; esac
   case "${1##*/}" in
     StarRail.exe)
@@ -806,20 +814,27 @@ lost_tool() {
   [ -z "$had" ] || tool_gone "$had"
 }
 
-# The tool NotHoyo's shortcuts follow: HoYoPlay's, the Steam Play default, or else the newest NotProton
-# tool, Rosetta 2 first. Sets follow_tool, and steam_default when the default is a NotProton tool.
-base_tool() {
+# Sets steam_default to the Steam Play default if it's a NotProton tool that's still there, and
+# default_pick to that, or else the newest NotProton tool, Rosetta 2 first.
+default_tool() {
   d=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null) || d=""
   steam_default=""
   case "$d" in (notproton*) tool_gone "$d" || steam_default=$d ;; esac
-  fallback=$(for dir in "$steam"/compatibilitytools.d/notproton*/; do
+  default_pick=$steam_default
+  [ -z "$default_pick" ] || return 0
+  default_pick=$(for dir in "$steam"/compatibilitytools.d/notproton*/; do
       [ -x "$dir/run" ] || continue
       case "$(cat "$dir/flavor" 2> /dev/null)" in (fex) r=1 ;; (*) r=0 ;; esac
       printf '%s %s %s\n' "$(cat "$dir/build" 2> /dev/null || echo 0)" "$r" "$(basename "$dir")"
     done | sort -k1,1Vr -k2,2n -k3,3 | head -n 1 | cut -d' ' -f3)
+}
+
+# The tool NotHoyo's shortcuts follow when none fits better: HoYoPlay's, or else default_tool's.
+base_tool() {
+  default_tool
   follow_tool=$("$helper" tool-of "$steam/config/config.vdf" "$hoyo_id" 2> /dev/null) || follow_tool=""
   [ -n "$follow_tool" ] && ! tool_gone "$follow_tool" && return 0
-  follow_tool=${steam_default:-$fallback}
+  follow_tool=$default_pick
 }
 
 # Why HoYoPlay's shortcut wasn't found: a shortcuts file that can't be read, or no shortcut.
@@ -871,23 +886,32 @@ real() {
   printf '%s/%s\n' "${d%/}" "${1##*/}"
 }
 
-# Where HoYoPlay installed each game, from its own registry in its prefix, as Mac paths. C: is
-# the prefix's drive_c. Any other drive goes through Wine's dosdevices links.
-registry_dirs() {
-  [ -n "$pfx" ] && [ -f "$pfx/user.reg" ] || return 0
-  awk '
-    /^\[/ { hyp = ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_[0-9]+\\\\[^]]+\]/); next }
-    hyp && /^"GameInstallPath"="/ {
-      v = $0; sub(/^"GameInstallPath"="/, "", v); sub(/"$/, "", v); gsub(/\\\\|\//, "/", v)
+# Mac paths from value $2 in prefix $1's HoYoPlay registry: its own key, or with games, each game's.
+# C: is the prefix's drive_c. Any other drive goes through Wine's dosdevices links.
+hyp_paths() {
+  [ -f "$1/user.reg" ] || return 0
+  awk -v value="$2" -v games="${3-}" '
+    /^\[/ {
+      hyp = games ? ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_[0-9]+\\\\[^]]+\]/) \
+                  : ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_[0-9]+\]/)
+      next
+    }
+    hyp && index($0, "\"" value "\"=\"") == 1 {
+      v = substr($0, length(value) + 5); sub(/"$/, "", v); gsub(/\\\\|\//, "/", v)
       if (v ~ /^[A-Za-z]:/) print tolower(substr(v, 1, 1)) "\t" substr(v, 3)
     }
-  ' "$pfx/user.reg" | while IFS='	' read -r drive rest; do
+  ' "$1/user.reg" | while IFS='	' read -r drive rest; do
     if [ "$drive" = c ]; then
-      printf '%s\n' "$pfx/drive_c$rest"
+      printf '%s\n' "$1/drive_c$rest"
     else
-      d=$(cd "$pfx/dosdevices/$drive:" 2> /dev/null && pwd -P) && printf '%s\n' "${d%/}$rest"
+      d=$(cd "$1/dosdevices/$drive:" 2> /dev/null && pwd -P) && printf '%s\n' "${d%/}$rest"
     fi
   done
+}
+
+# Where HoYoPlay installed each game.
+registry_dirs() {
+  [ -z "$pfx" ] || hyp_paths "$pfx" GameInstallPath games
 }
 
 # Whether HoYoPlay's registry is there to say which games it has.
@@ -1065,8 +1089,7 @@ art() {
   [ "${NOTHOYO_NO_ART-}" = 1 ] && return 0
   grid="$config/grid" tmp=$(mktemp -d)
   mkdir -p "$grid"
-  if curl -fsSL "$cover" -o "$tmp/c" && curl -fsSL "$hero" -o "$tmp/h" \
-     && curl -fsSL "$logo" -o "$tmp/l" \
+  if fetch "$cover" -o "$tmp/c" && fetch "$hero" -o "$tmp/h" && fetch "$logo" -o "$tmp/l" \
      && sips -s format png "$tmp/c" --out "$tmp/c.png" > /dev/null \
      && sips -s format png "$tmp/h" --out "$tmp/h.png" > /dev/null \
      && sips -s format png "$tmp/l" --out "$tmp/l.png" > /dev/null; then
@@ -1074,7 +1097,7 @@ art() {
     cp "$tmp/h.png" "$grid/${1}_hero.png"
     cp "$tmp/l.png" "$grid/${1}_logo.png"
     if [ -n "$wide" ]; then
-      curl -fsSL "$wide" -o "$tmp/w" \
+      fetch "$wide" -o "$tmp/w" \
         && sips -s format png -z 430 920 "$tmp/w" --out "$tmp/w.png" > /dev/null
     else
       sips --resampleHeight 430 "$tmp/h.png" --out "$tmp/w.png" > /dev/null \
@@ -1085,6 +1108,9 @@ art() {
   fi
   rm -rf "$tmp"
 }
+
+# Steam stays closed while artwork downloads, so a slow server only costs a minute.
+fetch() { curl -fsSL --connect-timeout 10 --max-time 60 "$@"; }
 
 # Runs one change to Steam's shortcuts at a time, so two syncs that wake as Steam quits can't
 # both add the same game. A lock left by a sync that was killed is cleared.
@@ -1122,10 +1148,9 @@ retune() {
 # launch options, tab-separated.
 pick_cmd() {
   game "$1" || return 1
-  d=$("$helper" default-tool "$steam/config/config.vdf" 2> /dev/null) || d=""
-  steam_default=""
-  case "$d" in (notproton*) tool_gone "$d" || steam_default=$d ;; esac
-  game_tool ""
+  default_tool
+  game_tool "$default_pick"
+  [ -n "$pick_tool" ] || return 1
   printf '%s\t%s\t%s\n' "$pick_tool" "$emu" "$launch_options"
 }
 
@@ -1146,6 +1171,8 @@ apply() {
   done
 
   regions=$(installed | grep -c '/BH3\.exe$')
+  # Artwork comes after every shortcut is written, as a Steam restarting meanwhile only reads them once.
+  todo=$(mktemp)
   printf '%s' "$missing" | while IFS= read -r exe; do
     game "$exe" || continue
     if [ "$biz" = bh3 ] && [ "$regions" -gt 1 ]; then
@@ -1158,7 +1185,7 @@ apply() {
       "$launch_options" || { text "Couldn't add {1} to Steam." "$name" >&2; continue; }
     [ -z "$pick_tool" ] || "$helper" set-tool "$steam/config/config.vdf" "$id" "$pick_tool" \
       || text "Couldn't set {1} to use {2}. Pick it under Properties > Compatibility in Steam." "$name" "$pick_tool"
-    art "$id"
+    printf '%s\t%s\n' "$id" "$exe" >> "$todo"
     text "{1} has been successfully added to your Steam Library, with NotHoyo enabled." "$name"
   done
 
@@ -1179,6 +1206,10 @@ apply() {
   plan && remember_added
   remember_prefixes
 
+  while IFS='	' read -r id exe; do
+    game "$exe" && art "$id"
+  done < "$todo"
+  rm -f "$todo"
   if [ ! -f "$config/grid/${hoyo_id}p.png" ] && game "$hoyo_exe"; then
     art "$hoyo_id"
   fi
@@ -1226,26 +1257,49 @@ stop_hoyoplay() {
   while kill -0 $pids 2> /dev/null && [ "$i" -lt 30 ]; do i=$((i + 1)); sleep 1; done
 }
 
+# Runs a command for HoYoPlay folder $1 and then for NotHoyo's other HoYoPlays, as each Steam quit is
+# the one chance to change their shortcuts too. Fails if it failed for any of them.
+each_hoyoplay() {
+  first=$(cd "$1" 2> /dev/null && pwd -P) || return 1
+  shift
+  find_hoyoplay "$first" || return 1
+  "$@" || each_failed=1
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    "$helper" shortcuts "$vdf" 2> /dev/null
+  done | awk -F '\t' '$2 ~ /\/launcher\.exe$/ && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_HOYOPLAY=1 / { print $2 }' | {
+    while IFS= read -r exe; do
+      d=$(cd "$(dirname "$exe")" 2> /dev/null && pwd -P) || continue
+      [ "$d" != "$first" ] || continue
+      find_hoyoplay "$d" && { "$@" < /dev/null || each_failed=1; }
+    done
+    [ -z "$each_failed" ]
+  }
+}
+
+# Whether HoYoPlay's games and their shortcuts are in step.
+in_step() {
+  mark_installed
+  plan || return 0
+  [ -z "$gone$missing$stale" ]
+}
+
 sync_cmd() {
+  each_failed=""
   case "$1" in
     apply)
       steam_running && { text "Steam is open, so nothing was changed." >&2; return 1; }
       find_hoyoplay "$2" || { no_hoyoplay; return 1; }
-      locked apply ;;
+      each_hoyoplay "$2" locked apply ;;
     repair)
       steam_running && { text "Steam is open, so nothing was changed." >&2; return 1; }
       find_hoyoplay "$2" || { no_hoyoplay; return 1; }
       locked repair ;;
     check)
       find_hoyoplay "$2" || return 1
-      mark_installed
-      plan || return 0
-      [ -z "$gone$missing$stale" ] ;;
+      each_hoyoplay "$2" in_step ;;
     later)
       find_hoyoplay "$2" || return 0
-      mark_installed
-      plan || return 0
-      [ -n "$gone$missing$stale" ] || return 0
+      each_hoyoplay "$2" in_step && return 0
       kill -0 "$(cat "$lock" 2> /dev/null)" 2> /dev/null && return 0
       sync_detach when-closed "$2" ;;
     when-closed)
@@ -1255,7 +1309,7 @@ sync_cmd() {
       # again, so change them the moment this one is gone, even if it's restarting.
       steam_pid=$(pgrep -x steam_osx | head -n 1)
       while [ -n "$steam_pid" ] && kill -0 "$steam_pid" 2> /dev/null; do sleep 0.5; done
-      find_hoyoplay "$2" && locked apply
+      each_hoyoplay "$2" locked apply
       rm -f "$lock" ;;
     now | add | dx12)
       find_hoyoplay_for "$2" || return 1
@@ -1277,7 +1331,7 @@ sync_cmd() {
         fi
         sleep 1
       done
-      find_hoyoplay "$2" && locked apply
+      each_hoyoplay "$2" locked apply
       if [ "$4" = dx12 ] && ! locked dx12_switch "$3"; then
         game "$3"
         dialog caution "{1} couldn't be switched to D3DMetal, so it'll start in DX11." "$name" \
@@ -1388,9 +1442,10 @@ case "$cmd" in
   dialog) dialog "$@" ;;
   dx12) dx12_cmd "$@" ;;
   pick) pick_cmd "$1" ;;
+  hoyoplay-dir) hyp_paths "$1" InstallPath | head -n 1 ;;
   logs) logs_cmd ;;
   prefixes) prefixes_cmd ;;
   *)
-    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|pick|logs|prefixes ..." >&2
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|pick|hoyoplay-dir|logs|prefixes ..." >&2
     exit 2 ;;
 esac

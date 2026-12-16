@@ -169,6 +169,11 @@ trap 'rm -rf "$tmp"' EXIT
 
 [ "$(uname)" = Darwin ] || die "NotHoyo is for macOS only."
 
+# Whether the prefix with Steam id $1 holds China's HoYoPlay, by its registry.
+is_cn() {
+  grep -q '^\[Software\\\\miHoYo\\\\HYP\\\\1_' "$steam/steamapps/compatdata/$1/pfx/user.reg" 2> /dev/null
+}
+
 # Which HoYoPlays NotHoyo set up in Steam, cn and global, one per line.
 hoyoplays() {
   hp="$plugins/nothoyo/nothoyo-steam"
@@ -178,8 +183,7 @@ hoyoplays() {
     "$hp" shortcuts "$vdf" 2> /dev/null | awk -F '\t' \
       '$2 ~ /\/launcher\.exe$/ && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_HOYOPLAY=1 / { print $1 }'
   done | while read -r id; do
-    if grep -q '^\[Software\\\\miHoYo\\\\HYP\\\\1_' "$steam/steamapps/compatdata/$id/pfx/user.reg" 2> /dev/null
-    then echo cn; else echo global; fi
+    if is_cn "$id"; then echo cn; else echo global; fi
   done | sort -u
 }
 
@@ -388,6 +392,14 @@ fi
 had=0
 [ ! -f "$plugins/nothoyo.conf" ] || had=1
 was=$(cat "$plugins/nothoyo/VERSION" 2> /dev/null || true)
+release=$(cat "$files/plugins/nothoyo/VERSION" 2> /dev/null || true)
+# An older release, such as one from an old zip, is only installed if the player agrees.
+if [ -n "$was" ] && [ -n "$release" ] && [ "$was" != "$release" ] \
+   && [ "$(printf '%s\n%s\n' "$was" "$release" | sort -V | tail -n 1)" = "$was" ]; then
+  say ""
+  say "NotHoyo {1} is installed, which is newer than this installer's {2}." "$was" "$release"
+  ask_no "Install {1} anyway?" "$release" || stop "Nothing was changed, so NotHoyo {1} is still installed." "$was"
+fi
 
 # Built beside the old plugin and swapped in when complete. The conf goes last, so NotProton
 # never sees it without its files.
@@ -468,7 +480,7 @@ config="$steam/userdata/$user/config"
 for_region() {
   [ -f "$steam/steamapps/compatdata/$1/pfx/user.reg" ] || return 0
   case "$region" in
-    cn) grep -q '^\[Software\\\\miHoYo\\\\HYP\\\\1_' "$steam/steamapps/compatdata/$1/pfx/user.reg" ;;
+    cn) is_cn "$1" ;;
     global) grep -q '^\[Software\\\\Cognosphere\\\\HYP\\\\1_' "$steam/steamapps/compatdata/$1/pfx/user.reg" ;;
   esac
 }
@@ -494,7 +506,7 @@ if [ -z "$hoyo_id" ] && [ -z "$region" ]; then
 fi
 # One found without a region asked for may be China's, which then gets its own name and setup.
 if [ -n "$hoyo_id" ] && [ -z "$region" ] \
-   && grep -q '^\[Software\\\\miHoYo\\\\HYP\\\\1_' "$steam/steamapps/compatdata/$hoyo_id/pfx/user.reg" 2> /dev/null; then
+   && is_cn "$hoyo_id"; then
   region=cn
   name="米哈游启动器"
 fi
@@ -529,34 +541,16 @@ For the global HoYoPlay, run this again with --global."
   fi
 fi
 
-# The NotProton tool to use, picked the way the games' are, CrossArch first. Failing that, the Steam
-# Play default if it's one, or else the newest by CrossOver build, Rosetta 2 first.
+# The NotProton tool to use, picked the way the games' are, CrossArch first.
 tools="$steam/compatibilitytools.d"
 tab=$(printf '\t')
-hoyo_opts="NOTPROTON_NOTHOYO_HOYOPLAY=1 CX_GRAPHICS_BACKEND=dxmt WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%"
-emu=""
-picked=$(sh "$plugins/nothoyo/nothoyo" pick launcher.exe 2>/dev/null || true)
+picked=$(sh "$nothoyo" pick launcher.exe 2>/dev/null || true)
 tool=${picked%%"$tab"*}
-if [ -n "$tool" ] && [ -x "$tools/$tool/run" ]; then
-  picked=${picked#*"$tab"}
-  emu=${picked%%"$tab"*}
-  hoyo_opts=${picked#*"$tab"}
-else
-  tool=$("$helper" default-tool "$steam/config/config.vdf" 2>/dev/null || true)
-  case "$tool" in
-    notproton*) [ -x "$tools/$tool/run" ] || tool="" ;;
-    *) tool="" ;;
-  esac
-fi
-if [ -z "$tool" ]; then
-  tool=$(for dir in "$tools"/notproton*/; do
-      [ -x "$dir/run" ] || continue
-      case "$(cat "$dir/flavor" 2>/dev/null)" in (fex) r=1 ;; (*) r=0 ;; esac
-      printf '%s %s %s\n' "$(cat "$dir/build" 2>/dev/null || echo 0)" "$r" "$(basename "$dir")"
-    done | sort -k1,1Vr -k2,2n -k3,3 | head -n 1 | cut -d' ' -f3)
-  [ -n "$tool" ] && [ -x "$tools/$tool/run" ] || die "NotProton's Steam Play tool couldn't be found.
+[ -n "$tool" ] && [ -x "$tools/$tool/run" ] || die "NotProton's Steam Play tool couldn't be found.
 Open NotProton once, then run this installer again."
-fi
+picked=${picked#*"$tab"}
+emu=${picked%%"$tab"*}
+hoyo_opts=${picked#*"$tab"}
 
 compatdata="$steam/steamapps/compatdata"
 exe="$compatdata/APPID/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
@@ -570,19 +564,7 @@ exe="$prefix/pfx/drive_c/Program Files/HoYoPlay/launcher.exe"
 # as Z: is the Mac's /), or next to the version folder holding HYP.exe.
 find_launcher() {
   [ -f "$exe" ] && return 0
-  dir=$(awk '
-    /^\[/ { hyp = ($0 ~ /^\[Software\\\\(Cognosphere|miHoYo)\\\\HYP\\\\1_[0-9]+\]/); next }
-    hyp && /^"InstallPath"="/ {
-      v = $0; sub(/^"InstallPath"="/, "", v); sub(/"$/, "", v); gsub(/\\\\|\//, "/", v)
-      if (v ~ /^[A-Za-z]:/) { print tolower(substr(v, 1, 1)) "\t" substr(v, 3); exit }
-    }
-  ' "$prefix/pfx/user.reg" 2>/dev/null | while IFS='	' read -r drive rest; do
-    if [ "$drive" = c ]; then
-      printf '%s\n' "$prefix/pfx/drive_c$rest"
-    else
-      d=$(cd "$prefix/pfx/dosdevices/$drive:" 2>/dev/null && pwd -P) && printf '%s\n' "${d%/}$rest"
-    fi
-  done)
+  dir=$(sh "$nothoyo" hoyoplay-dir "$prefix/pfx" 2>/dev/null || true)
   if [ -n "$dir" ] && [ -f "$dir/launcher.exe" ]; then
     exe="$dir/launcher.exe"
     return 0
@@ -658,18 +640,9 @@ Afterwards the installer will close and {1} will be added to Steam." "$name"
   say "{1} is installed." "$name"
 fi
 
-# The folders of NotHoyo's other HoYoPlay, of the other region, which are kept in step too.
-others() {
-  "$helper" shortcuts "$config/shortcuts.vdf" 2> /dev/null | awk -F '\t' -v me="$exe" '
-    { gsub(/"/, "", $2) }
-    $2 ~ /\/launcher\.exe$/ && $2 != me && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_HOYOPLAY=1 / { print $2 }' \
-    | while IFS= read -r o; do [ ! -f "$o" ] || dirname "$o"; done
-}
-
-# Nothing to add, remove, move or reset, so Steam can stay open.
+# Nothing to add, remove, move or reset, for this HoYoPlay or the other region's, so Steam can stay open.
 if [ "$have_hoyoplay" = 1 ] && [ "$exe" = "$shortcut_exe" ] && [ "$repair" = 0 ] \
-   && sh "$nothoyo" sync check "$(dirname "$exe")" \
-   && others | { while IFS= read -r d; do sh "$nothoyo" sync check "$d" || exit 1; done; }; then
+   && sh "$nothoyo" sync check "$(dirname "$exe")"; then
   say ""
   say "Your games are already in Steam, so nothing needs changing."
   exit 0
@@ -705,7 +678,6 @@ elif [ "$exe" != "$shortcut_exe" ]; then
     && "$helper" set-shortcut "$config/shortcuts.vdf" "$appid" StartDir "\"$(dirname "$exe")\"" \
     && say "Your {1} shortcut now points to {2}." "$name" "$(dirname "$exe")"
 fi
-others > "$tmp/others"
 # One repair resets every NotHoyo shortcut, the other HoYoPlays' ones included.
 if [ "$repair" = 1 ]; then
   sh "$nothoyo" sync repair "$(dirname "$exe")" || say "Couldn't reset the shortcuts."
@@ -715,9 +687,6 @@ fi
 # One shortcut per installed game, each with its own prefix while its files stay in HoYoPlay's,
 # and HoYoPlay's artwork. NotHoyo keeps them in step from then on, for each HoYoPlay.
 sh "$nothoyo" sync apply "$(dirname "$exe")" || say "Couldn't add the games to Steam."
-while IFS= read -r d; do
-  sh "$nothoyo" sync apply "$d" || say "Couldn't add the games to Steam."
-done < "$tmp/others"
 gapped=0
 # Opens a new Steam, since right after it quits, macOS can still hand the request to the old one.
 [ "$was_running" = 0 ] || open -n -a Steam
