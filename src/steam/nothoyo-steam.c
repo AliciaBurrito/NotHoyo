@@ -51,6 +51,7 @@ static int write_file(const char *path, const void *data, size_t len) {
 }
 
 static void put(buf_t *b, const void *data, size_t n) {
+    if (!n) return;
     if (b->len + n > b->cap) {
         b->cap = (b->len + n) * 2;
         b->p = realloc(b->p, b->cap);
