@@ -159,4 +159,16 @@ nothoyo prelaunch "$zzz/ZenlessZoneZero.exe" > /dev/null
 check "a game with XXMI Mods off gets nothing" test ! -e "$xxmi/ZZMI"
 check "Petit Planet has no XXMI" sh -c 'sh "$1" xxmi update /x/PetitPlanet.exe 2> /dev/null; test $? = 2' - "$work/bin/nothoyo"
 
+echo "== setting up from the installer"
+mkdir -p "$work/zzmi"
+printf '[Loader]\r\ntarget = ZenlessZoneZero.exe\r\n' > "$work/zzmi/d3dx.ini"
+publish leotorrez/ZZMI-Package ZZMI-PACKAGE 2.1.0 "$work/zzmi"
+touch "$work/BH3.exe"
+out=$(nothoyo xxmi setup "$zzz/ZenlessZoneZero.exe" "$gi/GenshinImpact.exe" "$gi/YuanShen.exe")
+check "it sets up a game whose row is still off" test -f "$xxmi/ZZMI/d3d11.dll"
+same "and says which games are ready, once per importer" "XXMI Mods is ready for Zenless Zone Zero.
+XXMI Mods is ready for Genshin Impact." "$out"
+fails_ok "a game with no release to download fails" nothoyo xxmi setup "$work/BH3.exe" > "$work/out"
+check "and says so" grep -q "Couldn't download XXMI for" "$work/out"
+
 finish

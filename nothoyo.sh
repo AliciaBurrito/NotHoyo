@@ -26,6 +26,7 @@ reinstall=0
 repair=0
 logs=0
 prefixes=0
+xxmi=0
 mods=0
 region=""
 uninstall=0
@@ -195,6 +196,17 @@ hoyoplays() {
   done | sort -u
 }
 
+# NotHoyo's games that XXMI Mods works with, one exe per line.
+xxmi_games() {
+  hp="$plugins/nothoyo/nothoyo-steam"
+  [ -x "$hp" ] || return 0
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    [ -f "$vdf" ] || continue
+    "$hp" shortcuts "$vdf" 2> /dev/null | awk -F '\t' \
+      '$2 ~ /\/(GenshinImpact|YuanShen|ZenlessZoneZero|BH3)\.exe$/ && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_[A-Z0-9]+=1 / { print $2 }'
+  done | sort -u
+}
+
 # Shows a menu of what --help lists. The first time, that's only once NotHoyo and a HoYoPlay are
 # set up, and otherwise it fails. It also fails with nobody to ask. Tests answer it with
 # NOTHOYO_MENU_ANSWER, one number per menu.
@@ -221,6 +233,8 @@ menu() {
   case "$have" in *cn*) actions="$actions reinstall_cn" ;; esac
   case "$have" in *global*) ;; *) actions="$actions global" ;; esac
   case "$have" in *cn*) ;; *) actions="$actions cn" ;; esac
+  xxmi_exes=$(xxmi_games)
+  [ -z "$xxmi_exes" ] || actions="$actions xxmi"
   [ ! -d "$support/NotHoyo/XXMI" ] || actions="$actions mods"
   [ -z "$have" ] || actions="$actions repair"
   actions="$actions prefixes logs uninstall quit"
@@ -252,6 +266,12 @@ What would you like to do?" "HoYoPlay" ;;
       reinstall_cn) label=$(say "Reinstall {1}" "米哈游启动器") ;;
       cn) label=$(say "Install HoYoPlay for mainland China (米哈游启动器)") ;;
       global) label=$(say "Install the global HoYoPlay") ;;
+      xxmi)
+        if [ -d "$support/NotHoyo/XXMI/.nothoyo" ]; then
+          label=$(say "Update XXMI Mods")
+        else
+          label=$(say "Set up XXMI Mods")
+        fi ;;
       mods) label=$(say "Open the XXMI Mods folder") ;;
       repair) label=$(say "Repair NotHoyo's Steam shortcuts") ;;
       prefixes) label=$(say "Manage NotHoyo's prefixes") ;;
@@ -288,6 +308,7 @@ What would you like to do?" "HoYoPlay" ;;
     reinstall_cn) reinstall=1; region=cn ;;
     cn) region=cn; picked=1 ;;
     global) region=global; picked=1 ;;
+    xxmi) xxmi=1 ;;
     mods) mods=1 ;;
     repair) repair=1 ;;
     prefixes) prefixes=1 ;;
@@ -441,6 +462,22 @@ HoYoPlay's prefix, unless you picked another folder for them."
 # Does what the options or the menu asked for. It runs in a subshell, so wherever it stops, the
 # menu can come back. It isn't indented, as the messages in it run over several lines.
 job() {
+if [ "$xxmi" = 1 ]; then
+  # One exe per line, and the paths have spaces.
+  old_ifs=$IFS
+  IFS='
+'
+  set -f
+  # shellcheck disable=SC2086
+  sh "$plugins/nothoyo/nothoyo" xxmi setup $xxmi_exes || exit 1
+  set +f
+  IFS=$old_ifs
+  say ""
+  say "To use them, turn on XXMI Mods in each game's NotProton options in Steam, with DXMT as
+the graphics backend. Put your mods in the Mods folder, which you can open from this menu."
+  exit 0
+fi
+
 if [ "$mods" = 1 ]; then
   sh "$plugins/nothoyo/nothoyo" xxmi open || exit
   exit 0
@@ -959,5 +996,5 @@ while :; do
   files=""
   [ ! -d "$tmp/words" ] || files="$tmp/words"
   gapped=$(cat "$tmp/gapped")
-  back=1 options=0 reinstall=0 repair=0 prefixes=0 mods=0 logs=0 uninstall=0 picked=0 region=$asked_region
+  back=1 options=0 reinstall=0 repair=0 prefixes=0 xxmi=0 mods=0 logs=0 uninstall=0 picked=0 region=$asked_region
 done

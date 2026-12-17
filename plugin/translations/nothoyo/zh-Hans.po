@@ -952,3 +952,27 @@ msgstr "不带模组启动"
 #: tools/nothoyo
 msgid "Start with Mods"
 msgstr "带模组启动"
+
+#: nothoyo.sh
+msgid "Update XXMI Mods"
+msgstr "更新 XXMI 模组"
+
+#: nothoyo.sh
+msgid "Set up XXMI Mods"
+msgstr "设置 XXMI 模组"
+
+#: nothoyo.sh
+msgid ""
+"To use them, turn on XXMI Mods in each game's NotProton options in Steam, with DXMT as\n"
+"the graphics backend. Put your mods in the Mods folder, which you can open from this menu."
+msgstr ""
+"要使用模组，请在 Steam 中每个游戏的 NotProton 选项里开启 XXMI 模组，\n"
+"并将图形后端设为 DXMT。模组放在 Mods 文件夹里，可以从这个菜单打开。"
+
+#: tools/nothoyo
+msgid "XXMI Mods is ready for {1}."
+msgstr "{1} 的 XXMI 模组已准备就绪。"
+
+#: tools/nothoyo
+msgid "Couldn't download XXMI for {1}. Check your connection, then try again."
+msgstr "无法为 {1} 下载 XXMI。请检查网络连接后重试。"

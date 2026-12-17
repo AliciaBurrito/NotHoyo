@@ -804,7 +804,7 @@ xxmi_signed() (
 # Downloads $1's latest $2 zip into $4 unless it's still version $5. The zip has to be signed
 # with key $3, and the new version gets printed.
 xxmi_fetch() {
-  info=$(xxmi_release "$1" "$2") || { echo "nothoyo: couldn't read $1's latest release" >&2; return 1; }
+  info=$(xxmi_release "$1" "$2") || { echo "nothoyo: couldn't read $1's latest release from $xxmi_api" >&2; return 1; }
   version=$(printf '%s\n' "$info" | sed -n 1p)
   [ "$version" != "${5-}" ] || return 0
   curl -fsSL --max-time 300 "$(printf '%s\n' "$info" | sed -n 3p)" -o "$4.zip" \
@@ -967,9 +967,28 @@ xxmi_postexit() {
   xxmi_download "$1"
 }
 
+xxmi_setup() {
+  status=0 done_imps=" "
+  mkdir -p "$(dirname "$xxmi_log")"
+  for exe in "$@"; do
+    xxmi_importer "$exe" || continue
+    case "$done_imps" in *" $imp "*) continue ;; esac
+    done_imps="$done_imps$imp "
+    name=$(game "$exe" && echo "$name")
+    if xxmi_update "$exe" >> "$xxmi_log" 2>&1; then
+      echo "$(text "XXMI Mods is ready for {1}." "$name")"
+    else
+      echo "$(text "Couldn't download XXMI for {1}. Check your connection, then try again." "$name")"
+      status=1
+    fi
+  done
+  return $status
+}
+
 xxmi_cmd() {
   case "${1-}" in
     update) xxmi_update "${2-}" ;;
+    setup) shift; xxmi_setup "$@" ;;
     open)
       if [ -n "${2-}" ]; then
         xxmi_importer "$2" || { echo "nothoyo: no XXMI for ${2##*/}" >&2; return 2; }
@@ -978,7 +997,7 @@ xxmi_cmd() {
         mkdir -p "$xxmi_dir" && open "$xxmi_dir"
       fi ;;
     *)
-      echo "usage: nothoyo xxmi update <game exe> or open [game exe]" >&2
+      echo "usage: nothoyo xxmi setup <game exe ...>, update <game exe> or open [game exe]" >&2
       return 2 ;;
   esac
 }

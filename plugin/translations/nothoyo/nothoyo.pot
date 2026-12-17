@@ -77,6 +77,14 @@ msgid "Install the global HoYoPlay"
 msgstr ""
 
 #: nothoyo.sh
+msgid "Update XXMI Mods"
+msgstr ""
+
+#: nothoyo.sh
+msgid "Set up XXMI Mods"
+msgstr ""
+
+#: nothoyo.sh
 msgid "Open the XXMI Mods folder"
 msgstr ""
 
@@ -222,6 +230,12 @@ msgstr ""
 
 #: nothoyo.sh
 msgid "Choose a prefix to remove [0]:"
+msgstr ""
+
+#: nothoyo.sh
+msgid ""
+"To use them, turn on XXMI Mods in each game's NotProton options in Steam, with DXMT as\n"
+"the graphics backend. Put your mods in the Mods folder, which you can open from this menu."
 msgstr ""
 
 #: nothoyo.sh
@@ -624,6 +638,14 @@ msgstr ""
 msgid ""
 "To delete one, use the Prefixes page in NotProton. Deleting HoYoPlay's also\n"
 "deletes the games installed inside it."
+msgstr ""
+
+#: tools/nothoyo
+msgid "XXMI Mods is ready for {1}."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Couldn't download XXMI for {1}. Check your connection, then try again."
 msgstr ""
 
 #: tools/nothoyo

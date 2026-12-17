@@ -169,6 +169,17 @@ same "a Return pressed early doesn't answer the menu" 2 "$(menus)"
 check "so nothing gets updated" sh -c '! grep -q "has been reinstalled" "$1"' - "$work/out"
 installer --prefixes
 check "but not after an option" sh -c '! grep -q "What would you like to do" "$1"' - "$work/out"
+# With a game XXMI works with, the menu offers to set it up. There's no release to find here.
+mkdir -p "$hyp/games/Genshin Impact game"
+touch "$hyp/games/Genshin Impact game/GenshinImpact.exe"
+"$root/build/nothoyo-steam" add-shortcut "$config/shortcuts.vdf" 3000000003 "Genshin Impact" \
+  "$hyp/games/Genshin Impact game/GenshinImpact.exe" "$hyp" "NOTPROTON_NOTHOYO_GENSHIN=1 %command%"
+menu 9
+check "with Genshin, the menu offers XXMI Mods" grep -q "^  4  Set up XXMI Mods" "$work/out"
+NOTHOYO_XXMI_API="file://$work/no-releases" menu 4
+check "and says when the download fails" grep -q "Couldn't download XXMI for Genshin Impact" "$work/out"
+check "having looked only in the test's folder" grep -q "file://$work/no-releases" "$home/Library/Logs/NotHoyo/nothoyo-xxmi.log"
+cp "$work/shortcuts-before.vdf" "$config/shortcuts.vdf"
 
 check "--prefixes" installer --prefixes
 check "--logs" installer --logs
