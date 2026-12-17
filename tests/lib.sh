@@ -12,7 +12,7 @@ fails=0
 steam_id_base=76561197960265728
 # In English whatever this Mac's language, as the tests look for English messages.
 export NOTHOYO_LANGUAGES=en
-# Stand-ins so no test can find, quit or open the real Steam, or touch the clipboard. A test's own go in front.
+# Stand-ins so no test can find, quit or open the real Steam, or touch the clipboard. A test can put its own earlier on PATH.
 mkdir -p "$work/guard"
 printf '#!/bin/sh\nexit 1\n' > "$work/guard/pgrep"
 printf '#!/bin/sh\n' > "$work/guard/osascript"

@@ -1999,7 +1999,7 @@ repair_button() {
 
 # --- about --------------------------------------------------------------------------------
 # What's installed for a shortcut, for the About button. Each line is a name and a version with a
-# tab between, and a - starts a new group. A missing one says so, so the list keeps its shape.
+# tab between, and a - starts a new group. Anything missing still gets a line, so the list keeps its shape.
 
 about_line() {
   printf '%s\t%s\n' "$1" "${2:-$(text "Not Installed")}"

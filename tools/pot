@@ -55,7 +55,7 @@ for my $file ('nothoyo.sh', 'Install-NotHoyo.command', 'tools/nothoyo') {
         my ($msg, $rest) = (sh_string($1), $2);
         add($msg, $file) if defined $msg;
         next unless $rest =~ /\s--\s(.*)/;
-        # Quoted or bare, up to where the output is sent.
+        # Quoted or bare, up to any redirect.
         (my $buttons = $1) =~ s/\s*[>|;&].*//;
         for my $button ($buttons =~ /($str|[^\s"'\\]+)/g) {
             my $b = sh_string($button);

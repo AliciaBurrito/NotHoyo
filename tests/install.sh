@@ -60,7 +60,7 @@ check "and waits to be closed" grep -q "Press Return to finish" "$work/out"
 # An update keeps the patch it has, so it doesn't download it again.
 echo stale > "$plugins/nothoyo/stale-file"
 echo stale > "$plugins/translations/nothoyo/xx.lang"
-# As an install from before the version was noted.
+# Like an install from before the version was saved.
 rm "$plugins/nothoyo/patch/version"
 mkdir -p "$plugins/translations/other" && echo other > "$plugins/translations/other/it.lang"
 HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \

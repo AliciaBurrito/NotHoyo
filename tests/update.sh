@@ -78,7 +78,7 @@ printf 'v9.0.0\nnotes\n' > "$state/available"
 (NOTHOYO_UPDATE_ANSWER="Skip This Version" nothoyo update offer)
 check "offer asks" wait_for test -f "$state/skipped"
 
-# The Check for Updates button looks right away, even after a skip or a Later.
+# The Check for Updates button checks right away, even after a skip or a Later.
 release v9.0.0
 rm -f "$work/installed" "$state/available" "$state/later-until"
 echo 9.0.0 > "$state/skipped"
@@ -96,7 +96,7 @@ check "a check that can't reach GitHub fails" test $? -ne 0
 fails_ok "a button NotHoyo doesn't have" sh -c 'NOTPROTON_TARGET=/x/StarRail.exe sh "$1" button 1 NOTPROTON_NOTHOYO_TOOLS 7' - "$work/bin/nothoyo"
 fails_ok "or a button without a program" nothoyo button 1 NOTPROTON_NOTHOYO_TOOLS 1
 
-# About shows what's installed. The stand-in notes the alert's title and rows, or the plain
+# About shows what's installed. The stand-in saves the alert's title and rows, or the plain
 # dialog's text, and answers with $work/pick (copy, ok, or nothing as if AppKit failed).
 hyp="$work/hyp"
 mkdir -p "$hyp/1.9.0.1" "$hyp/1.20.1.392" "$hyp/games/zzz" "$hyp/games/sr" "$work/about"

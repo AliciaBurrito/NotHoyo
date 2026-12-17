@@ -656,7 +656,7 @@ Check your internet connection, then run this installer again."; }
     (cd "$new/patch" && shasum -a 256 jadeite.exe launcher_payload.dll game_payload.dll > files-sha256) \
       || { rm -rf "$new"; die "The plugin download isn't the expected file, so nothing was changed."; }
   fi
-  # A kept copy is the pinned release too, so this also catches installs from before it was noted.
+  # A kept copy is the pinned release too, so this also covers installs from before the version was saved.
   printf '%s\n' "$patch_version" > "$new/patch/version"
 fi
 # Moving the old one aside first means its files are only missing for as long as the two
