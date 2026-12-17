@@ -1952,7 +1952,8 @@ reinstall_button() {
     return 1
   fi
   dialog note "Reinstall {1}? Your installed games won't be affected. The setup window can take a minute or two to appear." \
-    "$name" -- Cancel Reinstall > /dev/null || return 0
+    "$name" -- Cancel Reinstall > /dev/null
+  [ $? = 12 ] || return 0
   picked=$(pick_cmd launcher.exe) || { dialog caution "NotProton's Steam Play tool couldn't be found." > /dev/null; return 1; }
   tool=${picked%%"$tab"*}
   emu=${picked#*"$tab"}
@@ -1990,7 +1991,8 @@ repair_button() {
       dir=$(dirname "$hoyo_exe") ;;
   esac
   dialog note "Steam will restart to reset {1}'s shortcut to NotHoyo's defaults. Any changes you made to its options will be undone." \
-    "$name" -- Cancel "Restart Steam" > /dev/null || return 0
+    "$name" -- Cancel "Restart Steam" > /dev/null
+  [ $? = 12 ] || return 0
   sync_cmd repair-now "$dir" "$1"
 }
 
