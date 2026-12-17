@@ -38,6 +38,10 @@ description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，
 label       = XXMI 模組
 description = 啟用 XXMI 模組支援。
 
+[NOTPROTON_NOTHOYO_GENSHIN_XXMI_MODS]
+label       = 模組資料夾
+description = 開啟存放 XXMI 模組的資料夾。
+
 [NOTPROTON_NOTHOYO_ZENLESS]
 label       = 啟用 NotHoyo
 
@@ -49,6 +53,10 @@ description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，
 label       = XXMI 模組
 description = 啟用 XXMI 模組支援。
 
+[NOTPROTON_NOTHOYO_ZENLESS_XXMI_MODS]
+label       = 模組資料夾
+description = 開啟存放 XXMI 模組的資料夾。
+
 [NOTPROTON_NOTHOYO_HONKAI3]
 label       = 啟用 NotHoyo
 
@@ -59,6 +67,10 @@ description = 修正播放時只顯示黑畫面的影片。
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI]
 label       = XXMI 模組
 description = 啟用 XXMI 模組支援。
+
+[NOTPROTON_NOTHOYO_HONKAI3_XXMI_MODS]
+label       = 模組資料夾
+description = 開啟存放 XXMI 模組的資料夾。
 
 [NOTPROTON_NOTHOYO_PETITPLANET]
 label       = 啟用 NotHoyo
