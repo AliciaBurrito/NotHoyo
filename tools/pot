@@ -50,7 +50,8 @@ for my $file ('nothoyo.sh', 'Install-NotHoyo.command', 'tools/nothoyo') {
         add($msg, $file) if defined $msg;
     }
     # dialog <kind> <message> [value ...] -- [button ...]
-    while ($src =~ /\bdialog\s+(?:stop|caution|note)\s+($str)([^\n]*)/g) {
+    # A line ending in a backslash goes on to the next one.
+    while ($src =~ /\bdialog\s+"?(?:stop|caution|note|done)"?\s+($str)((?:[^\n]*\\\n)*[^\n]*)/g) {
         my ($msg, $rest) = (sh_string($1), $2);
         add($msg, $file) if defined $msg;
         next unless $rest =~ /\s--\s(.*)/;

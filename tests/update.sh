@@ -22,17 +22,6 @@ export NOTHOYO_RELEASES_API="file://$work/rel/latest.json"
 # Its installer notes how it was run.
 printf 'echo "$* $NOTHOYO_ZIP" > "%s"\n' "$work/installed" > "$work/rel/download/v9.0.0/nothoyo.sh"
 
-# The check runs in the background, so give it a moment.
-wait_for() {
-  i=0
-  while [ "$i" -lt 50 ]; do
-    "$@" && return 0
-    sleep 0.2
-    i=$((i + 1))
-  done
-  return 1
-}
-
 release v9.0.0
 nothoyo update check
 check "a newer release is noted" wait_for test -f "$state/available"
@@ -88,5 +77,23 @@ rm "$state/skipped"
 printf 'v9.0.0\nnotes\n' > "$state/available"
 (NOTHOYO_UPDATE_ANSWER="Skip This Version" nothoyo update offer)
 check "offer asks" wait_for test -f "$state/skipped"
+
+# The Check for Updates button looks right away, even after a skip or a Later.
+release v9.0.0
+rm -f "$work/installed" "$state/available" "$state/later-until"
+echo 9.0.0 > "$state/skipped"
+touch "$state/last-check"
+(NOTHOYO_UPDATE_ANSWER=Update NOTPROTON_TARGET=/x/StarRail.exe nothoyo button 1 NOTPROTON_NOTHOYO_TOOLS 1)
+check "Check for Updates offers a skipped version" test -f "$work/installed"
+check "and forgets the skip" test ! -f "$state/skipped"
+release v1.0.0
+rm -f "$work/installed"
+check "with nothing newer, it just says so" \
+  sh -c 'NOTPROTON_TARGET=/x/StarRail.exe sh "$1" button 1 NOTPROTON_NOTHOYO_TOOLS 1' - "$work/bin/nothoyo"
+check "and installs nothing" test ! -f "$work/installed"
+(NOTHOYO_RELEASES_API="file://$work/rel/missing.json" nothoyo update now)
+check "a check that can't reach GitHub fails" test $? -ne 0
+fails_ok "a button NotHoyo doesn't have" sh -c 'NOTPROTON_TARGET=/x/StarRail.exe sh "$1" button 1 NOTPROTON_NOTHOYO_TOOLS 7' - "$work/bin/nothoyo"
+fails_ok "or a button without a program" nothoyo button 1 NOTPROTON_NOTHOYO_TOOLS 1
 
 finish

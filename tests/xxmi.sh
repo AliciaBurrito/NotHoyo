@@ -159,16 +159,26 @@ nothoyo prelaunch "$zzz/ZenlessZoneZero.exe" > /dev/null
 check "a game with XXMI Mods off gets nothing" test ! -e "$xxmi/ZZMI"
 check "Petit Planet has no XXMI" sh -c 'sh "$1" xxmi update /x/PetitPlanet.exe 2> /dev/null; test $? = 2' - "$work/bin/nothoyo"
 
-echo "== setting up from the installer"
-mkdir -p "$work/zzmi"
+echo "== downloading ahead"
+mkdir -p "$work/zzmi" "$work/himi"
 printf '[Loader]\r\ntarget = ZenlessZoneZero.exe\r\n' > "$work/zzmi/d3dx.ini"
 publish leotorrez/ZZMI-Package ZZMI-PACKAGE 2.1.0 "$work/zzmi"
 touch "$work/BH3.exe"
-out=$(nothoyo xxmi setup "$zzz/ZenlessZoneZero.exe" "$gi/GenshinImpact.exe" "$gi/YuanShen.exe")
-check "it sets up a game whose row is still off" test -f "$xxmi/ZZMI/d3d11.dll"
-same "and says which games are ready, once per importer" "XXMI Mods is ready for Zenless Zone Zero.
-XXMI Mods is ready for Genshin Impact." "$out"
-fails_ok "a game with no release to download fails" nothoyo xxmi setup "$work/BH3.exe" > "$work/out"
-check "and says so" grep -q "Couldn't download XXMI for" "$work/out"
+check "it never fails, even for a game with no release" nothoyo xxmi get "$work/BH3.exe" "$zzz/ZenlessZoneZero.exe" /x/PetitPlanet.exe
+check "a game whose row is still off gets its files" test -f "$xxmi/ZZMI/d3d11.dll"
+check "a game with no release has none" test ! -e "$xxmi/.nothoyo/HIMI"
+
+echo "== trying again"
+try_again() { NOTPROTON_TARGET="$work/BH3.exe" nothoyo button 1 NOTPROTON_NOTHOYO_HONKAI3_XXMI_DOWNLOAD 0; }
+fails_ok "Try Again fails while there's still no release" try_again
+mkdir "$xxmi/.nothoyo/HIMI.lock"
+printf '[Loader]\r\ntarget = BH3.exe\r\n' > "$work/himi/d3dx.ini"
+publish leotorrez/HIMI-Package HIMI-PACKAGE 1.0.0 "$work/himi"
+check "it doesn't start a second download" try_again
+check "while one is still going" test ! -e "$xxmi/.nothoyo/HIMI"
+rmdir "$xxmi/.nothoyo/HIMI.lock"
+check "then it downloads XXMI" try_again
+check "which hides its row" test -f "$xxmi/.nothoyo/HIMI"
+check "and leaves no lock behind" test ! -e "$xxmi/.nothoyo/HIMI.lock"
 
 finish

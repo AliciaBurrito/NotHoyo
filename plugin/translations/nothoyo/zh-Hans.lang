@@ -38,6 +38,11 @@ description = 通过增大游戏连接服务器超时时间的内存数值，防
 label       = XXMI 模组
 description = 启用 XXMI 模组支持。
 
+[NOTPROTON_NOTHOYO_GENSHIN_XXMI_DOWNLOAD]
+label       = GIMI 下载
+description = GIMI 未能下载，暂时无法开启它的模组。
+button      = 重试
+
 [NOTPROTON_NOTHOYO_GENSHIN_XXMI_MODS]
 label       = 模组文件夹
 description = 打开存放 XXMI 模组的文件夹。
@@ -53,6 +58,11 @@ description = 通过增大游戏连接服务器超时时间的内存数值，防
 label       = XXMI 模组
 description = 启用 XXMI 模组支持。
 
+[NOTPROTON_NOTHOYO_ZENLESS_XXMI_DOWNLOAD]
+label       = XXMI 下载
+description = XXMI 未能下载，暂时无法开启它的模组。
+button      = 重试
+
 [NOTPROTON_NOTHOYO_ZENLESS_XXMI_MODS]
 label       = 模组文件夹
 description = 打开存放 XXMI 模组的文件夹。
@@ -67,6 +77,11 @@ description = 修复播放时黑屏的视频。
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI]
 label       = XXMI 模组
 description = 启用 XXMI 模组支持。
+
+[NOTPROTON_NOTHOYO_HONKAI3_XXMI_DOWNLOAD]
+label       = XXMI 下载
+description = XXMI 未能下载，暂时无法开启它的模组。
+button      = 重试
 
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI_MODS]
 label       = 模组文件夹
@@ -86,3 +101,16 @@ description = 修复播放时黑屏的视频。
 [NOTPROTON_NOTHOYO_NO_UPDATES]
 label       = 隐藏更新通知
 description = 从此快捷方式开始游戏时，NotHoyo 不再询问新版本。如需更新，请重新运行安装程序。
+
+[NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS]
+label       = 维护
+description = 修复 NotHoyo 的 Steam 快捷方式、检查 NotHoyo 更新，或重新安装 HoYoPlay。
+button      = 修复快捷方式
+button      = 检查更新
+button      = 重新安装启动器
+
+[NOTPROTON_NOTHOYO_TOOLS]
+label       = 维护
+description = 修复 NotHoyo 的 Steam 快捷方式，或检查 NotHoyo 更新。
+button      = 修复快捷方式
+button      = 检查更新

@@ -38,6 +38,11 @@ description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，
 label       = XXMI 模組
 description = 啟用 XXMI 模組支援。
 
+[NOTPROTON_NOTHOYO_GENSHIN_XXMI_DOWNLOAD]
+label       = GIMI 下載
+description = GIMI 無法下載，暫時無法開啟它的模組。
+button      = 重試
+
 [NOTPROTON_NOTHOYO_GENSHIN_XXMI_MODS]
 label       = 模組資料夾
 description = 開啟存放 XXMI 模組的資料夾。
@@ -53,6 +58,11 @@ description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，
 label       = XXMI 模組
 description = 啟用 XXMI 模組支援。
 
+[NOTPROTON_NOTHOYO_ZENLESS_XXMI_DOWNLOAD]
+label       = XXMI 下載
+description = XXMI 無法下載，暫時無法開啟它的模組。
+button      = 重試
+
 [NOTPROTON_NOTHOYO_ZENLESS_XXMI_MODS]
 label       = 模組資料夾
 description = 開啟存放 XXMI 模組的資料夾。
@@ -67,6 +77,11 @@ description = 修正播放時只顯示黑畫面的影片。
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI]
 label       = XXMI 模組
 description = 啟用 XXMI 模組支援。
+
+[NOTPROTON_NOTHOYO_HONKAI3_XXMI_DOWNLOAD]
+label       = XXMI 下載
+description = XXMI 無法下載，暫時無法開啟它的模組。
+button      = 重試
 
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI_MODS]
 label       = 模組資料夾
@@ -86,3 +101,16 @@ description = 修正播放時只顯示黑畫面的影片。
 [NOTPROTON_NOTHOYO_NO_UPDATES]
 label       = 隱藏更新通知
 description = 從此捷徑開始遊戲時，NotHoyo 不再詢問是否有新版本。如需更新，請重新執行安裝程式。
+
+[NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS]
+label       = 維護
+description = 修復 NotHoyo 的 Steam 捷徑、檢查 NotHoyo 更新，或重新安裝 HoYoPlay。
+button      = 修復捷徑
+button      = 檢查更新
+button      = 重新安裝啟動器
+
+[NOTPROTON_NOTHOYO_TOOLS]
+label       = 維護
+description = 修復 NotHoyo 的 Steam 捷徑，或檢查 NotHoyo 更新。
+button      = 修復捷徑
+button      = 檢查更新

@@ -29,6 +29,7 @@ detach() {
     PATH=/usr/bin:/bin:/usr/sbin:/sbin \
     NOTHOYO_RELEASES="${NOTHOYO_RELEASES-}" NOTHOYO_RELEASES_API="${NOTHOYO_RELEASES_API-}" \
     NOTHOYO_UPDATE_STATE="${NOTHOYO_UPDATE_STATE-}" NOTHOYO_UPDATE_ANSWER="${NOTHOYO_UPDATE_ANSWER-}" \
+    NOTHOYO_XXMI_API="${NOTHOYO_XXMI_API-}" \
     /usr/bin/perl -MPOSIX -e 'setsid; chdir "/"; POSIX::close($_) for 3..255; exec @ARGV' \
     /bin/sh "$0" "$@" < /dev/null >> "$out" 2>&1 &
 }
@@ -683,6 +684,23 @@ update_cmd() {
         printf '%s\n' "$info" > "$state/available"
       ) < /dev/null > /dev/null 2>&1 8>&- 9>&- &
       ;;
+    now)
+      # The player asked from a button, so a skipped version or a Later is offered again.
+      info=$(latest)
+      tag=$(printf '%s\n' "$info" | head -n 1)
+      if [ -z "$tag" ]; then
+        dialog caution "NotHoyo couldn't check for updates. Check your connection, then try again." > /dev/null
+        return 1
+      fi
+      touch "$state/last-check"
+      if ! newer "${tag#v}" "$current"; then
+        rm -f "$state/available"
+        dialog "done" "NotHoyo {1} is the latest version." "$current" > /dev/null
+        return 0
+      fi
+      printf '%s\n' "$info" > "$state/available"
+      rm -f "$state/skipped" "$state/later-until"
+      update_cmd ask-now ;;
     offer)
       # The question waits on its own, so the game's session can end meanwhile.
       [ -f "$state/available" ] && detach /dev/null update ask-now
@@ -731,7 +749,7 @@ update_cmd() {
       esac
       ;;
     *)
-      echo "usage: nothoyo update check|offer" >&2
+      echo "usage: nothoyo update check|now|offer" >&2
       return 2 ;;
   esac
 }
@@ -967,28 +985,39 @@ xxmi_postexit() {
   xxmi_download "$1"
 }
 
-xxmi_setup() {
-  status=0 done_imps=" "
-  mkdir -p "$(dirname "$xxmi_log")"
+# Starts downloading XXMI for each game that has none yet, without waiting.
+xxmi_get() {
   for exe in "$@"; do
     xxmi_importer "$exe" || continue
-    case "$done_imps" in *" $imp "*) continue ;; esac
-    done_imps="$done_imps$imp "
-    name=$(game "$exe" && echo "$name")
-    if xxmi_update "$exe" >> "$xxmi_log" 2>&1; then
-      echo "$(text "XXMI Mods is ready for {1}." "$name")"
-    else
-      echo "$(text "Couldn't download XXMI for {1}. Check your connection, then try again." "$name")"
-      status=1
-    fi
+    [ -f "$xxmi_state/$imp" ] || [ -d "$xxmi_state/$imp.lock" ] || xxmi_download "$exe"
   done
-  return $status
+  # A failed download leaves a Try Again button on the game's page, so callers never see a failure.
+  return 0
+}
+
+# The Try Again button, for when XXMI couldn't be downloaded with the game.
+xxmi_button() {
+  xxmi_importer "$1" || return 2
+  name=$(game "$1" && echo "$name")
+  if [ -d "$xxmi_state/$imp.lock" ]; then
+    dialog note "NotHoyo is still downloading XXMI for {1}." "$name" > /dev/null
+    return 0
+  fi
+  mkdir -p "$(dirname "$xxmi_log")"
+  # The download runs in a subshell, so its lock is gone before the dialog shows.
+  if (xxmi_update "$1") >> "$xxmi_log" 2>&1; then
+    dialog "done" "XXMI Mods is ready for {1}." "$name" > /dev/null
+  else
+    dialog caution "Couldn't download XXMI for {1}. Check your connection, then try again." "$name" > /dev/null
+    return 1
+  fi
+  return 0
 }
 
 xxmi_cmd() {
   case "${1-}" in
     update) xxmi_update "${2-}" ;;
-    setup) shift; xxmi_setup "$@" ;;
+    get) shift; xxmi_get "$@" ;;
     open)
       if [ -n "${2-}" ]; then
         xxmi_importer "$2" || { echo "nothoyo: no XXMI for ${2##*/}" >&2; return 2; }
@@ -997,7 +1026,7 @@ xxmi_cmd() {
         mkdir -p "$xxmi_dir" && open "$xxmi_dir"
       fi ;;
     *)
-      echo "usage: nothoyo xxmi setup <game exe ...>, update <game exe> or open [game exe]" >&2
+      echo "usage: nothoyo xxmi get <game exe ...>, update <game exe> or open [game exe]" >&2
       return 2 ;;
   esac
 }
@@ -1605,6 +1634,7 @@ apply() {
 
   while IFS='	' read -r id exe; do
     game "$exe" && art "$id"
+    xxmi_get "$exe"
   done < "$todo"
   rm -f "$todo"
   if [ ! -f "$config/grid/${hoyo_id}p.png" ] && game "$hoyo_exe"; then
@@ -1727,6 +1757,7 @@ restart_steam() {
     sleep 1
   done
   sync_note "Steam quit after ${i}s"
+  [ "$3" != repair ] || { find_hoyoplay "$1" && locked repair; }
   each_hoyoplay "$1" locked apply
   sync_note "shortcuts written (status $?)"
   if [ "$3" = dx12 ] && ! locked dx12_switch "$2"; then
@@ -1736,7 +1767,7 @@ restart_steam() {
   fi
   rm -f "$lock"
   # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
-  if [ "$3" = add ] || ! open_game "$2"; then
+  if [ "$3" = add ] || [ -z "$2" ] || ! open_game "$2"; then
     open -n -a Steam || sync_note "Steam didn't open (status $?)"
   fi
 }
@@ -1763,15 +1794,18 @@ sync_cmd() {
     when-closed)
       echo "$(date '+%F %T') waiting for Steam to quit"
       outlive_steam apply_when_closed "$2" ;;
+    repair-now)
+      find_hoyoplay "$2" || { no_hoyoplay; return 1; }
+      sync_detach restart "$(dirname "$hoyo_exe")" "" repair ;;
     now | add | dx12)
       find_hoyoplay_for "$2" || return 1
       forget_added "$2"
       sync_detach restart "$(dirname "$hoyo_exe")" "$2" "$1" ;;
     restart)
-      echo "$(date '+%F %T') restarting Steam for ${3##*/}"
+      echo "$(date '+%F %T') restarting Steam for ${3:-$4}"
       outlive_steam restart_steam "$2" "$3" "$4" && echo "$(date '+%F %T') started Steam" ;;
     *)
-      echo "usage: nothoyo sync apply|check|later|repair <HoYoPlay folder>, or now|add|dx12 <game exe>" >&2
+      echo "usage: nothoyo sync apply|check|later|repair|repair-now <HoYoPlay folder>, or now|add|dx12 <game exe>" >&2
       return 2 ;;
   esac
 }
@@ -1860,6 +1894,122 @@ postexit() {
 }
 
 
+# --- hoyoplay -----------------------------------------------------------------------------
+# Installs HoYoPlay into a prefix, for the installer and the Reinstall HoYoPlay button.
+
+hoyoplay_setup_url="${NOTHOYO_HOYOPLAY_SETUP:-https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default}"
+# China's has no always-latest link that works outside China. When HoYoPlay moves past 1.20, the
+# download button on launcher.mihoyo.com has the new one.
+hoyoplay_setup_cn_url="${NOTHOYO_HOYOPLAY_SETUP_CN:-https://hyp-webstatic.mihoyo.com/hyp-client/miHoYoLauncher_1.20.exe}"
+
+hoyoplay_cmd() {
+  case "${1-}" in
+    download)
+      url=$hoyoplay_setup_url
+      [ "$2" != cn ] || url=$hoyoplay_setup_cn_url
+      curl -fsSL --retry 2 --connect-timeout 30 "$url" -o "$3" ;;
+    setup)
+      # HoYoPlay opens by itself once installed, and writes its log. Stopping the run once it's up
+      # closes it. An earlier install's log doesn't count.
+      prefix=$2 run=$3 emu=$4 setup_exe=$5
+      dir=$(dirname "$setup_exe")
+      : > "$dir/started"
+      mkdir -p "$prefix"
+      (
+        cd "$dir" || exit 1
+        # Some terminals set this, and Wine passes it on. China's setup then can't find its own 7z.exe.
+        exec env -u NoDefaultCurrentDirectoryInExePath STEAM_COMPAT_DATA_PATH="$prefix" \
+          STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam/Steam.AppBundle/Steam/Contents/MacOS" \
+          STEAM_COMPAT_INSTALL_PATH="$dir" STEAM_COMPAT_APP_ID=0 ${emu:+CX_X86_EMULATOR="$emu"} \
+          "$run" waitforexitandrun "$setup_exe" > /dev/null 2>&1
+      ) &
+      setup=$!
+      while kill -0 "$setup" 2> /dev/null; do
+        if [ -n "$(find "$prefix"/pfx/drive_c/users/*/AppData/Roaming/*/HYP/1_*/logs \
+                     -name launcher.log -newer "$dir/started" 2> /dev/null)" ]; then
+          sleep 3
+          kill "$setup" 2> /dev/null
+          break
+        fi
+        sleep 1
+      done
+      wait "$setup" 2> /dev/null
+      return 0 ;;
+    *)
+      echo "usage: nothoyo hoyoplay download <global|cn> <file>, or setup <prefix> <run> <emulator> <setup exe>" >&2
+      return 2 ;;
+  esac
+}
+
+reinstall_button() {
+  game "$1"
+  prefix=${NOTPROTON_COMPATDATA-}
+  if ps -axo command= | grep -F "waitforexitandrun $1" | grep -vq grep; then
+    dialog caution "Quit {1} first, then try again." "$name" > /dev/null
+    return 1
+  fi
+  dialog note "Reinstall {1}? Its setup can take a minute or two to open, and your games stay where they are." \
+    "$name" -- Cancel Reinstall > /dev/null || return 0
+  picked=$(pick_cmd launcher.exe) || { dialog caution "NotProton's Steam Play tool couldn't be found." > /dev/null; return 1; }
+  tool=${picked%%"$tab"*}
+  emu=${picked#*"$tab"}
+  emu=${emu%%"$tab"*}
+  region=global
+  grep -q '^\[Software\\\\miHoYo\\\\HYP\\\\1_' "$prefix/pfx/user.reg" 2> /dev/null && region=cn
+  work=$(mktemp -d)
+  if ! hoyoplay_cmd download "$region" "$work/HoYoPlaySetup.exe"; then
+    rm -rf "$work"
+    dialog caution "Couldn't download {1}. Check your connection, then try again." "$name" > /dev/null
+    return 1
+  fi
+  hoyoplay_cmd setup "$prefix" "$steam/compatibilitytools.d/$tool/run" "$emu" "$work/HoYoPlaySetup.exe"
+  rm -rf "$work"
+  if [ -f "$1" ]; then
+    dialog "done" "{1} has been reinstalled." "$name" > /dev/null
+  elif [ -f "$(hyp_paths "$prefix/pfx" InstallPath | head -n 1)/launcher.exe" ]; then
+    dialog caution "{1} was installed in a different folder. Run NotHoyo's installer once so its shortcut points there." "$name" > /dev/null
+  else
+    dialog caution "{1} didn't finish installing. Try again, or run NotHoyo's installer." "$name" > /dev/null
+    return 1
+  fi
+  return 0
+}
+
+repair_button() {
+  case "$1" in
+    */launcher.exe) dir=$(dirname "$1") ;;
+    *)
+      if ! find_hoyoplay_for "$1"; then
+        dialog caution "NotHoyo couldn't find this game in HoYoPlay, so nothing was changed." > /dev/null
+        return 1
+      fi
+      dir=$(dirname "$hoyo_exe") ;;
+  esac
+  dialog note "Steam will restart to repair NotHoyo's shortcuts. Options you changed on them go back to NotHoyo's defaults, and games you removed from Steam come back." \
+    -- Cancel "Restart Steam" > /dev/null || return 0
+  sync_cmd repair-now "$dir"
+}
+
+
+# --- buttons ------------------------------------------------------------------------------
+# Runs NotHoyo's buttons on a game's NotProton page. NotProton passes the app id, the row and the
+# button's number, and sets NOTPROTON_TARGET to the shortcut's program.
+
+button_cmd() {
+  exe=${NOTPROTON_TARGET-}
+  [ -n "$exe" ] || { echo "nothoyo: app ${1-} has no program to work with" >&2; return 1; }
+  case "${2-}:${3-}" in
+    *_TOOLS:0) repair_button "$exe" ;;
+    *_TOOLS:1) update_cmd now ;;
+    NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS:2) reinstall_button "$exe" ;;
+    *_XXMI_DOWNLOAD:0) xxmi_button "$exe" ;;
+    *)
+      echo "nothoyo: no button ${3-} on ${2-}" >&2
+      return 2 ;;
+  esac
+}
+
+
 cmd=$1
 [ $# -gt 0 ] && shift
 case "$cmd" in
@@ -1877,7 +2027,9 @@ case "$cmd" in
   logs) logs_cmd ;;
   prefixes) prefixes_cmd "$@" ;;
   xxmi) xxmi_cmd "$@" ;;
+  hoyoplay) hoyoplay_cmd "$@" ;;
+  button) button_cmd "$@" ;;
   *)
-    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|pick|hoyoplay-dir|logs|prefixes|xxmi ..." >&2
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|pick|hoyoplay-dir|logs|prefixes|xxmi|hoyoplay|button ..." >&2
     exit 2 ;;
 esac

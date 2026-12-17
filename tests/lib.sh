@@ -21,6 +21,8 @@ chmod +x "$work/guard/pgrep" "$work/guard/osascript" "$work/guard/open"
 export PATH="$work/guard:$PATH"
 # The real Trash is off limits too, so this fails unless a test gives its own stand-in.
 export NOTHOYO_TRASH=/usr/bin/false
+# XXMI downloads go to a folder that isn't there, so a game added to Steam never reaches GitHub.
+export NOTHOYO_XXMI_API="file://$work/no-xxmi"
 
 # check <what it checks> <command ...>: passes when the command succeeds.
 check() {
@@ -31,6 +33,17 @@ check() {
     echo "FAIL: $what"
     fails=$((fails + 1))
   fi
+}
+
+# wait_for <command ...>: gives something running in the background up to ten seconds to pass.
+wait_for() {
+  i=0
+  while [ "$i" -lt 50 ]; do
+    "$@" && return 0
+    sleep 0.2
+    i=$((i + 1))
+  done
+  return 1
 }
 
 # same <what it checks> <expected> <got>

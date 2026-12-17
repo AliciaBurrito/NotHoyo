@@ -107,6 +107,10 @@ sr_opts="$sr_opts NOTPROTON_FEX_OVERLAY=1 D3DM_ENABLE_METALFX=1 DXMT_ENABLE_NVEX
 hyp_opts="NOTPROTON_NOTHOYO_HOYOPLAY=1 $on_crossarch $every_launch"
 same "Star Rail's launch options" "$sr_opts" "$(opts_of "$sr")"
 check "ZZZ, from drive D:, is added" test -n "$(id_of "$zzz")"
+# The test's stand-in for GitHub has no releases, so the download that starts only gets as far as the log.
+xxmi_log="$HOME/Library/Logs/NotHoyo/nothoyo-xxmi.log"
+check "and starts downloading its XXMI" wait_for grep -q "$work/no-xxmi" "$xxmi_log"
+check "but nothing for Star Rail" sh -c '! grep -q Star "$1"' - "$xxmi_log"
 same "HI3 isn't, as HoYoPlay doesn't list it" "" "$(id_of "$hyp/games/BH3 Game/BH3.exe")"
 same "Star Rail goes to the FEX tool, for CrossArch" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$sr")")"
 same "and so does ZZZ, as its build has D3DMetal for ARM64" np-fex "$("$helper" tool-of "$steam/config/config.vdf" "$(id_of "$zzz")")"
@@ -172,6 +176,13 @@ nothoyo sync repair "$hyp" > /dev/null
 check "repair resets Star Rail" sh -c 'case "$1" in (*MINE*) exit 1 ;; (NOTPROTON_NOTHOYO_STARRAIL=1*) exit 0 ;; esac; exit 1' - "$(opts_of "$sr")"
 same "and leaves ZZZ, with NotHoyo off" "MINE=1 %command%" "$(opts_of "$zzz")"
 same "and resets HoYoPlay" "$hyp_opts" "$(opts_of "$hyp/launcher.exe")"
+
+# The Repair Shortcuts button does the same once Steam has quit, then opens Steam again.
+"$helper" set-shortcut "$vdf" "$(id_of "$sr")" LaunchOptions "NOTPROTON_NOTHOYO_STARRAIL=1 MINE=1 %command%"
+check "Repair Shortcuts" nothoyo sync repair-now "$hyp"
+check "resets Star Rail once Steam is closed" wait_for sh -c '! sh "$1" shortcuts "$2" | grep -q MINE' - "$helper" "$vdf"
+check "then opens Steam" wait_for sh -c 'grep -A9 "restarting Steam for repair" "$1" | grep -q "started Steam"' \
+  - "$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 # A shortcut's overlay checkbox, keyed by its appid as a signed number. Unset means on.
 overlay_of() { grep -A2 "\"$(($1 - 4294967296))\"" "$config/localconfig.vdf" | tail -1 | tr -cd 0-9; }
 same "with HoYoPlay's overlay off" 0 "$(overlay_of 3000000001)"

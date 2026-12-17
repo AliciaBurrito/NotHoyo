@@ -77,14 +77,6 @@ msgid "Install the global HoYoPlay"
 msgstr ""
 
 #: nothoyo.sh
-msgid "Update XXMI Mods"
-msgstr ""
-
-#: nothoyo.sh
-msgid "Set up XXMI Mods"
-msgstr ""
-
-#: nothoyo.sh
 msgid "Open the XXMI Mods folder"
 msgstr ""
 
@@ -230,12 +222,6 @@ msgstr ""
 
 #: nothoyo.sh
 msgid "Choose a prefix to remove [0]:"
-msgstr ""
-
-#: nothoyo.sh
-msgid ""
-"To use them, turn on XXMI Mods in each game's NotProton options in Steam, with DXMT as\n"
-"the graphics backend. Put your mods in the Mods folder, which you can open from this menu."
 msgstr ""
 
 #: nothoyo.sh
@@ -410,7 +396,7 @@ msgstr ""
 msgid "NotHoyo has been updated from {1} to {2}."
 msgstr ""
 
-#: nothoyo.sh
+#: nothoyo.sh tools/nothoyo
 msgid "NotHoyo has been updated to {1}."
 msgstr ""
 
@@ -641,14 +627,6 @@ msgid ""
 msgstr ""
 
 #: tools/nothoyo
-msgid "XXMI Mods is ready for {1}."
-msgstr ""
-
-#: tools/nothoyo
-msgid "Couldn't download XXMI for {1}. Check your connection, then try again."
-msgstr ""
-
-#: tools/nothoyo
 msgid "Steam's shortcuts file in {1} can't be read, so nothing was changed."
 msgstr ""
 
@@ -708,6 +686,14 @@ msgid "Update"
 msgstr ""
 
 #: tools/nothoyo
+msgid "NotHoyo couldn't check for updates. Check your connection, then try again."
+msgstr ""
+
+#: tools/nothoyo
+msgid "NotHoyo {1} is the latest version."
+msgstr ""
+
+#: tools/nothoyo
 msgid "NotHoyo couldn't update, so it's still {1}. Try again later, or run the installer again."
 msgstr ""
 
@@ -740,11 +726,63 @@ msgid "Start with Mods"
 msgstr ""
 
 #: tools/nothoyo
+msgid "NotHoyo is still downloading XXMI for {1}."
+msgstr ""
+
+#: tools/nothoyo
+msgid "XXMI Mods is ready for {1}."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Couldn't download XXMI for {1}. Check your connection, then try again."
+msgstr ""
+
+#: tools/nothoyo
 msgid "Steam didn't close, so nothing was changed."
 msgstr ""
 
 #: tools/nothoyo
 msgid "{1} couldn't be switched to D3DMetal, so it'll start in DX11."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Quit {1} first, then try again."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Reinstall {1}? Its setup can take a minute or two to open, and your games stay where they are."
+msgstr ""
+
+#: tools/nothoyo
+msgid "NotProton's Steam Play tool couldn't be found."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Couldn't download {1}. Check your connection, then try again."
+msgstr ""
+
+#: tools/nothoyo
+msgid "{1} has been reinstalled."
+msgstr ""
+
+#: tools/nothoyo
+msgid "{1} was installed in a different folder. Run NotHoyo's installer once so its shortcut points there."
+msgstr ""
+
+#: tools/nothoyo
+msgid "{1} didn't finish installing. Try again, or run NotHoyo's installer."
+msgstr ""
+
+#: tools/nothoyo
+msgid "NotHoyo couldn't find this game in HoYoPlay, so nothing was changed."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Steam will restart to repair NotHoyo's shortcuts. Options you changed on them go back to NotHoyo's defaults, and games you removed from Steam come back."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Restart Steam"
 msgstr ""
 
 #: tools/nothoyo

@@ -953,22 +953,6 @@ msgstr "不带模组启动"
 msgid "Start with Mods"
 msgstr "带模组启动"
 
-#: nothoyo.sh
-msgid "Update XXMI Mods"
-msgstr "更新 XXMI 模组"
-
-#: nothoyo.sh
-msgid "Set up XXMI Mods"
-msgstr "设置 XXMI 模组"
-
-#: nothoyo.sh
-msgid ""
-"To use them, turn on XXMI Mods in each game's NotProton options in Steam, with DXMT as\n"
-"the graphics backend. Put your mods in the Mods folder, which you can open from this menu."
-msgstr ""
-"要使用模组，请在 Steam 中每个游戏的 NotProton 选项里开启 XXMI 模组，\n"
-"并将图形后端设为 DXMT。模组放在 Mods 文件夹里，可以从这个菜单打开。"
-
 #: tools/nothoyo
 msgid "XXMI Mods is ready for {1}."
 msgstr "{1} 的 XXMI 模组已准备就绪。"
@@ -976,3 +960,55 @@ msgstr "{1} 的 XXMI 模组已准备就绪。"
 #: tools/nothoyo
 msgid "Couldn't download XXMI for {1}. Check your connection, then try again."
 msgstr "无法为 {1} 下载 XXMI。请检查网络连接后重试。"
+
+#: tools/nothoyo
+msgid "Couldn't download {1}. Check your connection, then try again."
+msgstr "无法下载{1}。请检查网络连接，然后重试。"
+
+#: tools/nothoyo
+msgid "NotHoyo couldn't check for updates. Check your connection, then try again."
+msgstr "NotHoyo 无法检查更新。请检查网络连接，然后重试。"
+
+#: tools/nothoyo
+msgid "NotHoyo couldn't find this game in HoYoPlay, so nothing was changed."
+msgstr "NotHoyo 在 HoYoPlay 中找不到这个游戏，因此没有做任何更改。"
+
+#: tools/nothoyo
+msgid "NotHoyo is still downloading XXMI for {1}."
+msgstr "NotHoyo 仍在为{1}下载 XXMI。"
+
+#: tools/nothoyo
+msgid "NotHoyo {1} is the latest version."
+msgstr "NotHoyo {1} 已是最新版本。"
+
+#: tools/nothoyo
+msgid "NotProton's Steam Play tool couldn't be found."
+msgstr "找不到 NotProton 的 Steam Play 工具。"
+
+#: tools/nothoyo
+msgid "Quit {1} first, then try again."
+msgstr "请先退出{1}，然后重试。"
+
+#: tools/nothoyo
+msgid "Reinstall {1}? Its setup can take a minute or two to open, and your games stay where they are."
+msgstr "要重新安装{1}吗？安装程序可能需要一两分钟才会打开，你的游戏会保留在原处。"
+
+#: tools/nothoyo
+msgid "Restart Steam"
+msgstr "重新启动 Steam"
+
+#: tools/nothoyo
+msgid "Steam will restart to repair NotHoyo's shortcuts. Options you changed on them go back to NotHoyo's defaults, and games you removed from Steam come back."
+msgstr "Steam 将重新启动以修复 NotHoyo 的快捷方式。你在这些快捷方式上更改过的选项会恢复为 NotHoyo 的默认值，从 Steam 中移除的游戏也会重新添加回来。"
+
+#: tools/nothoyo
+msgid "{1} didn't finish installing. Try again, or run NotHoyo's installer."
+msgstr "{1}未完成安装。请重试，或运行 NotHoyo 的安装程序。"
+
+#: tools/nothoyo
+msgid "{1} has been reinstalled."
+msgstr "{1}已重新安装。"
+
+#: tools/nothoyo
+msgid "{1} was installed in a different folder. Run NotHoyo's installer once so its shortcut points there."
+msgstr "{1}被安装到了其他文件夹。请运行一次 NotHoyo 的安装程序，让它的快捷方式指向那里。"

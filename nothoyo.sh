@@ -8,10 +8,6 @@ release_zip="https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/N
 # The patch, pinned to one release and checked before it's used.
 patch_zip="${NOTHOYO_PATCH_ZIP:-https://github.com/AliciaBurrito/patch/releases/download/1.1/patch.zip}"
 patch_sha256="${NOTHOYO_PATCH_SHA256:-3e034960275104913a347f91bf539d1f94b3aeb9f636e2fe724b50335580c7cb}"
-hoyoplay_setup="${NOTHOYO_HOYOPLAY_SETUP:-https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default}"
-# China's has no always-latest link that works outside China. When HoYoPlay moves past 1.20, the
-# download button on launcher.mihoyo.com has the new one.
-hoyoplay_setup_cn="${NOTHOYO_HOYOPLAY_SETUP_CN:-https://hyp-webstatic.mihoyo.com/hyp-client/miHoYoLauncher_1.20.exe}"
 
 support="$HOME/Library/Application Support"
 plugins="$support/notproton/plugins"
@@ -26,7 +22,6 @@ reinstall=0
 repair=0
 logs=0
 prefixes=0
-xxmi=0
 mods=0
 region=""
 uninstall=0
@@ -233,8 +228,6 @@ menu() {
   case "$have" in *cn*) actions="$actions reinstall_cn" ;; esac
   case "$have" in *global*) ;; *) actions="$actions global" ;; esac
   case "$have" in *cn*) ;; *) actions="$actions cn" ;; esac
-  xxmi_exes=$(xxmi_games)
-  [ -z "$xxmi_exes" ] || actions="$actions xxmi"
   [ ! -d "$support/NotHoyo/XXMI" ] || actions="$actions mods"
   [ -z "$have" ] || actions="$actions repair"
   actions="$actions prefixes logs uninstall quit"
@@ -266,12 +259,6 @@ What would you like to do?" "HoYoPlay" ;;
       reinstall_cn) label=$(say "Reinstall {1}" "米哈游启动器") ;;
       cn) label=$(say "Install HoYoPlay for mainland China (米哈游启动器)") ;;
       global) label=$(say "Install the global HoYoPlay") ;;
-      xxmi)
-        if [ -d "$support/NotHoyo/XXMI/.nothoyo" ]; then
-          label=$(say "Update XXMI Mods")
-        else
-          label=$(say "Set up XXMI Mods")
-        fi ;;
       mods) label=$(say "Open the XXMI Mods folder") ;;
       repair) label=$(say "Repair NotHoyo's Steam shortcuts") ;;
       prefixes) label=$(say "Manage NotHoyo's prefixes") ;;
@@ -308,7 +295,6 @@ What would you like to do?" "HoYoPlay" ;;
     reinstall_cn) reinstall=1; region=cn ;;
     cn) region=cn; picked=1 ;;
     global) region=global; picked=1 ;;
-    xxmi) xxmi=1 ;;
     mods) mods=1 ;;
     repair) repair=1 ;;
     prefixes) prefixes=1 ;;
@@ -462,22 +448,6 @@ HoYoPlay's prefix, unless you picked another folder for them."
 # Does what the options or the menu asked for. It runs in a subshell, so wherever it stops, the
 # menu can come back. It isn't indented, as the messages in it run over several lines.
 job() {
-if [ "$xxmi" = 1 ]; then
-  # One exe per line, and the paths have spaces.
-  old_ifs=$IFS
-  IFS='
-'
-  set -f
-  # shellcheck disable=SC2086
-  sh "$plugins/nothoyo/nothoyo" xxmi setup $xxmi_exes || exit 1
-  set +f
-  IFS=$old_ifs
-  say ""
-  say "To use them, turn on XXMI Mods in each game's NotProton options in Steam, with DXMT as
-the graphics backend. Put your mods in the Mods folder, which you can open from this menu."
-  exit 0
-fi
-
 if [ "$mods" = 1 ]; then
   sh "$plugins/nothoyo/nothoyo" xxmi open || exit
   exit 0
@@ -858,10 +828,9 @@ Run this installer again and choose Reinstall {1}." "$name"
     say "Your {1} shortcut is in Steam, but {1} itself isn't installed any more." "$name"
     ask "Install {1} again?" "$name" || exit 0
   fi
-  [ "$region" != cn ] || hoyoplay_setup=$hoyoplay_setup_cn
   say ""
   say "Downloading {1}..." "$name"
-  curl -fsSL --retry 2 --connect-timeout 30 "$hoyoplay_setup" -o "$tmp/HoYoPlaySetup.exe" \
+  sh "$nothoyo" hoyoplay download "${region:-global}" "$tmp/HoYoPlaySetup.exe" \
     || die "Couldn't download {1}.
 Check your internet connection, then run this installer again." "$name"
   say ""
@@ -876,34 +845,24 @@ Afterwards the installer will close by itself."
 Once it opens, proceed with the installation.
 Afterwards the installer will close and {1} will be added to Steam." "$name"
   fi
-  mkdir -p "$prefix"
-  started="$tmp/started"
-  : > "$started"
-  (
-    cd "$tmp"
-    # Some terminals set this, and Wine passes it on. China's setup then can't find its own 7z.exe.
-    exec env -u NoDefaultCurrentDirectoryInExePath STEAM_COMPAT_DATA_PATH="$prefix" \
-      STEAM_COMPAT_CLIENT_INSTALL_PATH="$steam/Steam.AppBundle/Steam/Contents/MacOS" \
-      STEAM_COMPAT_INSTALL_PATH="$tmp" STEAM_COMPAT_APP_ID=0 ${emu:+CX_X86_EMULATOR="$emu"} \
-      "$tools/$tool/run" waitforexitandrun "$tmp/HoYoPlaySetup.exe" > /dev/null 2>&1
-  ) &
-  setup=$!
-  # HoYoPlay opens by itself once installed, and writes its log. Stopping the run once it's up
-  # closes it. An earlier install's log doesn't count.
-  while kill -0 "$setup" 2> /dev/null; do
-    if [ -n "$(find "$prefix"/pfx/drive_c/users/*/AppData/Roaming/*/HYP/1_*/logs \
-                 -name launcher.log -newer "$started" 2> /dev/null)" ]; then
-      sleep 3
-      kill "$setup" 2> /dev/null || true
-      break
-    fi
-    sleep 1
-  done
-  wait "$setup" 2> /dev/null || true
+  sh "$nothoyo" hoyoplay setup "$prefix" "$tools/$tool/run" "$emu" "$tmp/HoYoPlaySetup.exe"
   find_launcher || die "{1} didn't finish installing. Run this installer again to retry." "$name"
   say ""
   say "{1} is installed." "$name"
 fi
+
+# Games already in Steam start downloading XXMI in the background. It stays off until the player
+# turns it on, and games added below get theirs as they're added.
+xxmi_exes=$(xxmi_games)
+# One exe per line, and the paths have spaces.
+old_ifs=$IFS
+IFS='
+'
+set -f
+# shellcheck disable=SC2086
+[ -z "$xxmi_exes" ] || sh "$nothoyo" xxmi get $xxmi_exes
+set +f
+IFS=$old_ifs
 
 # Nothing to add, remove, move or reset, for this HoYoPlay or the other region's, so Steam can stay open.
 if [ "$have_hoyoplay" = 1 ] && [ "$exe" = "$shortcut_exe" ] && [ "$repair" = 0 ] \
@@ -996,5 +955,5 @@ while :; do
   files=""
   [ ! -d "$tmp/words" ] || files="$tmp/words"
   gapped=$(cat "$tmp/gapped")
-  back=1 options=0 reinstall=0 repair=0 prefixes=0 xxmi=0 mods=0 logs=0 uninstall=0 picked=0 region=$asked_region
+  back=1 options=0 reinstall=0 repair=0 prefixes=0 mods=0 logs=0 uninstall=0 picked=0 region=$asked_region
 done

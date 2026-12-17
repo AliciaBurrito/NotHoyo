@@ -169,17 +169,24 @@ same "a Return pressed early doesn't answer the menu" 2 "$(menus)"
 check "so nothing gets updated" sh -c '! grep -q "has been reinstalled" "$1"' - "$work/out"
 installer --prefixes
 check "but not after an option" sh -c '! grep -q "What would you like to do" "$1"' - "$work/out"
-# With a game XXMI works with, the menu offers to set it up. There's no release to find here.
+# With a game XXMI works with, the installer downloads it quietly. There's no release to find here.
 mkdir -p "$hyp/games/Genshin Impact game"
 touch "$hyp/games/Genshin Impact game/GenshinImpact.exe"
 "$root/build/nothoyo-steam" add-shortcut "$config/shortcuts.vdf" 3000000003 "Genshin Impact" \
   "$hyp/games/Genshin Impact game/GenshinImpact.exe" "$hyp" "NOTPROTON_NOTHOYO_GENSHIN=1 %command%"
-menu 9
-check "with Genshin, the menu offers XXMI Mods" grep -q "^  4  Set up XXMI Mods" "$work/out"
-NOTHOYO_XXMI_API="file://$work/no-releases" menu 4
-check "and says when the download fails" grep -q "Couldn't download XXMI for Genshin Impact" "$work/out"
-check "having looked only in the test's folder" grep -q "file://$work/no-releases" "$home/Library/Logs/NotHoyo/nothoyo-xxmi.log"
+(NOTHOYO_DRY_RUN=1 NOTHOYO_XXMI_API="file://$work/no-releases" menu 1)
+check "with Genshin, the installer tries to download XXMI" \
+  grep -q "file://$work/no-releases" "$home/Library/Logs/NotHoyo/nothoyo-xxmi.log"
+check "without a word about it" sh -c '! grep -q XXMI "$1"' - "$work/out"
+check "and the menu has no XXMI setup any more" sh -c '! grep -q "Set up XXMI" "$1"' - "$work/out"
 cp "$work/shortcuts-before.vdf" "$config/shortcuts.vdf"
+# The menu offers to open XXMI's folder once a game has its files, but not for a failed download's
+# empty folder.
+mkdir -p "$support/NotHoyo/XXMI"
+check "the menu's Mods folder" menu "4 9"
+check "is offered once there is one" grep -qx "  4  Open the XXMI Mods folder" "$work/out"
+same "and comes back to the menu" 2 "$(grep -c "^  9  Quit" "$work/out")"
+rm -r "${support:?}/NotHoyo/XXMI"
 
 check "--prefixes" installer --prefixes
 check "--logs" installer --logs
