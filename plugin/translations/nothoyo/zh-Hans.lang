@@ -104,13 +104,13 @@ description = 从此快捷方式开始游戏时，NotHoyo 不再询问新版本�
 
 [NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS]
 label       = 维护
-description = 修复 NotHoyo 的 Steam 快捷方式、检查 NotHoyo 更新，或重新安装 HoYoPlay。
+description = 修复这个 Steam 快捷方式、检查 NotHoyo 更新，或重新安装 HoYoPlay。
 button      = 修复快捷方式
 button      = 检查更新
 button      = 重新安装启动器
 
 [NOTPROTON_NOTHOYO_TOOLS]
 label       = 维护
-description = 修复 NotHoyo 的 Steam 快捷方式，或检查 NotHoyo 更新。
+description = 修复这个 Steam 快捷方式，或检查 NotHoyo 更新。
 button      = 修复快捷方式
 button      = 检查更新

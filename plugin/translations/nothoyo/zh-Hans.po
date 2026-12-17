@@ -990,16 +990,8 @@ msgid "Quit {1} first, then try again."
 msgstr "请先退出{1}，然后重试。"
 
 #: tools/nothoyo
-msgid "Reinstall {1}? Its setup can take a minute or two to open, and your games stay where they are."
-msgstr "要重新安装{1}吗？安装程序可能需要一两分钟才会打开，你的游戏会保留在原处。"
-
-#: tools/nothoyo
 msgid "Restart Steam"
 msgstr "重新启动 Steam"
-
-#: tools/nothoyo
-msgid "Steam will restart to repair NotHoyo's shortcuts. Options you changed on them go back to NotHoyo's defaults, and games you removed from Steam come back."
-msgstr "Steam 将重新启动以修复 NotHoyo 的快捷方式。你在这些快捷方式上更改过的选项会恢复为 NotHoyo 的默认值，从 Steam 中移除的游戏也会重新添加回来。"
 
 #: tools/nothoyo
 msgid "{1} didn't finish installing. Try again, or run NotHoyo's installer."
@@ -1012,3 +1004,11 @@ msgstr "{1}已重新安装。"
 #: tools/nothoyo
 msgid "{1} was installed in a different folder. Run NotHoyo's installer once so its shortcut points there."
 msgstr "{1}被安装到了其他文件夹。请运行一次 NotHoyo 的安装程序，让它的快捷方式指向那里。"
+
+#: tools/nothoyo
+msgid "Reinstall {1}? Your installed games won't be affected. The setup window can take a minute or two to appear."
+msgstr "要重新安装{1}吗？已安装的游戏不会受到影响。安装窗口可能需要一两分钟才会出现。"
+
+#: tools/nothoyo
+msgid "Steam will restart to reset {1}'s shortcut to NotHoyo's defaults. Any changes you made to its options will be undone."
+msgstr "Steam 将重新启动，把{1}的快捷方式恢复为 NotHoyo 的默认设置。你对它的选项所做的更改都会被撤销。"

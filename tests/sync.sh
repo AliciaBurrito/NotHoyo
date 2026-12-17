@@ -177,12 +177,14 @@ check "repair resets Star Rail" sh -c 'case "$1" in (*MINE*) exit 1 ;; (NOTPROTO
 same "and leaves ZZZ, with NotHoyo off" "MINE=1 %command%" "$(opts_of "$zzz")"
 same "and resets HoYoPlay" "$hyp_opts" "$(opts_of "$hyp/launcher.exe")"
 
-# The Repair Shortcuts button does the same once Steam has quit, then opens Steam again.
+# The Repair Shortcut button resets just its own shortcut. Its Steam restart is detached, which would
+# reach the real Steam, so only the repair is checked here.
 "$helper" set-shortcut "$vdf" "$(id_of "$sr")" LaunchOptions "NOTPROTON_NOTHOYO_STARRAIL=1 MINE=1 %command%"
-check "Repair Shortcuts" nothoyo sync repair-now "$hyp"
-check "resets Star Rail once Steam is closed" wait_for sh -c '! sh "$1" shortcuts "$2" | grep -q MINE' - "$helper" "$vdf"
-check "then opens Steam" wait_for sh -c 'grep -A9 "restarting Steam for repair" "$1" | grep -q "started Steam"' \
-  - "$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
+"$helper" set-shortcut "$vdf" 3000000001 LaunchOptions "MINE=1 %command%"
+nothoyo sync repair "$hyp" "$sr" > /dev/null
+check "repairing one shortcut resets it" sh -c 'case "$1" in (*MINE*) exit 1 ;; esac' - "$(opts_of "$sr")"
+same "and leaves HoYoPlay's alone" "MINE=1 %command%" "$(opts_of "$hyp/launcher.exe")"
+"$helper" set-shortcut "$vdf" 3000000001 LaunchOptions "$hyp_opts"
 # A shortcut's overlay checkbox, keyed by its appid as a signed number. Unset means on.
 overlay_of() { grep -A2 "\"$(($1 - 4294967296))\"" "$config/localconfig.vdf" | tail -1 | tr -cd 0-9; }
 same "with HoYoPlay's overlay off" 0 "$(overlay_of 3000000001)"

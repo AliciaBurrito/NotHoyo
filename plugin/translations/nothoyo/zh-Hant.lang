@@ -104,13 +104,13 @@ description = 從此捷徑開始遊戲時，NotHoyo 不再詢問是否有新版�
 
 [NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS]
 label       = 維護
-description = 修復 NotHoyo 的 Steam 捷徑、檢查 NotHoyo 更新，或重新安裝 HoYoPlay。
+description = 修復這個 Steam 捷徑、檢查 NotHoyo 更新，或重新安裝 HoYoPlay。
 button      = 修復捷徑
 button      = 檢查更新
 button      = 重新安裝啟動器
 
 [NOTPROTON_NOTHOYO_TOOLS]
 label       = 維護
-description = 修復 NotHoyo 的 Steam 捷徑，或檢查 NotHoyo 更新。
+description = 修復這個 Steam 捷徑，或檢查 NotHoyo 更新。
 button      = 修復捷徑
 button      = 檢查更新

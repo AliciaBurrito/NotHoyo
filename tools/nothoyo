@@ -1643,17 +1643,19 @@ apply() {
 }
 
 # Puts NotHoyo's shortcuts back to their launch options, tool and artwork, only where the NotHoyo row
-# is on. Games the player removed from Steam come back at the next apply.
+# is on. Games the player removed from Steam come back at the next apply. Given an exe, it resets just
+# that shortcut, NotHoyo row and all, and removed games stay removed.
 repair() {
-  rm -f "$(added_file)"
+  [ -n "${1-}" ] || rm -f "$(added_file)"
   base_tool
   cp "$config/shortcuts.vdf" "$config/shortcuts.vdf.before-nothoyo-sync"
   "$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r id exe opts; do
+    [ -z "${1-}" ] || [ "$exe" = "$1" ] || continue
     if [ "$id" = "$hoyo_id" ]; then
       game "$exe"
     else
       game "$exe" || continue
-      case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
+      [ -n "${1-}" ] || case " $opts " in (*" $row=1 "*) ;; (*) continue ;; esac
     fi
     game_tool "$follow_tool"
     "$helper" set-shortcut "$config/shortcuts.vdf" "$id" LaunchOptions "$launch_options" \
@@ -1757,7 +1759,7 @@ restart_steam() {
     sleep 1
   done
   sync_note "Steam quit after ${i}s"
-  [ "$3" != repair ] || { find_hoyoplay "$1" && locked repair; }
+  [ "$3" != repair ] || { find_hoyoplay "$1" && locked repair "$2"; }
   each_hoyoplay "$1" locked apply
   sync_note "shortcuts written (status $?)"
   if [ "$3" = dx12 ] && ! locked dx12_switch "$2"; then
@@ -1767,7 +1769,7 @@ restart_steam() {
   fi
   rm -f "$lock"
   # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
-  if [ "$3" = add ] || [ -z "$2" ] || ! open_game "$2"; then
+  if [ "$3" = add ] || [ "$3" = repair ] || ! open_game "$2"; then
     open -n -a Steam || sync_note "Steam didn't open (status $?)"
   fi
 }
@@ -1782,7 +1784,7 @@ sync_cmd() {
     repair)
       steam_running && { text "Steam is open, so nothing was changed." >&2; return 1; }
       find_hoyoplay "$2" || { no_hoyoplay; return 1; }
-      locked repair ;;
+      locked repair "${3-}" ;;
     check)
       find_hoyoplay "$2" || return 1
       each_hoyoplay "$2" in_step ;;
@@ -1796,16 +1798,16 @@ sync_cmd() {
       outlive_steam apply_when_closed "$2" ;;
     repair-now)
       find_hoyoplay "$2" || { no_hoyoplay; return 1; }
-      sync_detach restart "$(dirname "$hoyo_exe")" "" repair ;;
+      sync_detach restart "$(dirname "$hoyo_exe")" "$3" repair ;;
     now | add | dx12)
       find_hoyoplay_for "$2" || return 1
       forget_added "$2"
       sync_detach restart "$(dirname "$hoyo_exe")" "$2" "$1" ;;
     restart)
-      echo "$(date '+%F %T') restarting Steam for ${3:-$4}"
+      echo "$(date '+%F %T') restarting Steam for ${3##*/}"
       outlive_steam restart_steam "$2" "$3" "$4" && echo "$(date '+%F %T') started Steam" ;;
     *)
-      echo "usage: nothoyo sync apply|check|later|repair|repair-now <HoYoPlay folder>, or now|add|dx12 <game exe>" >&2
+      echo "usage: nothoyo sync apply|check|later <HoYoPlay folder>, repair|repair-now <HoYoPlay folder> [exe], or now|add|dx12 <game exe>" >&2
       return 2 ;;
   esac
 }
@@ -1948,7 +1950,7 @@ reinstall_button() {
     dialog caution "Quit {1} first, then try again." "$name" > /dev/null
     return 1
   fi
-  dialog note "Reinstall {1}? Its setup can take a minute or two to open, and your games stay where they are." \
+  dialog note "Reinstall {1}? Your installed games won't be affected. The setup window can take a minute or two to appear." \
     "$name" -- Cancel Reinstall > /dev/null || return 0
   picked=$(pick_cmd launcher.exe) || { dialog caution "NotProton's Steam Play tool couldn't be found." > /dev/null; return 1; }
   tool=${picked%%"$tab"*}
@@ -1976,6 +1978,7 @@ reinstall_button() {
 }
 
 repair_button() {
+  game "$1"
   case "$1" in
     */launcher.exe) dir=$(dirname "$1") ;;
     *)
@@ -1985,9 +1988,9 @@ repair_button() {
       fi
       dir=$(dirname "$hoyo_exe") ;;
   esac
-  dialog note "Steam will restart to repair NotHoyo's shortcuts. Options you changed on them go back to NotHoyo's defaults, and games you removed from Steam come back." \
-    -- Cancel "Restart Steam" > /dev/null || return 0
-  sync_cmd repair-now "$dir"
+  dialog note "Steam will restart to reset {1}'s shortcut to NotHoyo's defaults. Any changes you made to its options will be undone." \
+    "$name" -- Cancel "Restart Steam" > /dev/null || return 0
+  sync_cmd repair-now "$dir" "$1"
 }
 
 

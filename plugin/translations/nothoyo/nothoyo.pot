@@ -750,7 +750,7 @@ msgid "Quit {1} first, then try again."
 msgstr ""
 
 #: tools/nothoyo
-msgid "Reinstall {1}? Its setup can take a minute or two to open, and your games stay where they are."
+msgid "Reinstall {1}? Your installed games won't be affected. The setup window can take a minute or two to appear."
 msgstr ""
 
 #: tools/nothoyo
@@ -778,7 +778,7 @@ msgid "NotHoyo couldn't find this game in HoYoPlay, so nothing was changed."
 msgstr ""
 
 #: tools/nothoyo
-msgid "Steam will restart to repair NotHoyo's shortcuts. Options you changed on them go back to NotHoyo's defaults, and games you removed from Steam come back."
+msgid "Steam will restart to reset {1}'s shortcut to NotHoyo's defaults. Any changes you made to its options will be undone."
 msgstr ""
 
 #: tools/nothoyo
