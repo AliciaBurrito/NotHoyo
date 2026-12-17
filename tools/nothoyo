@@ -163,7 +163,8 @@ dialog() (
     fi
   done
 
-  place=$(/usr/bin/osascript - "$msg" "$kind" "$icon" "$cancel" "$count" "$@" 2> /dev/null <<'EOF'
+  # From PATH, so the tests' stand-in answers instead of a real dialog showing.
+  place=$(osascript - "$msg" "$kind" "$icon" "$cancel" "$count" "$@" 2> /dev/null <<'EOF'
 on run argv
   set msg to item 1 of argv
   set dialogKind to item 2 of argv
