@@ -43,6 +43,8 @@ check "the conf is there" cmp -s "$plugins/nothoyo.conf" "$root/plugin/nothoyo.c
 check "with its Chinese translation" cmp -s "$plugins/translations/nothoyo/zh-Hans.lang" "$root/plugin/translations/nothoyo/zh-Hans.lang"
 check "the script is there" cmp -s "$plugins/nothoyo/nothoyo" "$root/tools/nothoyo"
 check "the patch is there" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
+same "with its version noted for About" "$(sed -n 's/^patch_version=//p' "$root/nothoyo.sh")" \
+  "$(cat "$plugins/nothoyo/patch/version" 2> /dev/null)"
 same "and which release it came from" "$sha" "$(cat "$plugins/nothoyo/patch/release-sha256")"
 
 # The double-click launcher, run without a terminal as a test can't answer one.
@@ -58,11 +60,14 @@ check "and waits to be closed" grep -q "Press Return to finish" "$work/out"
 # An update keeps the patch it has, so it doesn't download it again.
 echo stale > "$plugins/nothoyo/stale-file"
 echo stale > "$plugins/translations/nothoyo/xx.lang"
+# As an install from before the version was noted.
+rm "$plugins/nothoyo/patch/version"
 mkdir -p "$plugins/translations/other" && echo other > "$plugins/translations/other/it.lang"
 HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \
   sh "$release/nothoyo.sh" --plugin-only < /dev/null > "$work/out" 2>&1
 check "the same version again" grep -qx "NotHoyo $(cat "$root/VERSION") has been reinstalled." "$work/out"
 check "keeps the patch without downloading it" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
+check "and notes its version" test -s "$plugins/nothoyo/patch/version"
 check "and replaces the old files" test ! -e "$plugins/nothoyo/stale-file"
 
 # A patch file that's gone or damaged is downloaded again, rather than copied as it is.

@@ -96,4 +96,73 @@ check "a check that can't reach GitHub fails" test $? -ne 0
 fails_ok "a button NotHoyo doesn't have" sh -c 'NOTPROTON_TARGET=/x/StarRail.exe sh "$1" button 1 NOTPROTON_NOTHOYO_TOOLS 7' - "$work/bin/nothoyo"
 fails_ok "or a button without a program" nothoyo button 1 NOTPROTON_NOTHOYO_TOOLS 1
 
+# About shows what's installed. The stand-in notes the alert's title and rows, or the plain
+# dialog's text, and answers with $work/pick (copy, ok, or nothing as if AppKit failed).
+hyp="$work/hyp"
+mkdir -p "$hyp/1.9.0.1" "$hyp/1.20.1.392" "$hyp/games/zzz" "$hyp/games/sr" "$work/about"
+touch "$hyp/launcher.exe" "$hyp/games/zzz/ZenlessZoneZero.exe" "$hyp/games/sr/StarRail.exe"
+printf '[general]\r\ngame_version=3.4.0\r\n' > "$hyp/games/zzz/config.ini"
+xstate="$HOME/Library/Application Support/NotHoyo/XXMI/.nothoyo"
+mkdir -p "$xstate" && printf '1.5.2 2.4.1\nhashes\n' > "$xstate/ZZMI"
+cat > "$work/about/osascript" <<EOF
+#!/bin/sh
+if [ "\$1" = -l ]; then
+  title=\$4
+  shift 7
+  printf '%s\n' "\$title" "\$@" > "$work/shown"
+  cat "$work/pick"
+else
+  printf '%s' "\$2" > "$work/shown"
+  echo 1
+fi
+EOF
+printf '#!/bin/sh\ncat > "%s/copied"\n' "$work" > "$work/about/pbcopy"
+chmod +x "$work/about/osascript" "$work/about/pbcopy"
+about() { (PATH="$work/about:$PATH" NOTPROTON_TARGET="$1" nothoyo button 1 "$2" 0); }
+t=$(printf '\t')
+
+echo copy > "$work/pick"
+about "$hyp/games/zzz/ZenlessZoneZero.exe" NOTPROTON_NOTHOYO_TOOLS
+same "About lists a game's versions" "NotHoyo 1.0.0
+HoYoPlay${t}Unknown
+Zenless Zone Zero${t}3.4.0
+-
+ZZMI${t}2.4.1
+XXMI Libraries${t}1.5.2" "$(cat "$work/shown")"
+same "and Copy puts them on the clipboard as text" "NotHoyo 1.0.0
+HoYoPlay | Unknown
+Zenless Zone Zero | 3.4.0
+
+ZZMI | 2.4.1
+XXMI Libraries | 1.5.2" "$(cat "$work/copied")"
+
+rm -f "$work/copied" "$xstate/ZZMI"
+echo ok > "$work/pick"
+about "$hyp/games/zzz/ZenlessZoneZero.exe" NOTPROTON_NOTHOYO_TOOLS
+check "OK copies nothing" test ! -e "$work/copied"
+check "and XXMI that isn't downloaded says so" grep -qx "XXMI${t}Not Installed" "$work/shown"
+
+mkdir -p "$work/bin/patch" && touch "$work/bin/patch/jadeite.exe"
+about "$hyp/games/sr/StarRail.exe" NOTPROTON_NOTHOYO_TOOLS
+same "Star Rail adds the patcher, whose version may not be noted yet" "NotHoyo 1.0.0
+HoYoPlay${t}Unknown
+Honkai: Star Rail${t}Unknown
+-
+Star Rail Patcher${t}Unknown" "$(cat "$work/shown")"
+
+echo 1.1 > "$work/bin/patch/version"
+about "$hyp/launcher.exe" NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS
+same "HoYoPlay's shows its newest version folder" "NotHoyo 1.0.0
+HoYoPlay${t}1.20.1.392
+Star Rail Patcher${t}1.1
+-" "$(cat "$work/shown")"
+
+# Without AppKit, the same list goes in a plain dialog, whose Copy still works.
+: > "$work/pick"
+about "$hyp/launcher.exe" NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS
+same "a plain dialog stands in" "NotHoyo 1.0.0
+HoYoPlay | 1.20.1.392
+Star Rail Patcher | 1.1" "$(cat "$work/shown")"
+same "and copies the same text" "$(cat "$work/shown")" "$(cat "$work/copied")"
+
 finish

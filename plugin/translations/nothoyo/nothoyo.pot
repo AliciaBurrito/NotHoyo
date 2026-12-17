@@ -667,6 +667,30 @@ msgid "{1} is back to NotHoyo's defaults."
 msgstr ""
 
 #: tools/nothoyo
+msgid "Not Installed"
+msgstr ""
+
+#: tools/nothoyo
+msgid "Unknown"
+msgstr ""
+
+#: tools/nothoyo
+msgid "XXMI Libraries"
+msgstr ""
+
+#: tools/nothoyo
+msgid "Star Rail Patcher"
+msgstr ""
+
+#: tools/nothoyo
+msgid "OK"
+msgstr ""
+
+#: tools/nothoyo
+msgid "Copy"
+msgstr ""
+
+#: tools/nothoyo
 msgid ""
 "NotHoyo {1} is available. You have {2}.\n"
 "\n"
@@ -753,6 +777,14 @@ msgstr ""
 msgid "Reinstall {1}? Your installed games won't be affected. The setup window can take a minute or two to appear."
 msgstr ""
 
+#: src/launcher/main.c tools/nothoyo
+msgid "Cancel"
+msgstr ""
+
+#: tools/nothoyo
+msgid "Reinstall"
+msgstr ""
+
 #: tools/nothoyo
 msgid "NotProton's Steam Play tool couldn't be found."
 msgstr ""
@@ -783,10 +815,6 @@ msgstr ""
 
 #: tools/nothoyo
 msgid "Restart Steam"
-msgstr ""
-
-#: tools/nothoyo
-msgid "OK"
 msgstr ""
 
 #: src/launcher/main.c
@@ -872,10 +900,6 @@ msgid ""
 "Launch with DX12 is ticked, but {1}'s Steam shortcut uses DXMT, which can't run DX12.\n"
 "\n"
 "NotHoyo can switch it to D3DMetal, which restarts Steam."
-msgstr ""
-
-#: src/launcher/main.c
-msgid "Cancel"
 msgstr ""
 
 #: src/launcher/main.c

@@ -131,9 +131,16 @@ text() {
 
 
 # --- dialog -------------------------------------------------------------------------------
-# A macOS dialog with NotProton's icon, never opening NotProton. The last button is the default. Prints
-# the button picked, in English, and returns 10 plus its place, or 1 when cancelled.
 
+# NotProton's icon, read from its app without opening it.
+dialog_icon() {
+  for app in /Applications/NotProton.app "$HOME/Applications/NotProton.app"; do
+    [ ! -f "$app/Contents/Resources/NotProton.icns" ] || { echo "$app/Contents/Resources/NotProton.icns"; return; }
+  done
+}
+
+# A macOS dialog with NotProton's icon. The last button is the default. Prints the button picked,
+# in English, and returns 10 plus its place, or 1 when cancelled.
 dialog() (
   kind=$1
   shift
@@ -155,13 +162,7 @@ dialog() (
     set -- "$@" "$(text "$b")"
   done
 
-  icon=""
-  for app in /Applications/NotProton.app "$HOME/Applications/NotProton.app"; do
-    if [ -f "$app/Contents/Resources/NotProton.icns" ]; then
-      icon="$app/Contents/Resources/NotProton.icns"
-      break
-    fi
-  done
+  icon=$(dialog_icon)
 
   # From PATH, so the tests' stand-in answers instead of a real dialog showing.
   place=$(osascript - "$msg" "$kind" "$icon" "$cancel" "$count" "$@" 2> /dev/null <<'EOF'
@@ -1996,6 +1997,143 @@ repair_button() {
   sync_cmd repair-now "$dir" "$1"
 }
 
+# --- about --------------------------------------------------------------------------------
+# What's installed for a shortcut, for the About button. Each line is a name and a version with a
+# tab between, and a - starts a new group. A missing one says so, so the list keeps its shape.
+
+about_line() {
+  printf '%s\t%s\n' "$1" "${2:-$(text "Not Installed")}"
+}
+
+# For something that's there but whose version can't be read.
+about_known() {
+  printf '%s\t%s\n' "$1" "${2:-$(text "Unknown")}"
+}
+
+# HoYoPlay keeps each of its versions in a numbered folder next to launcher.exe.
+hyp_version() {
+  [ -f "$1/launcher.exe" ] || return 0
+  for d in "$1"/*/; do
+    d=${d%/}
+    d=${d##*/}
+    case "$d" in (*[!0-9.]* | .* | *. | *..*) continue ;; esac
+    printf '%s\n' "$d"
+  done | sort -t. -k1,1n -k2,2n -k3,3n -k4,4n | tail -n 1
+}
+
+game_version() {
+  sed -n 's/^game_version=//p' "${1%/*}/config.ini" 2> /dev/null | tr -d '\r' | head -n 1
+}
+
+about_xxmi() {
+  xxmi_importer "$1" || return 0
+  v=$(sed -n 1p "$xxmi_state/$imp" 2> /dev/null)
+  # The importer is the game's own part. The libraries are the DLLs every importer shares.
+  if [ -n "$v" ]; then
+    about_line "$imp" "${v#* }"
+    about_line "$(text "XXMI Libraries")" "${v%% *}"
+  else
+    about_line XXMI ""
+  fi
+}
+
+about_patcher() {
+  p="$here/patch"
+  if [ -f "$p/jadeite.exe" ]; then
+    about_known "$(text "Star Rail Patcher")" "$(cat "$p/version" 2> /dev/null)"
+  else
+    about_line "$(text "Star Rail Patcher")" ""
+  fi
+}
+
+about_list() {
+  case "$1" in
+    */launcher.exe)
+      about_known HoYoPlay "$(hyp_version "${1%/*}")"
+      about_patcher
+      echo -
+      if find_hoyoplay "${1%/*}"; then
+        installed | while IFS= read -r exe; do
+          game "$exe"
+          about_known "$name" "$(game_version "$exe")"
+        done
+      fi ;;
+    *)
+      hyp=""
+      ! find_hoyoplay_for "$1" || hyp=${hoyo_exe%/*}
+      about_known HoYoPlay "$(hyp_version "$hyp")"
+      game "$1"
+      about_known "$name" "$(game_version "$1")"
+      echo -
+      about_xxmi "$1"
+      [ "${1##*/}" != StarRail.exe ] || about_patcher ;;
+  esac
+}
+
+# An AppKit alert with the list in two columns, names in grey, as About This Mac lays it out. If
+# that can't run, the same list goes in a plain dialog. Copy puts it on the clipboard as text, for
+# pasting into a bug report.
+about_button() {
+  title="NotHoyo $(cat "$here/VERSION" 2> /dev/null)"
+  rows=$(about_list "$1")
+  plain=$(printf '%s\n%s\n' "$title" "$rows" | awk -F '\t' '$0 == "-" { if (n) print ""; next } { n++; print (NF == 2 ? $1 " | " $2 : $0) }')
+  set --
+  while IFS= read -r r; do set -- "$@" "$r"; done <<EOF
+$rows
+EOF
+  # From PATH, so the tests' stand-in answers instead.
+  picked=$(osascript -l JavaScript - "$title" "$(text "OK")" "$(text "Copy")" "$(dialog_icon)" "$@" 2> /dev/null <<'EOF'
+ObjC.import('Cocoa');
+function run(argv) {
+  const [title, ok, copy, icon, ...rows] = argv;
+  const app = $.NSApplication.sharedApplication;
+  app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+  const alert = $.NSAlert.alloc.init;
+  alert.messageText = title;
+  if (icon) {
+    const img = $.NSImage.alloc.initWithContentsOfFile(icon);
+    if (!img.isNil()) alert.icon = img;
+  }
+  alert.addButtonWithTitle(ok);
+  alert.addButtonWithTitle(copy);
+  const size = $.NSFont.systemFontSize;
+  // Versions use even-width digits, so they line up.
+  const label = (s, name) => {
+    const t = $.NSTextField.labelWithString(s);
+    t.font = name ? $.NSFont.systemFontOfSize(size)
+                  : $.NSFont.monospacedDigitSystemFontOfSizeWeight(size, $.NSFontWeightRegular);
+    if (name) t.textColor = $.NSColor.secondaryLabelColor;
+    return t;
+  };
+  const grid = $.NSGridView.gridViewWithNumberOfColumnsRows(2, 0);
+  grid.rowSpacing = 6;
+  grid.columnSpacing = 12;
+  let gap = false;
+  for (const r of rows) {
+    const tab = r.indexOf('\t');
+    if (tab < 0) { gap = true; continue; }
+    const row = grid.addRowWithViews($([label(r.slice(0, tab), true), label(r.slice(tab + 1), false)]));
+    if (gap && grid.numberOfRows > 1) row.topPadding = 10;
+    gap = false;
+  }
+  grid.columnAtIndex(0).xPlacement = $.NSGridCellPlacementTrailing;
+  grid.columnAtIndex(1).xPlacement = $.NSGridCellPlacementLeading;
+  const fit = grid.fittingSize;
+  grid.frame = $.NSMakeRect(0, 0, fit.width, fit.height);
+  alert.accessoryView = grid;
+  app.activateIgnoringOtherApps(true);
+  return alert.runModal === $.NSAlertSecondButtonReturn ? 'copy' : 'ok';
+}
+EOF
+  )
+  if [ -z "$picked" ]; then
+    dialog note "$plain" -- Copy OK > /dev/null
+    [ $? != 11 ] || picked=copy
+  fi
+  [ "$picked" != copy ] || printf '%s\n' "$plain" | pbcopy
+  return 0
+}
+
 
 # --- buttons ------------------------------------------------------------------------------
 # Runs NotHoyo's buttons on a game's NotProton page. NotProton passes the app id, the row and the
@@ -2005,9 +2143,10 @@ button_cmd() {
   exe=${NOTPROTON_TARGET-}
   [ -n "$exe" ] || { echo "nothoyo: app ${1-} has no program to work with" >&2; return 1; }
   case "${2-}:${3-}" in
-    *_TOOLS:0) repair_button "$exe" ;;
+    *_TOOLS:0) about_button "$exe" ;;
     *_TOOLS:1) update_cmd now ;;
-    NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS:2) reinstall_button "$exe" ;;
+    *_TOOLS:2) repair_button "$exe" ;;
+    NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS:3) reinstall_button "$exe" ;;
     *_XXMI_DOWNLOAD:0) xxmi_button "$exe" ;;
     *)
       echo "nothoyo: no button ${3-} on ${2-}" >&2

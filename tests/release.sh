@@ -42,6 +42,8 @@ done
 
 # The pinned patch is still there, unchanged, and both HoYoPlay setups still download.
 pin() { sed -n "s|^$1=\"\${[A-Z0-9_]*:-\(.*\)}\"\$|\1|p" "$root/nothoyo.sh"; }
+same "the patch version matches its link" "$(sed -n 's/^patch_version=//p' "$root/nothoyo.sh")" \
+  "$(pin patch_zip | sed -n 's|.*/download/\([^/]*\)/patch.zip$|\1|p')"
 curl -fsSL --max-time 60 "$(pin patch_zip)" -o "$work/patch.zip"
 same "the pinned patch matches its SHA-256" "$(pin patch_sha256)" \
   "$(shasum -a 256 "$work/patch.zip" 2> /dev/null | cut -d' ' -f1)"

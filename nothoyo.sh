@@ -5,7 +5,8 @@
 set -eu
 
 release_zip="https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/NotHoyo.zip"
-# The patch, pinned to one release and checked before it's used.
+# The patch, pinned to one release and checked before it's used. About shows the version.
+patch_version=1.1
 patch_zip="${NOTHOYO_PATCH_ZIP:-https://github.com/AliciaBurrito/patch/releases/download/1.1/patch.zip}"
 patch_sha256="${NOTHOYO_PATCH_SHA256:-3e034960275104913a347f91bf539d1f94b3aeb9f636e2fe724b50335580c7cb}"
 
@@ -655,6 +656,8 @@ Check your internet connection, then run this installer again."; }
     (cd "$new/patch" && shasum -a 256 jadeite.exe launcher_payload.dll game_payload.dll > files-sha256) \
       || { rm -rf "$new"; die "The plugin download isn't the expected file, so nothing was changed."; }
   fi
+  # A kept copy is the pinned release too, so this also catches installs from before it was noted.
+  printf '%s\n' "$patch_version" > "$new/patch/version"
 fi
 # Moving the old one aside first means its files are only missing for as long as the two
 # renames take.

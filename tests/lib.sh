@@ -12,12 +12,13 @@ fails=0
 steam_id_base=76561197960265728
 # In English whatever this Mac's language, as the tests look for English messages.
 export NOTHOYO_LANGUAGES=en
-# Stand-ins so no test can find, quit or open the real Steam. A test's own go in front.
+# Stand-ins so no test can find, quit or open the real Steam, or touch the clipboard. A test's own go in front.
 mkdir -p "$work/guard"
 printf '#!/bin/sh\nexit 1\n' > "$work/guard/pgrep"
 printf '#!/bin/sh\n' > "$work/guard/osascript"
 printf '#!/bin/sh\n' > "$work/guard/open"
-chmod +x "$work/guard/pgrep" "$work/guard/osascript" "$work/guard/open"
+printf '#!/bin/sh\ncat > /dev/null\n' > "$work/guard/pbcopy"
+chmod +x "$work/guard/pgrep" "$work/guard/osascript" "$work/guard/open" "$work/guard/pbcopy"
 export PATH="$work/guard:$PATH"
 # The real Trash is off limits too, so this fails unless a test gives its own stand-in.
 export NOTHOYO_TRASH=/usr/bin/false

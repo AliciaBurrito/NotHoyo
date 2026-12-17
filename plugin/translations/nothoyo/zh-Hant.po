@@ -1012,3 +1012,35 @@ msgstr "要重新安裝{1}嗎？已安裝的遊戲不會受到影響。安裝視
 #: tools/nothoyo
 msgid "Steam will restart to reset {1}'s shortcut to NotHoyo's defaults. Any changes you made to its options will be undone."
 msgstr "Steam 將重新啟動，把{1}的捷徑恢復為 NotHoyo 的預設設定。你對它的選項所做的變更都會被復原。"
+
+
+
+
+
+
+#: tools/nothoyo
+msgid "Reinstall"
+msgstr "重新安裝"
+
+#: tools/nothoyo
+msgid "Copy"
+msgstr "複製"
+
+
+
+
+#: tools/nothoyo
+msgid "XXMI Libraries"
+msgstr "XXMI 函式庫"
+
+#: tools/nothoyo
+msgid "Star Rail Patcher"
+msgstr "星穹鐵道修補程式"
+
+#: tools/nothoyo
+msgid "Not Installed"
+msgstr "未安裝"
+
+#: tools/nothoyo
+msgid "Unknown"
+msgstr "未知"
