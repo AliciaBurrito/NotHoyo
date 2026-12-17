@@ -1239,6 +1239,10 @@ repair() {
   done
 }
 
+sync_note() {
+  echo "$(date '+%F %T') $*"
+}
+
 # The sync's detached runs log what they did, keeping only the recent ones.
 sync_detach() {
   mkdir -p "$(dirname "$sync_log")"
@@ -1253,9 +1257,11 @@ stop_hoyoplay() {
   pids=$(ps -axo pid=,command= | grep -F "/run waitforexitandrun $hoyo_exe" | grep -v grep \
     | awk '{ print $1 }')
   [ -n "$pids" ] || return 0
+  sync_note "stopping HoYoPlay's session ($(echo $pids))"
   kill -TERM $pids 2> /dev/null
   i=0
   while kill -0 $pids 2> /dev/null && [ "$i" -lt 30 ]; do i=$((i + 1)); sleep 1; done
+  ! kill -0 $pids 2> /dev/null || sync_note "HoYoPlay's session was still running after 30s"
 }
 
 # Runs a command for HoYoPlay folder $1 and then for NotHoyo's other HoYoPlays, as each Steam quit is
@@ -1318,8 +1324,15 @@ sync_cmd() {
       sync_detach restart "$(dirname "$hoyo_exe")" "$2" "$1" ;;
     restart)
       echo "$(date '+%F %T') restarting Steam for ${3##*/}"
+      # Each step and any signal that ends the restart are logged, so one that stops halfway shows where.
+      # Its group should be its own process, or a signal to the game's group reaches it too.
+      for sig in HUP INT PIPE TERM; do
+        trap 'sync_note "restart stopped by SIG'"$sig"'"; exit 1' "$sig"
+      done
+      sync_note "process $$ in group $(ps -o pgid= -p $$ | tr -d ' '), started by $PPID"
       echo $$ > "$lock"
       find_hoyoplay "$2" && stop_hoyoplay
+      sync_note "HoYoPlay stopped"
       i=0
       while steam_running; do
         # Steam turns a quit down while it still counts HoYoPlay as running, so keep asking.
@@ -1332,7 +1345,9 @@ sync_cmd() {
         fi
         sleep 1
       done
+      sync_note "Steam quit after ${i}s"
       each_hoyoplay "$2" locked apply
+      sync_note "shortcuts written (status $?)"
       if [ "$4" = dx12 ] && ! locked dx12_switch "$3"; then
         game "$3"
         dialog caution "{1} couldn't be switched to D3DMetal, so it'll start in DX11." "$name" \
@@ -1341,7 +1356,7 @@ sync_cmd() {
       rm -f "$lock"
       # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
       if [ "$4" = add ] || ! open_game "$3"; then
-        open -n -a Steam
+        open -n -a Steam || sync_note "Steam didn't open (status $?)"
       fi
       echo "$(date '+%F %T') started Steam" ;;
     *)

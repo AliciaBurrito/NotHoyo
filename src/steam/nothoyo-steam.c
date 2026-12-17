@@ -207,10 +207,12 @@ static int match_exe(const char *name, const char *exe, uint32_t appid, void *ct
 static int game_id(const char *vdf, const char *exe) {
     char real[PATH_MAX];
     buf_t b = {0};
-    if (!realpath(exe, real) || !read_file(vdf, &b)) return 1;
+    // Each failure says why, as the sync log keeps it for bug reports.
+    if (!realpath(exe, real)) return fail("the game's file isn't there");
+    if (!read_file(vdf, &b)) return fail("couldn't read shortcuts.vdf");
     const char *want[2] = { real, NULL };
     if (each_shortcut(&b, match_exe, want) < 0) return fail("shortcuts.vdf isn't in a format this reads");
-    return want[1] ? 0 : 1;
+    return want[1] ? 0 : fail("no shortcut runs this game");
 }
 
 // Tabs and line breaks in launch options would break the columns, so they print as spaces.
