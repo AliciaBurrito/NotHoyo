@@ -913,3 +913,42 @@ msgstr "无法从 Steam 移除 {1} 的快捷方式。"
 #: tools/nothoyo
 msgid "Prefix {1} can't be removed safely, so it's kept."
 msgstr "无法安全移除游戏容器 {1}，因此已保留。"
+
+msgid "Open the XXMI Mods folder"
+msgstr "打开 XXMI 模组文件夹"
+
+#: nothoyo.sh
+msgid "Remove NotHoyo's XXMI folder and the mods in it too?"
+msgstr "也删除 NotHoyo 的 XXMI 文件夹及其中的模组吗？"
+
+#: nothoyo.sh
+msgid "Your mods are still in {1}."
+msgstr "你的模组仍保留在 {1}。"
+
+#: tools/nothoyo
+msgid "NotHoyo is downloading XXMI for {1}, so this time it starts without mods. They'll be there next time you play."
+msgstr "NotHoyo 正在为 {1} 下载 XXMI，所以这次启动不带模组。下次启动时就有了。"
+
+#: tools/nothoyo
+msgid "XXMI Mods only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn XXMI Mods off."
+msgstr "XXMI 模组只支持 DXMT，所以 {1} 这次启动不带模组。请在 NotProton 中将图形后端设为 DXMT，或关闭 XXMI 模组。"
+
+#: tools/nothoyo
+msgid "XXMI Mods needs a newer NotProton, so {1} is starting without mods. Update NotProton to use them."
+msgstr "XXMI 模组需要更新版本的 NotProton，所以 {1} 这次启动不带模组。更新 NotProton 后即可使用。"
+
+#: tools/nothoyo
+msgid "XXMI's files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game."
+msgstr "{1} 的 XXMI 文件在 NotHoyo 下载后被改动过，所以这次启动不带模组。关闭游戏后，NotHoyo 会重新下载。"
+
+#: tools/nothoyo
+msgid "Start {1} with XXMI mods? NotHoyo won't ask again."
+msgstr "要带 XXMI 模组启动 {1} 吗？NotHoyo 不会再询问。"
+
+#: tools/nothoyo
+msgid "Start without Mods"
+msgstr "不带模组启动"
+
+#: tools/nothoyo
+msgid "Start with Mods"
+msgstr "带模组启动"

@@ -154,6 +154,11 @@ zzz_opts=$(opts_of "$zzz")
 fails_ok "but not on DXMT" nothoyo dx12 ready "$zzz"
 "$helper" set-tool "$steam/config/config.vdf" "$(id_of "$zzz")" np-fex
 fails_ok "in either" nothoyo dx12 ready "$zzz"
+"$helper" set-shortcut "$vdf" "$(id_of "$zzz")" LaunchOptions \
+  "NOTPROTON_NOTHOYO_ZENLESS=1 NOTPROTON_NOTHOYO_ZENLESS_XXMI=1 CX_GRAPHICS_BACKEND=dxmt %command%"
+check "with XXMI Mods on it stays in DX11, so isn't switched" nothoyo dx12 ready "$zzz"
+"$helper" set-shortcut "$vdf" "$(id_of "$zzz")" LaunchOptions \
+  "NOTPROTON_NOTHOYO_ZENLESS=1 CX_GRAPHICS_BACKEND=dxmt %command%"
 mv "$gptk" "$work/d3d11.dll"
 check "with no D3DMetal for ARM64 there's nothing to switch to" nothoyo dx12 ready "$zzz"
 mv "$work/d3d11.dll" "$gptk"

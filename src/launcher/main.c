@@ -119,6 +119,13 @@ static BOOL dx12_possible(void) {
 // Starts ZZZ in DX12 unless HoYoPlay's Launch with DX12 was last unticked.
 static int run_zzz(const wchar_t *exe, const wchar_t *args) {
     static wchar_t dx12[CMDLINE_MAX];
+    // XXMI's mods are DX11 only.
+    wchar_t xxmi[4] = L"";
+    GetEnvironmentVariableW(L"NOTPROTON_NOTHOYO_ZENLESS_XXMI", xxmi, 4);
+    if (wcscmp(xxmi, L"1") == 0) {
+        log_msg("XXMI Mods is on, so starting in DX11");
+        return run_plain(exe, args);
+    }
     if (!unix_nothoyo(g_self_dir, "dx12", "get", exe)) {
         log_msg("Launch with DX12 is off, so DX11");
         return run_plain(exe, args);

@@ -34,6 +34,10 @@ description = 啟用遊戲隱藏的 HDR 支援。
 label       = 連線逾時修正
 description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，防止在 Rosetta 2 下啟動時當機。僅在遇到連線問題時使用。
 
+[NOTPROTON_NOTHOYO_GENSHIN_XXMI]
+label       = XXMI 模組
+description = 啟用 XXMI 模組支援。
+
 [NOTPROTON_NOTHOYO_ZENLESS]
 label       = 啟用 NotHoyo
 
@@ -41,12 +45,20 @@ label       = 啟用 NotHoyo
 label       = 連線逾時修正
 description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，防止在 Rosetta 2 下啟動時當機。僅在遇到連線問題時使用。
 
+[NOTPROTON_NOTHOYO_ZENLESS_XXMI]
+label       = XXMI 模組
+description = 啟用 XXMI 模組支援。
+
 [NOTPROTON_NOTHOYO_HONKAI3]
 label       = 啟用 NotHoyo
 
 [NOTPROTON_NOTHOYO_HONKAI3_CUTSCENES]
 label       = 影片播放修正
 description = 修正播放時只顯示黑畫面的影片。
+
+[NOTPROTON_NOTHOYO_HONKAI3_XXMI]
+label       = XXMI 模組
+description = 啟用 XXMI 模組支援。
 
 [NOTPROTON_NOTHOYO_PETITPLANET]
 label       = 啟用 NotHoyo

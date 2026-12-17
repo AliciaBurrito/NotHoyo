@@ -26,6 +26,7 @@ reinstall=0
 repair=0
 logs=0
 prefixes=0
+mods=0
 region=""
 uninstall=0
 # Prints $1 in the Mac's language through nothoyo, once it's installed, with {1}, {2} and so on
@@ -220,6 +221,7 @@ menu() {
   case "$have" in *cn*) actions="$actions reinstall_cn" ;; esac
   case "$have" in *global*) ;; *) actions="$actions global" ;; esac
   case "$have" in *cn*) ;; *) actions="$actions cn" ;; esac
+  [ ! -d "$support/NotHoyo/XXMI" ] || actions="$actions mods"
   [ -z "$have" ] || actions="$actions repair"
   actions="$actions prefixes logs uninstall quit"
   default=1
@@ -250,6 +252,7 @@ What would you like to do?" "HoYoPlay" ;;
       reinstall_cn) label=$(say "Reinstall {1}" "米哈游启动器") ;;
       cn) label=$(say "Install HoYoPlay for mainland China (米哈游启动器)") ;;
       global) label=$(say "Install the global HoYoPlay") ;;
+      mods) label=$(say "Open the XXMI Mods folder") ;;
       repair) label=$(say "Repair NotHoyo's Steam shortcuts") ;;
       prefixes) label=$(say "Manage NotHoyo's prefixes") ;;
       logs) label=$(say "Copy NotHoyo's logs to your Desktop") ;;
@@ -285,6 +288,7 @@ What would you like to do?" "HoYoPlay" ;;
     reinstall_cn) reinstall=1; region=cn ;;
     cn) region=cn; picked=1 ;;
     global) region=global; picked=1 ;;
+    mods) mods=1 ;;
     repair) repair=1 ;;
     prefixes) prefixes=1 ;;
     logs) logs=1 ;;
@@ -437,6 +441,11 @@ HoYoPlay's prefix, unless you picked another folder for them."
 # Does what the options or the menu asked for. It runs in a subshell, so wherever it stops, the
 # menu can come back. It isn't indented, as the messages in it run over several lines.
 job() {
+if [ "$mods" = 1 ]; then
+  sh "$plugins/nothoyo/nothoyo" xxmi open || exit
+  exit 0
+fi
+
 if [ "$logs" = 1 ]; then
   [ -f "$plugins/nothoyo/nothoyo" ] || die "NotHoyo isn't installed."
   sh "$plugins/nothoyo/nothoyo" logs || exit
@@ -509,6 +518,12 @@ Unblocking them asks for your password."
       && { sh "$plugins/nothoyo/nothoyo" hosts unblock || say "They're still blocked."; }
     gapped=0
   fi
+  # Mods are the player's own, so they stay unless the player says otherwise.
+  keep_mods=0
+  if [ -d "$support/NotHoyo/XXMI" ]; then
+    ask_no "Remove NotHoyo's XXMI folder and the mods in it too?" || keep_mods=1
+    gapped=0
+  fi
   # The prefixes are kept, so list them now, while NotHoyo can still tell which are its own.
   [ ! -f "$plugins/nothoyo/nothoyo" ] || sh "$plugins/nothoyo/nothoyo" prefixes > "$tmp/prefixes" 2> /dev/null || true
   # A copy of the translations, so the rest of the uninstall is still translated.
@@ -521,7 +536,12 @@ Unblocking them asks for your password."
   fi
   # The conf goes first, so NotProton never sees it without its files.
   rm -f "$plugins/nothoyo.conf"
-  rm -rf "$plugins/nothoyo" "$plugins/translations/nothoyo" "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo"
+  rm -rf "$plugins/nothoyo" "$plugins/translations/nothoyo" "$HOME/Library/Caches/NotHoyo"
+  if [ "$keep_mods" = 1 ]; then
+    find "$support/NotHoyo" -mindepth 1 -maxdepth 1 ! -name XXMI -exec rm -rf {} +
+  else
+    rm -rf "$support/NotHoyo"
+  fi
   rmdir "$plugins/translations" 2> /dev/null || true
   say ""
   if [ "$kept$trashed" = 11 ]; then
@@ -539,6 +559,7 @@ are kept, but they'll start without NotHoyo now."
       && say "Star Rail won't start properly without NotHoyo, so remove its shortcut or
 install NotHoyo again."
   fi
+  [ "$keep_mods" = 0 ] || say "Your mods are still in {1}." "$support/NotHoyo/XXMI"
   ids=$(awk '/^  [0-9]+  / { print $1 }' "$tmp/prefixes" 2> /dev/null | while read -r id; do
     [ ! -d "$steam/steamapps/compatdata/$id" ] || echo "$id"
   done)
@@ -938,5 +959,5 @@ while :; do
   files=""
   [ ! -d "$tmp/words" ] || files="$tmp/words"
   gapped=$(cat "$tmp/gapped")
-  back=1 options=0 reinstall=0 repair=0 prefixes=0 logs=0 uninstall=0 picked=0 region=$asked_region
+  back=1 options=0 reinstall=0 repair=0 prefixes=0 mods=0 logs=0 uninstall=0 picked=0 region=$asked_region
 done

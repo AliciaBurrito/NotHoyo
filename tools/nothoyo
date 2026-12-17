@@ -297,6 +297,8 @@ dx12_cmd() {
       zzz_shortcut "$2" || return 0
       # NotHoyo turned off for ZZZ, or not a Wine tool, so nothing to switch.
       case " $zzz_opts " in (*" NOTPROTON_NOTHOYO_ZENLESS=1 "*) ;; (*) return 0 ;; esac
+      # XXMI needs DXMT and its mods are DX11 only, so ZZZ stays in DX11.
+      case " $zzz_opts " in (*" NOTPROTON_NOTHOYO_ZENLESS_XXMI=1 "*) return 0 ;; esac
       [ "$zzz_flavor" = native ] && return 0
       # A FEX build without D3DMetal for ARM64 can't run DX12 at all.
       [ "$zzz_flavor" = fex ] && ! runner_has "$(cat "$steam/compatibilitytools.d/$zzz_tool/build" 2> /dev/null)" \
@@ -730,6 +732,253 @@ update_cmd() {
       ;;
     *)
       echo "usage: nothoyo update check|offer" >&2
+      return 2 ;;
+  esac
+}
+
+
+# --- xxmi ---------------------------------------------------------------------------------
+# Keeps XXMI's files up to date and decides at each launch whether the game starts with mods.
+# NotProton does the loading.
+
+xxmi_dir="$data_dir/XXMI"
+xxmi_state="$xxmi_dir/.nothoyo"
+xxmi_api=${NOTHOYO_XXMI_API:-https://api.github.com}
+xxmi_log="$HOME/Library/Logs/NotHoyo/nothoyo-xxmi.log"
+plugin_host=${NOTHOYO_PLUGIN_HOST:-$HOME/Library/Application Support/notproton/plugin-host.dylib}
+# XXMI's launcher trusts these public keys too. The tests use a key of their own.
+libs_repo=SpectrumQT/XXMI-Libs-Package
+libs_key=${NOTHOYO_XXMI_KEY:-MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEYac352uRGKZh6LOwK0fVDW/TpyECEfnRtUp+bP2PJPP63SWOkJ3a/d9pAnPfYezRVJ1hWjZtpRTT8HEAN/b4mWpJvqO43SAEV/1Q6vz9Rk/VvRV3jZ6B/tmqVnIeHKEb}
+
+# Looks up which XXMI importer a game uses and where it's published.
+xxmi_importer() {
+  case "${1##*/}" in
+    GenshinImpact.exe|YuanShen.exe)
+      imp=GIMI repo=SilentNightSound/GIMI-Package xrow=NOTPROTON_NOTHOYO_GENSHIN_XXMI
+      key=MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAET5SWORxEdlJ3RXWIFiuwMX6oyZedz+DgaxtsbpWyxNQJDgIDj4uKLLJlvhRNpnkFEuQntgJKzJs0SpASBEguPOTE7VSnmp+x5uyDmsQsWzsRSAZip++a02jqR/K2j18H ;;
+    ZenlessZoneZero.exe)
+      imp=ZZMI repo=leotorrez/ZZMI-Package xrow=NOTPROTON_NOTHOYO_ZENLESS_XXMI
+      key=MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEb11GjbKQS6SmRe8TcIc5VMu5Ob3moo5v2YeD+s53xEe4bVPGcToUNLu3Jgqo0OwWZ4RsNy1nR0HId6pR09HedyEMifxebsyPT3T5PH82QozEXHQlTDySklWUfGItoOdf ;;
+    BH3.exe)
+      imp=HIMI repo=leotorrez/HIMI-Package xrow=NOTPROTON_NOTHOYO_HONKAI3_XXMI
+      key=MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEeigvK7REsX3f/vb+RRuFkZt/6VRbykI2oQcEU3IiI3N9s6jWqKkxAE2cTC9wKXDlkeSzlHjPxgzrTrKdqwkFzROMjw5T2LixFB5BYaT633aU/cCiHDbArIJ46+GrqemG ;;
+    *) return 1 ;;
+  esac
+  key=${NOTHOYO_XXMI_KEY:-$key}
+  imp_dir="$xxmi_dir/$imp"
+  xxmi_on=""
+  eval "xxmi_on=\${$xrow-}"
+}
+
+# Prints the version, signature and $2 zip link of $1's latest release, one per line.
+xxmi_release() {
+  json=$(mktemp)
+  curl -fsL --max-time 20 -H 'Accept: application/vnd.github+json' "$xxmi_api/repos/$1/releases/latest" \
+      -o "$json" 2> /dev/null \
+    && /usr/bin/osascript -l JavaScript -e '
+      function run(argv) {
+        var r = JSON.parse($.NSString.stringWithContentsOfFileEncodingError(argv[0], 4, null).js);
+        var v = ((r.tag_name || "").match(/\d+\.\d+\.\d+/) || [""])[0];
+        var sig = ((r.body || "").match(/^## Signature[\r\n]+- ([A-Za-z0-9+\/=]+)\r?$/m) || ["", ""])[1];
+        var url = "";
+        (r.assets || []).forEach(function (a) {
+          if (a.name === argv[1] + "-v" + v + ".zip") url = a.browser_download_url;
+        });
+        return v && sig && url ? [v, sig, url].join("\n") : "";
+      }' "$json" "$2" 2> /dev/null | grep .
+  status=$?
+  rm -f "${json:?}"
+  return $status
+}
+
+# Checks that file $1 matches signature $2 from key $3. Both come in base64, as XXMI posts them.
+xxmi_signed() (
+  t=$(mktemp -d) || exit 1
+  trap 'rm -rf "${t:?}"' EXIT
+  printf '%s' "$3" | /usr/bin/openssl base64 -d -A > "$t/key.der" \
+    && /usr/bin/openssl pkey -pubin -inform DER -in "$t/key.der" -out "$t/key.pem" 2> /dev/null \
+    && printf '%s' "$2" | /usr/bin/openssl base64 -d -A > "$t/sig" \
+    && /usr/bin/openssl dgst -sha256 -verify "$t/key.pem" -signature "$t/sig" "$1" > /dev/null 2>&1
+)
+
+# Downloads $1's latest $2 zip into $4 unless it's still version $5. The zip has to be signed
+# with key $3, and the new version gets printed.
+xxmi_fetch() {
+  info=$(xxmi_release "$1" "$2") || { echo "nothoyo: couldn't read $1's latest release" >&2; return 1; }
+  version=$(printf '%s\n' "$info" | sed -n 1p)
+  [ "$version" != "${5-}" ] || return 0
+  curl -fsSL --max-time 300 "$(printf '%s\n' "$info" | sed -n 3p)" -o "$4.zip" \
+    || { echo "nothoyo: couldn't download $2 $version" >&2; return 1; }
+  xxmi_signed "$4.zip" "$(printf '%s\n' "$info" | sed -n 2p)" "$3" \
+    || { echo "nothoyo: $2 $version isn't signed by XXMI, so it's not used" >&2; return 1; }
+  mkdir -p "$4" && /usr/bin/unzip -qo "$4.zip" -d "$4" \
+    || { echo "nothoyo: couldn't unpack $2 $version" >&2; return 1; }
+  echo "$version"
+}
+
+xxmi_hashes() {
+  (cd "$imp_dir" 2> /dev/null && /usr/bin/shasum -a 256 d3d11.dll d3dcompiler_47.dll 2> /dev/null)
+}
+
+# Brings game $1's XXMI files up to date, keeping the player's d3dx.ini and Mods.
+xxmi_update() {
+  xxmi_importer "$1" || return 2
+  mkdir -p "$xxmi_state" || return 1
+  lock="$xxmi_state/$imp.lock"
+  # Only one download at a time. A lock left behind by a crash is cleared after half an hour.
+  if ! mkdir "$lock" 2> /dev/null; then
+    [ -n "$(find "$lock" -maxdepth 0 -mmin +30 2> /dev/null)" ] || return 0
+    rmdir "$lock" && mkdir "$lock" 2> /dev/null || return 0
+  fi
+  stage=$(mktemp -d "$xxmi_dir/.download.XXXXXX") || { rmdir "$lock"; return 1; }
+  trap 'rm -rf "${stage:?}"; rmdir "$lock"' EXIT
+  touch "$xxmi_state/$imp.checked"
+  had=$(sed -n 1p "$xxmi_state/$imp" 2> /dev/null)
+  # A changed or missing DLL means fetching the libraries again.
+  [ -n "$had" ] && [ "$(xxmi_hashes)" = "$(sed -n '2,$p' "$xxmi_state/$imp")" ] || had=""
+  libs=$(xxmi_fetch "$libs_repo" XXMI-PACKAGE "$libs_key" "$stage/libs" "${had%% *}") || return 1
+  pack=$(xxmi_fetch "$repo" "$imp-PACKAGE" "$key" "$stage/pack" "${had#* }") || return 1
+  [ -n "$libs$pack" ] || { echo "nothoyo: $imp is up to date ($had)"; return 0; }
+  [ -n "$libs" ] || libs=${had%% *}
+  [ -n "$pack" ] || pack=${had#* }
+
+  mkdir -p "$imp_dir/Mods" || return 1
+  if [ -d "$stage/pack" ]; then
+    [ -f "$stage/pack/d3dx.ini" ] || { echo "nothoyo: $imp $pack has no d3dx.ini, so it's not used" >&2; return 1; }
+    rm -rf "${stage:?}/pack/Mods" "${stage:?}/pack/d3d11.dll" "${stage:?}/pack/d3dcompiler_47.dll"
+    [ ! -f "$imp_dir/d3dx.ini" ] || rm -f "${stage:?}/pack/d3dx.ini"
+    cp -R "$stage/pack/." "$imp_dir/" || return 1
+  fi
+  if [ -d "$stage/libs" ]; then
+    for f in d3dcompiler_47.dll d3d11.dll; do
+      [ -f "$stage/libs/$f" ] || { echo "nothoyo: XXMI's libraries $libs have no $f" >&2; return 1; }
+    done
+    # Renamed into place, so a running game keeps the copies it already has open.
+    for f in d3dcompiler_47.dll d3d11.dll; do
+      cp "$stage/libs/$f" "$imp_dir/.$f.new" && mv -f "$imp_dir/.$f.new" "$imp_dir/$f" || return 1
+    done
+  fi
+  { echo "$libs $pack"; xxmi_hashes; } > "$xxmi_state/$imp"
+  echo "nothoyo: $imp is now $pack with XXMI's libraries $libs"
+}
+
+xxmi_hide() {
+  for f in d3dcompiler_47.dll d3d11.dll; do
+    [ ! -f "$imp_dir/$f" ] || mv -f "$imp_dir/$f" "$imp_dir/$f.nothoyo-off"
+  done
+  echo "nothoyo: $1, so this launch starts without mods"
+}
+
+xxmi_unhide() {
+  for f in d3dcompiler_47.dll d3d11.dll; do
+    [ -f "$imp_dir/$f.nothoyo-off" ] || continue
+    if [ -e "$imp_dir/$f" ]; then
+      rm -f "${imp_dir:?}/$f.nothoyo-off"
+    else
+      mv "$imp_dir/$f.nothoyo-off" "$imp_dir/$f"
+    fi
+  done
+}
+
+# Shows a dialog without holding up the launch. Tests just log it.
+xxmi_tell() {
+  if [ -n "${NOTHOYO_DRY_RUN-}" ]; then
+    shift 2
+    echo "nothoyo: told the player: $(text "$@")"
+  else
+    detach /dev/null "$@"
+  fi
+}
+
+xxmi_download() {
+  mkdir -p "$(dirname "$xxmi_log")"
+  if [ -n "${NOTHOYO_DRY_RUN-}" ]; then
+    sh "$0" xxmi update "$1" >> "$xxmi_log" 2>&1
+  else
+    detach "$xxmi_log" xxmi update "$1"
+  fi
+}
+
+# Older NotProton loads DLLs from a \\?\unix path, where 3DMigoto can't find its own files.
+xxmi_loader_ok() {
+  grep -q dosdevices "$plugin_host" 2> /dev/null
+}
+
+# Decides whether game $1 gets mods this launch. NotProton has already queued the DLLs, so
+# skipping mods means hiding them until the game closes.
+xxmi_prelaunch() {
+  xxmi_importer "$1" || return 0
+  xxmi_unhide
+  [ "$xxmi_on" = 1 ] || return 0
+  name=$(game "$1" && echo "$name")
+  if [ ! -f "$xxmi_state/$imp" ]; then
+    if [ ! -d "$xxmi_state/$imp.lock" ]; then
+      xxmi_download "$1"
+      xxmi_tell dialog note "NotHoyo is downloading XXMI for {1}, so this time it starts without mods. They'll be there next time you play." "$name"
+    fi
+    return 0
+  fi
+  backend=${CX_GRAPHICS_BACKEND:-auto}
+  if [ "$backend" != dxmt ]; then
+    xxmi_hide "the graphics backend is $backend"
+    xxmi_tell dialog caution "XXMI Mods only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn XXMI Mods off." "$name"
+    return 0
+  fi
+  if ! xxmi_loader_ok; then
+    xxmi_hide "NotProton is too old for XXMI"
+    xxmi_tell dialog caution "XXMI Mods needs a newer NotProton, so {1} is starting without mods. Update NotProton to use them." "$name"
+    return 0
+  fi
+  # Wait for the game to close before downloading, since any DLL put back now would get loaded.
+  if [ "$(xxmi_hashes)" != "$(sed -n '2,$p' "$xxmi_state/$imp")" ]; then
+    xxmi_hide "XXMI's DLLs aren't the ones NotHoyo downloaded"
+    xxmi_tell dialog caution "XXMI's files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game." "$name"
+    return 0
+  fi
+  if ! grep -qx "$imp" "$xxmi_state/accepted" 2> /dev/null; then
+    if [ -n "${NOTHOYO_XXMI_ANSWER-}" ]; then
+      answer=$NOTHOYO_XXMI_ANSWER
+    elif [ -n "${NOTHOYO_DRY_RUN-}" ]; then
+      answer=""
+    else
+      dialog caution "Start {1} with XXMI mods? NotHoyo won't ask again." "$name" -- "Start without Mods" "Start with Mods" > /dev/null
+      [ $? = 12 ] && answer=yes || answer=""
+    fi
+    if [ "$answer" != yes ]; then
+      xxmi_hide "the player hasn't said yes to mods yet"
+      return 0
+    fi
+    echo "$imp" >> "$xxmi_state/accepted"
+  fi
+  # 3DMigoto only runs in the exe its d3dx.ini names, and China's Genshin has a different one.
+  /usr/bin/perl -i -pe '$s = $1 if /^\s*\[([^\]]*)\]/; s/^(\s*target\s*=).*?(\r?)$/$1 '"${1##*/}"'$2/i if lc $s eq "loader"' \
+    "$imp_dir/d3dx.ini" 2> /dev/null
+  echo "nothoyo: starting with $imp's mods"
+}
+
+# Puts hidden DLLs back once the game closes. Changed DLLs are downloaded again, and new releases
+# are checked for once a day.
+xxmi_postexit() {
+  xxmi_importer "$1" || return 0
+  xxmi_unhide
+  [ "$xxmi_on" = 1 ] && [ -f "$xxmi_state/$imp" ] || return 0
+  [ "$(xxmi_hashes)" != "$(sed -n '2,$p' "$xxmi_state/$imp")" ] \
+    || [ -z "$(find "$xxmi_state/$imp.checked" -mtime -1 2> /dev/null)" ] || return 0
+  xxmi_download "$1"
+}
+
+xxmi_cmd() {
+  case "${1-}" in
+    update) xxmi_update "${2-}" ;;
+    open)
+      if [ -n "${2-}" ]; then
+        xxmi_importer "$2" || { echo "nothoyo: no XXMI for ${2##*/}" >&2; return 2; }
+        mkdir -p "$imp_dir/Mods" && open "$imp_dir/Mods"
+      else
+        mkdir -p "$xxmi_dir" && open "$xxmi_dir"
+      fi ;;
+    *)
+      echo "usage: nothoyo xxmi update <game exe> or open [game exe]" >&2
       return 2 ;;
   esac
 }
@@ -1549,6 +1798,7 @@ prelaunch() {
     [ -f "$data/$f" ] && mv "$data/$f" "$data/$f.nothoyo-bak" \
       && echo "nothoyo: hid $f"
   done
+  xxmi_prelaunch "$1"
   # Genshin only reads its HDR switch as it starts, so it's set each time, before the game
   # exists. The Wine server this starts is stopped again so the game starts as it would.
   if [ "${NOTPROTON_NOTHOYO_GENSHIN_HDR-}" = 1 ] && [ -n "${WINELOADER-}" ] && [ -n "${WINESERVER-}" ]; then
@@ -1585,6 +1835,7 @@ postexit() {
       mv "$data/$f.nothoyo-bak" "$data/$f" && echo "nothoyo: restored $f"
     fi
   done
+  xxmi_postexit "$2"
   update_cmd offer
   return 0
 }
@@ -1606,7 +1857,8 @@ case "$cmd" in
   hoyoplay-dir) hyp_paths "$1" InstallPath | head -n 1 ;;
   logs) logs_cmd ;;
   prefixes) prefixes_cmd "$@" ;;
+  xxmi) xxmi_cmd "$@" ;;
   *)
-    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|pick|hoyoplay-dir|logs|prefixes ..." >&2
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|pick|hoyoplay-dir|logs|prefixes|xxmi ..." >&2
     exit 2 ;;
 esac

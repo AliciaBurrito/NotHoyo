@@ -1,0 +1,162 @@
+#!/bin/sh
+# Checks XXMI Mods against made-up releases in a local folder, signed with a key made here. No GitHub,
+# no Wine and no dialogs.
+set -u
+suite=xxmi
+. "$(dirname "$0")/lib.sh"
+
+mkdir -p "$work/bin" "$work/api" "$work/files"
+cp "$root/tools/nothoyo" "$work/bin/"
+export HOME="$work/home" WINEPREFIX="$work/pfx" NOTPROTON_NOTHOYO_NO_UPDATES=1 NOTHOYO_DRY_RUN=1
+export NOTHOYO_XXMI_API="file://$work/api" NOTHOYO_PLUGIN_HOST="$work/plugin-host.dylib"
+nothoyo() { sh "$work/bin/nothoyo" "$@"; }
+ssl=/usr/bin/openssl
+xxmi="$HOME/Library/Application Support/NotHoyo/XXMI"
+gimi="$xxmi/GIMI"
+echo "... dosdevices ..." > "$NOTHOYO_PLUGIN_HOST"
+
+$ssl ecparam -name secp384r1 -genkey -noout -out "$work/key.pem" 2> /dev/null
+NOTHOYO_XXMI_KEY=$($ssl ec -in "$work/key.pem" -pubout -outform DER 2> /dev/null | $ssl base64 -A)
+export NOTHOYO_XXMI_KEY
+$ssl ecparam -name secp384r1 -genkey -noout -out "$work/other.pem" 2> /dev/null
+
+# publish <repo> <zip name> <version> <folder> [key]: a release of that folder, as GitHub's API has it.
+publish() {
+  zip="$work/files/$2-v$3.zip"
+  rm -f "$zip"
+  (cd "$4" && /usr/bin/zip -qr "$zip" .)
+  sig=$($ssl dgst -sha256 -sign "${5:-$work/key.pem}" "$zip" | $ssl base64 -A)
+  mkdir -p "$work/api/repos/$1/releases"
+  printf '{"tag_name":"v%s","body":"Fixes.\\r\\n\\r\\n## Signature\\r\\n- %s\\r\\n","assets":[{"name":"%s","browser_download_url":"file://%s"}]}' \
+    "$3" "$sig" "${zip##*/}" "$zip" > "$work/api/repos/$1/releases/latest"
+}
+
+mkdir -p "$work/libs" "$work/gimi/Core/GIMI" "$work/gimi/Mods/Shipped"
+echo "3DMigoto 1" > "$work/libs/d3d11.dll"
+echo "compiler 1" > "$work/libs/d3dcompiler_47.dll"
+echo "loader" > "$work/libs/3dmloader.dll"
+printf '[Loader]\r\ntarget = GenshinImpact.exe\r\nloader = XXMI Launcher.exe\r\n\r\n[Rendering]\r\ntarget = keep\r\n' \
+  > "$work/gimi/d3dx.ini"
+echo "core 1" > "$work/gimi/Core/GIMI/main.ini"
+echo "a mod the package shouldn't bring" > "$work/gimi/Mods/Shipped/mod.ini"
+publish SpectrumQT/XXMI-Libs-Package XXMI-PACKAGE 1.4.6 "$work/libs"
+publish SilentNightSound/GIMI-Package GIMI-PACKAGE 8.9.4 "$work/gimi"
+
+gi="$work/Genshin Impact Game"
+mkdir -p "$gi/GenshinImpact_Data"
+touch "$gi/GenshinImpact.exe" "$gi/YuanShen.exe"
+mkdir -p "$WINEPREFIX/drive_c/windows/system32"
+launch() { nothoyo prelaunch "$gi/${1:-GenshinImpact.exe}"; }
+done_playing() { nothoyo postexit 0 "$gi/${1:-GenshinImpact.exe}" > /dev/null; }
+loads() { test -f "$gimi/d3d11.dll" -a -f "$gimi/d3dcompiler_47.dll"; }
+hidden() { test ! -e "$gimi/d3d11.dll" -a -f "$gimi/d3d11.dll.nothoyo-off" -a -f "$gimi/d3dcompiler_47.dll.nothoyo-off"; }
+
+echo "== off"
+launch > /dev/null
+check "with XXMI Mods off, nothing is downloaded" test ! -e "$xxmi"
+
+echo "== the first launch"
+export NOTPROTON_NOTHOYO_GENSHIN_XXMI=1 CX_GRAPHICS_BACKEND=dxmt
+out=$(launch)
+check "it says mods come next time" sh -c 'printf "%s\n" "$1" | grep -q "downloading XXMI for Genshin Impact"' - "$out"
+same "XXMI's DLLs go in the game's importer folder" "3DMigoto 1
+compiler 1" "$(cat "$gimi/d3d11.dll" "$gimi/d3dcompiler_47.dll")"
+check "along with the importer's own files" test -f "$gimi/Core/GIMI/main.ini" -a -f "$gimi/d3dx.ini"
+check "and an empty Mods folder, not the package's" test -d "$gimi/Mods" -a ! -e "$gimi/Mods/Shipped"
+check "but not the loader, which isn't needed" test ! -e "$gimi/3dmloader.dll"
+check "and the versions are noted" grep -qx "1.4.6 8.9.4" "$xxmi/.nothoyo/GIMI"
+done_playing
+
+echo "== asking first"
+out=$(launch)
+check "until the player answers, the DLLs are hidden" hidden
+done_playing
+check "and back afterwards" loads
+check "with nothing left behind" test ! -e "$gimi/d3d11.dll.nothoyo-off"
+out=$(NOTHOYO_XXMI_ANSWER=no launch)
+check "Start without Mods hides them too" hidden
+done_playing
+out=$(NOTHOYO_XXMI_ANSWER=yes launch)
+check "Start with Mods lets them load" loads
+check "and says so" sh -c 'printf "%s\n" "$1" | grep -q "starting with GIMI'"'"'s mods"' - "$out"
+done_playing
+out=$(launch)
+check "and it doesn't ask again" loads
+done_playing
+
+echo "== d3dx.ini"
+launch YuanShen.exe > /dev/null
+same "China's Genshin becomes the target, only under [Loader]" "$(printf '[Loader]\r\ntarget = YuanShen.exe\r\nloader = XXMI Launcher.exe\r\n\r\n[Rendering]\r\ntarget = keep\r')" \
+  "$(cat "$gimi/d3dx.ini")"
+done_playing YuanShen.exe
+launch > /dev/null
+check "and back to the global one" grep -q '^target = GenshinImpact.exe' "$gimi/d3dx.ini"
+done_playing
+
+echo "== without mods"
+out=$(CX_GRAPHICS_BACKEND=d3dmetal launch)
+check "on D3DMetal they're hidden" hidden
+check "and the player is told why" sh -c 'printf "%s\n" "$1" | grep -q "only works with DXMT"' - "$out"
+done_playing
+check "and back afterwards" loads
+echo "older" > "$NOTHOYO_PLUGIN_HOST"
+out=$(launch)
+check "an older NotProton hides them" hidden
+check "and says to update it" sh -c 'printf "%s\n" "$1" | grep -q "needs a newer NotProton"' - "$out"
+done_playing
+echo "... dosdevices ..." > "$NOTHOYO_PLUGIN_HOST"
+echo "someone else's" > "$gimi/d3d11.dll"
+out=$(launch)
+check "a changed DLL is hidden" hidden
+check "and the player is told" sh -c 'printf "%s\n" "$1" | grep -q "have changed since NotHoyo downloaded them"' - "$out"
+done_playing
+check "once the game closes, the signed copy replaces it" \
+  sh -c 'test "$(cat "$1/d3d11.dll")" = "3DMigoto 1" && test ! -e "$1/d3d11.dll.nothoyo-off"' - "$gimi"
+rm "$gimi/d3dcompiler_47.dll"
+launch > /dev/null
+done_playing
+check "a missing one is fetched again too" test -f "$gimi/d3dcompiler_47.dll"
+out=$(launch)
+check "after which mods load" loads
+done_playing
+
+echo "== updates"
+printf 'the player'"'"'s own\r\n' > "$gimi/d3dx.ini"
+echo "mine" > "$gimi/Mods/mine.ini"
+echo "core 2" > "$work/gimi/Core/GIMI/main.ini"
+echo "3DMigoto 2" > "$work/libs/d3d11.dll"
+publish SpectrumQT/XXMI-Libs-Package XXMI-PACKAGE 1.4.7 "$work/libs"
+publish SilentNightSound/GIMI-Package GIMI-PACKAGE 8.9.5 "$work/gimi"
+nothoyo xxmi update "$gi/GenshinImpact.exe" > /dev/null 2>&1
+check "a new release gets installed" grep -qx "1.4.7 8.9.5" "$xxmi/.nothoyo/GIMI"
+same "with its files" "3DMigoto 2
+core 2" "$(cat "$gimi/d3d11.dll" "$gimi/Core/GIMI/main.ini")"
+check "keeping the player's d3dx.ini" grep -q "the player's own" "$gimi/d3dx.ini"
+check "and their mods" test -f "$gimi/Mods/mine.ini"
+same "with nothing new, nothing is downloaded" "nothoyo: GIMI is up to date (1.4.7 8.9.5)" \
+  "$(nothoyo xxmi update "$gi/GenshinImpact.exe" 2>&1)"
+echo "3DMigoto 3" > "$work/libs/d3d11.dll"
+publish SpectrumQT/XXMI-Libs-Package XXMI-PACKAGE 1.4.8 "$work/libs" "$work/other.pem"
+fails_ok "a release signed by another key is refused" nothoyo xxmi update "$gi/GenshinImpact.exe" 2> /dev/null
+same "and the last good one stays" "3DMigoto 2" "$(cat "$gimi/d3d11.dll")"
+check "with no download left behind" sh -c 'test -z "$(find "$1" -maxdepth 1 -name ".download.*")"' - "$xxmi"
+check "or a lock" test ! -e "$xxmi/.nothoyo/GIMI.lock"
+
+echo "== once a day"
+touch -t 202001010000 "$xxmi/.nothoyo/GIMI.checked"
+publish SpectrumQT/XXMI-Libs-Package XXMI-PACKAGE 1.4.9 "$work/libs"
+done_playing
+check "a day later, closing the game checks again" grep -qx "1.4.9 8.9.5" "$xxmi/.nothoyo/GIMI"
+publish SpectrumQT/XXMI-Libs-Package XXMI-PACKAGE 1.5.0 "$work/libs"
+done_playing
+check "but not twice in a day" grep -qx "1.4.9 8.9.5" "$xxmi/.nothoyo/GIMI"
+
+echo "== other games"
+zzz="$work/ZZZ"
+mkdir -p "$zzz"
+touch "$zzz/ZenlessZoneZero.exe"
+nothoyo prelaunch "$zzz/ZenlessZoneZero.exe" > /dev/null
+check "a game with XXMI Mods off gets nothing" test ! -e "$xxmi/ZZMI"
+check "Petit Planet has no XXMI" sh -c 'sh "$1" xxmi update /x/PetitPlanet.exe 2> /dev/null; test $? = 2' - "$work/bin/nothoyo"
+
+finish

@@ -77,6 +77,10 @@ msgid "Install the global HoYoPlay"
 msgstr ""
 
 #: nothoyo.sh
+msgid "Open the XXMI Mods folder"
+msgstr ""
+
+#: nothoyo.sh
 msgid "Repair NotHoyo's Steam shortcuts"
 msgstr ""
 
@@ -273,6 +277,10 @@ msgid "They're still blocked."
 msgstr ""
 
 #: nothoyo.sh
+msgid "Remove NotHoyo's XXMI folder and the mods in it too?"
+msgstr ""
+
+#: nothoyo.sh
 msgid "NotHoyo is uninstalled. The Steam shortcuts you kept will start without it now."
 msgstr ""
 
@@ -294,6 +302,10 @@ msgstr ""
 msgid ""
 "Star Rail won't start properly without NotHoyo, so remove its shortcut or\n"
 "install NotHoyo again."
+msgstr ""
+
+#: nothoyo.sh
+msgid "Your mods are still in {1}."
 msgstr ""
 
 #: nothoyo.sh
@@ -675,6 +687,34 @@ msgstr ""
 
 #: tools/nothoyo
 msgid "NotHoyo couldn't update, so it's still {1}. Try again later, or run the installer again."
+msgstr ""
+
+#: tools/nothoyo
+msgid "NotHoyo is downloading XXMI for {1}, so this time it starts without mods. They'll be there next time you play."
+msgstr ""
+
+#: tools/nothoyo
+msgid "XXMI Mods only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn XXMI Mods off."
+msgstr ""
+
+#: tools/nothoyo
+msgid "XXMI Mods needs a newer NotProton, so {1} is starting without mods. Update NotProton to use them."
+msgstr ""
+
+#: tools/nothoyo
+msgid "XXMI's files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Start {1} with XXMI mods? NotHoyo won't ask again."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Start without Mods"
+msgstr ""
+
+#: tools/nothoyo
+msgid "Start with Mods"
 msgstr ""
 
 #: tools/nothoyo
