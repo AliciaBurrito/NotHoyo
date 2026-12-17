@@ -181,6 +181,9 @@ on run argv
   if cancelPlace > 0 then
     set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
       cancel button (item cancelPlace of btns) with icon ic
+  else if dialogKind is "done" then
+    set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
+      with icon ic giving up after 10
   else
     set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
       with icon ic
@@ -581,9 +584,7 @@ update_cmd() {
              && NOTHOYO_ZIP="$releases/download/$tag/NotHoyo.zip" sh "$tmp/nothoyo.sh" --plugin-only \
                   > "$tmp/install.log" 2>&1; then
             rm -f "$state/available"
-            [ -n "${NOTHOYO_UPDATE_ANSWER-}" ] \
-              || /usr/bin/osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "NotHoyo"' \
-                   -e 'end run' "$(text "Updated to {1}." "$version")" > /dev/null 2>&1
+            [ -n "${NOTHOYO_UPDATE_ANSWER-}" ] || dialog "done" "NotHoyo has been updated to {1}." "$version" > /dev/null
           else
             dialog caution "NotHoyo couldn't update, so it's still {1}. Try again later, or run the installer again." \
               "$current" > /dev/null

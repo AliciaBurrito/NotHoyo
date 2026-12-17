@@ -515,10 +515,6 @@ msgstr ""
 "如需删除，请使用 NotProton 的“游戏容器”页面。删除 HoYoPlay 的游戏容器\n"
 "也会删除其中安装的游戏。"
 
-#: tools/nothoyo
-msgid "Updated to {1}."
-msgstr "已更新到 {1}。"
-
 
 #: tools/nothoyo
 msgid "Steam's shortcuts file in {1} can't be read, so nothing was changed."

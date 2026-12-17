@@ -441,10 +441,6 @@ msgid ""
 msgstr ""
 
 #: tools/nothoyo
-msgid "Updated to {1}."
-msgstr ""
-
-#: tools/nothoyo
 msgid "Steam's shortcuts file in {1} can't be read, so nothing was changed."
 msgstr ""
 
