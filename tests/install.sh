@@ -52,7 +52,7 @@ check "still executable from the zip" test -x "$work/unzipped/NotHoyo/Install-No
 HOME="$home" PATH="$work/fakebin:$PATH" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \
   /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' sh "$release/Install-NotHoyo.command" \
   < /dev/null > "$work/out" 2>&1
-check "which runs nothoyo.sh from its own folder" grep -q "is already installed" "$work/out"
+check "which runs nothoyo.sh from its own folder" grep -q "has been reinstalled" "$work/out"
 check "and waits to be closed" grep -q "Press Return to finish" "$work/out"
 
 # An update keeps the patch it has, so it doesn't download it again.
@@ -61,9 +61,17 @@ echo stale > "$plugins/translations/nothoyo/xx.lang"
 mkdir -p "$plugins/translations/other" && echo other > "$plugins/translations/other/it.lang"
 HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \
   sh "$release/nothoyo.sh" --plugin-only < /dev/null > "$work/out" 2>&1
-check "the same version again" grep -qx "NotHoyo $(cat "$root/VERSION") is already installed." "$work/out"
+check "the same version again" grep -qx "NotHoyo $(cat "$root/VERSION") has been reinstalled." "$work/out"
 check "keeps the patch without downloading it" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
 check "and replaces the old files" test ! -e "$plugins/nothoyo/stale-file"
+
+# A patch file that's gone or damaged is downloaded again, rather than copied as it is.
+rm "$plugins/nothoyo/patch/game_payload.dll"
+installer --plugin-only
+check "a missing patch file comes back" cmp -s "$plugins/nothoyo/patch/game_payload.dll" "$work/patch/game_payload.dll"
+echo damaged > "$plugins/nothoyo/patch/jadeite.exe"
+installer --plugin-only
+check "and so does a damaged one" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
 echo 0.0.1 > "$plugins/nothoyo/VERSION"
 check "an update" installer --plugin-only
 check "says which version it came from" grep -qx "NotHoyo has been updated from 0.0.1 to $(cat "$root/VERSION")." "$work/out"
@@ -115,9 +123,9 @@ check "with a blank line above and below the list" sh -c \
   'grep -A1 "What would you like to do" "$1" | tail -n 1 | grep -qx "" && grep -A1 "^  8  Quit" "$1" | tail -n 1 | grep -qx ""' - "$work/out"
 check "offering China's HoYoPlay" grep -q "^  3  Install HoYoPlay for mainland China" "$work/out"
 check "but not the global one it has" sh -c '! grep -q "Install the global HoYoPlay" "$1"' - "$work/out"
-check "and quits without installing" sh -c '! grep -Eq "has been installed|is already installed|has been updated" "$1"' - "$work/out"
+check "and quits without installing" sh -c '! grep -Eq "has been installed|has been reinstalled|has been updated" "$1"' - "$work/out"
 check "the menu's prefixes" menu 5
-check "goes straight there" sh -c '! grep -Eq "has been installed|is already installed|has been updated" "$1"' - "$work/out"
+check "goes straight there" sh -c '! grep -Eq "has been installed|has been reinstalled|has been updated" "$1"' - "$work/out"
 check "the menu's update" menu 1
 check "updates" grep -q "You already have a HoYoPlay shortcut" "$work/out"
 fails_ok "a choice it doesn't have" menu 9

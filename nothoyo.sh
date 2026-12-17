@@ -409,7 +409,10 @@ rm -rf "$new"
 cp -R "$files/plugins/nothoyo" "$new"
 if [ ! -d "$new/patch" ]; then
   old="$plugins/nothoyo/patch"
-  if [ "$(cat "$old/release-sha256" 2>/dev/null || true)" = "$patch_sha256" ]; then
+  # Kept only while every file still matches what was downloaded, so a deleted or damaged one
+  # comes back on the next run.
+  if [ "$(cat "$old/release-sha256" 2>/dev/null || true)" = "$patch_sha256" ] \
+     && (cd "$old" && shasum -a 256 --status -c files-sha256) 2> /dev/null; then
     cp -R "$old" "$new/patch"
   else
     say "Downloading the plugin..."
@@ -419,6 +422,8 @@ Check your internet connection, then run this installer again."; }
       || { rm -rf "$new"; die "The plugin download isn't the expected file, so nothing was changed."; }
     ditto -x -k "$tmp/patch.zip" "$new/patch"
     printf '%s\n' "$patch_sha256" > "$new/patch/release-sha256"
+    (cd "$new/patch" && shasum -a 256 jadeite.exe launcher_payload.dll game_payload.dll > files-sha256) \
+      || { rm -rf "$new"; die "The plugin download isn't the expected file, so nothing was changed."; }
   fi
 fi
 # Moving the old one aside first means its files are only missing for as long as the two
@@ -438,7 +443,7 @@ now=$(cat "$plugins/nothoyo/VERSION" 2> /dev/null || true)
 if [ "$had" = 0 ]; then
   say "NotHoyo {1} has been installed." "$now"
 elif [ "$was" = "$now" ]; then
-  say "NotHoyo {1} is already installed." "$now"
+  say "NotHoyo {1} has been reinstalled." "$now"
 elif [ -n "$was" ]; then
   say "NotHoyo has been updated from {1} to {2}." "$was" "$now"
 else

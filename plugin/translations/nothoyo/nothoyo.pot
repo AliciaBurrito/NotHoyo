@@ -219,7 +219,7 @@ msgid "NotHoyo {1} has been installed."
 msgstr ""
 
 #: nothoyo.sh
-msgid "NotHoyo {1} is already installed."
+msgid "NotHoyo {1} has been reinstalled."
 msgstr ""
 
 #: nothoyo.sh

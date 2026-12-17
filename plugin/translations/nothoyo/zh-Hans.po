@@ -264,8 +264,8 @@ msgid "NotHoyo {1} has been installed."
 msgstr "已安装 NotHoyo {1}。"
 
 #: nothoyo.sh
-msgid "NotHoyo {1} is already installed."
-msgstr "NotHoyo {1} 已经安装。"
+msgid "NotHoyo {1} has been reinstalled."
+msgstr "NotHoyo {1} 已重新安装。"
 
 #: nothoyo.sh
 msgid "NotHoyo has been updated from {1} to {2}."
