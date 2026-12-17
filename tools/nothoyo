@@ -576,6 +576,8 @@ update_cmd() {
       fi
       echo $$ > "$state/asking/pid"
       trap 'rm -rf "$state/asking"' EXIT
+      # Steam's TERM as it quits mustn't stop an update halfway, as outlive_steam explains.
+      trap '' TERM
 
       case "$(update_ask "$version" "$current" "$notes")" in
         Update)
@@ -1243,6 +1245,27 @@ sync_note() {
   echo "$(date '+%F %T') $*"
 }
 
+# Since its December 2026 update, Steam sends a TERM to a sync's whole process group as it quits.
+# The steps run with TERM ignored, and every command they start inherits that.
+outlive_steam() {
+  trap 'sync_note "kept going after a SIGTERM"' TERM
+  for sig in HUP INT PIPE; do
+    trap 'sync_note "stopped by SIG'"$sig"'"; exit 1' "$sig"
+  done
+  (trap '' TERM; "$@")
+}
+
+# Changes the shortcuts the moment Steam is gone, even if it's restarting. Steam writes its shortcuts
+# as it quits, and a new Steam takes a few seconds to read them again.
+apply_when_closed() {
+  echo $$ > "$lock"
+  steam_pid=$(pgrep -x steam_osx | head -n 1)
+  while [ -n "$steam_pid" ] && kill -0 "$steam_pid" 2> /dev/null; do sleep 0.5; done
+  each_hoyoplay "$1" locked apply
+  sync_note "shortcuts written (status $?)"
+  rm -f "$lock"
+}
+
 # The sync's detached runs log what they did, keeping only the recent ones.
 sync_detach() {
   mkdir -p "$(dirname "$sync_log")"
@@ -1290,6 +1313,40 @@ in_step() {
   [ -z "$gone$missing$stale" ]
 }
 
+# Quits Steam, writes the shortcuts and opens Steam again, logging each step so a restart that stops
+# halfway shows where.
+restart_steam() {
+  sync_note "process $$ in group $(ps -o pgid= -p $$ | tr -d ' '), started by $PPID"
+  echo $$ > "$lock"
+  find_hoyoplay "$1" && stop_hoyoplay
+  sync_note "HoYoPlay stopped"
+  i=0
+  while steam_running; do
+    # Steam turns a quit down while it still counts HoYoPlay as running, so keep asking.
+    [ $((i % 5)) = 0 ] && osascript -e 'quit app "Steam"' > /dev/null 2>&1
+    i=$((i + 1))
+    if [ "$i" -gt 60 ]; then
+      dialog caution "Steam didn't close, so nothing was changed." > /dev/null
+      rm -f "$lock"
+      return 1
+    fi
+    sleep 1
+  done
+  sync_note "Steam quit after ${i}s"
+  each_hoyoplay "$1" locked apply
+  sync_note "shortcuts written (status $?)"
+  if [ "$3" = dx12 ] && ! locked dx12_switch "$2"; then
+    game "$2"
+    dialog caution "{1} couldn't be switched to D3DMetal, so it'll start in DX11." "$name" \
+      > /dev/null
+  fi
+  rm -f "$lock"
+  # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
+  if [ "$3" = add ] || ! open_game "$2"; then
+    open -n -a Steam || sync_note "Steam didn't open (status $?)"
+  fi
+}
+
 sync_cmd() {
   each_failed=""
   case "$1" in
@@ -1311,54 +1368,14 @@ sync_cmd() {
       sync_detach when-closed "$2" ;;
     when-closed)
       echo "$(date '+%F %T') waiting for Steam to quit"
-      echo $$ > "$lock"
-      # Steam writes its shortcuts as it quits, and a new Steam takes a few seconds to read them
-      # again, so change them the moment this one is gone, even if it's restarting.
-      steam_pid=$(pgrep -x steam_osx | head -n 1)
-      while [ -n "$steam_pid" ] && kill -0 "$steam_pid" 2> /dev/null; do sleep 0.5; done
-      each_hoyoplay "$2" locked apply
-      rm -f "$lock" ;;
+      outlive_steam apply_when_closed "$2" ;;
     now | add | dx12)
       find_hoyoplay_for "$2" || return 1
       forget_added "$2"
       sync_detach restart "$(dirname "$hoyo_exe")" "$2" "$1" ;;
     restart)
       echo "$(date '+%F %T') restarting Steam for ${3##*/}"
-      # Each step and any signal that ends the restart are logged, so one that stops halfway shows where.
-      # Its group should be its own process, or a signal to the game's group reaches it too.
-      for sig in HUP INT PIPE TERM; do
-        trap 'sync_note "restart stopped by SIG'"$sig"'"; exit 1' "$sig"
-      done
-      sync_note "process $$ in group $(ps -o pgid= -p $$ | tr -d ' '), started by $PPID"
-      echo $$ > "$lock"
-      find_hoyoplay "$2" && stop_hoyoplay
-      sync_note "HoYoPlay stopped"
-      i=0
-      while steam_running; do
-        # Steam turns a quit down while it still counts HoYoPlay as running, so keep asking.
-        [ $((i % 5)) = 0 ] && osascript -e 'quit app "Steam"' > /dev/null 2>&1
-        i=$((i + 1))
-        if [ "$i" -gt 60 ]; then
-          dialog caution "Steam didn't close, so nothing was changed." > /dev/null
-          rm -f "$lock"
-          return 1
-        fi
-        sleep 1
-      done
-      sync_note "Steam quit after ${i}s"
-      each_hoyoplay "$2" locked apply
-      sync_note "shortcuts written (status $?)"
-      if [ "$4" = dx12 ] && ! locked dx12_switch "$3"; then
-        game "$3"
-        dialog caution "{1} couldn't be switched to D3DMetal, so it'll start in DX11." "$name" \
-          > /dev/null
-      fi
-      rm -f "$lock"
-      # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
-      if [ "$4" = add ] || ! open_game "$3"; then
-        open -n -a Steam || sync_note "Steam didn't open (status $?)"
-      fi
-      echo "$(date '+%F %T') started Steam" ;;
+      outlive_steam restart_steam "$2" "$3" "$4" && echo "$(date '+%F %T') started Steam" ;;
     *)
       echo "usage: nothoyo sync apply|check|later|repair <HoYoPlay folder>, or now|add|dx12 <game exe>" >&2
       return 2 ;;
