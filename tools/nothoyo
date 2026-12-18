@@ -1405,6 +1405,8 @@ game_files() {
 
 prelaunch() {
   [ -n "$1" ] || { echo "nothoyo: no game path" >&2; return 2; }
+  # Together with nothoyo.exe's first log lines, this shows how long Wine takes to start it.
+  echo "nothoyo: prelaunch at $(date +%T)"
   # HoYoPlay hasn't opened its storage yet, so a Play in DX11 can untick its box.
   if [ "${1##*/}" = launcher.exe ]; then
     dx12_cmd untick "${WINEPREFIX-}"

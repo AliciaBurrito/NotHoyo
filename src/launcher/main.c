@@ -381,6 +381,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
     if (!raw[0]) return fail(L"Nothing to launch. nothoyo.exe expects a game exe.");
     if (!path_to_dos(raw, exe, MAX_PATH)) return fail(L"Couldn't make sense of the path {1}.", raw);
     log_msg("asked to launch %ls", exe);
+    // With the prelaunch time in the run log, this shows whether a slow start comes before or after
+    // Wine creates the process.
+    FILETIME made, other, now;
+    if (GetProcessTimes(GetCurrentProcess(), &made, &other, &other, &other)) {
+        GetSystemTimeAsFileTime(&now);
+        ULARGE_INTEGER a = { .LowPart = made.dwLowDateTime, .HighPart = made.dwHighDateTime };
+        ULARGE_INTEGER b = { .LowPart = now.dwLowDateTime, .HighPart = now.dwHighDateTime };
+        log_msg("Wine created this process %lus earlier",
+                (unsigned long)((b.QuadPart - a.QuadPart) / 10000000ULL));
+    }
     update("check");
 
     // HoYoPlay's Start Game, and Steam's launch picker on a HoYoPlay shortcut, add
