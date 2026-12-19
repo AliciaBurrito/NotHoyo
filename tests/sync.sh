@@ -302,6 +302,80 @@ check "a removed shortcut's prefix, by its game" grep -q "$hi3s_id  Honkai Impac
 check "and one found by its log" grep -q "3999999999  Genshin Impact .*no shortcut uses it any more" "$work/prefixes.txt"
 check "and says where to delete them" grep -q "Prefixes page in NotProton" "$work/prefixes.txt"
 
+# Which prefixes can go to the Trash, which is a folder here.
+compat="$steam/steamapps/compatdata"
+mkdir -p "$work/trash" "$work/servers"
+printf '#!/bin/sh\nmv "$1" "%s/trash/"\n' "$work" > "$work/trash.sh"
+chmod +x "$work/trash.sh"
+export NOTHOYO_WINE_SERVERS="$work/servers"
+# ran <id> <exe>: a prefix whose game started with a NotHoyo row on.
+ran() {
+  mkdir -p "$compat/$1/pfx"
+  printf '=== launching (waitforexitandrun): /wine %s ===\n=== NOTPROTON_NOTHOYO_GENSHIN runs nothoyo before the game ===\n' "$2" \
+    > "$compat/$1/notproton-run.log"
+}
+state_of() { nothoyo prefixes rows | awk -F '\t' -v id="$1" '$1 == id { print $7 }'; }
+trash() { env NOTHOYO_TRASH="$work/trash.sh" sh "$work/bin/nothoyo" prefixes trash "$@" > "$work/trash.log" 2>&1; }
+ran 3999999999 /Games/GI/GenshinImpact.exe
+same "a game's prefix can be removed" ok "$(state_of 3999999999)"
+same "and HoYoPlay's, naming the games inside it" "ok|hoyoplay|yes|Honkai Impact 3rd" \
+  "$(nothoyo prefixes rows | awk -F '\t' '$1 == 3000000001 { print $7 "|" $5 "|" $6 "|" $8 }')"
+ran 3999999998 /Games/Other/Other.exe
+same "but not one for a program NotHoyo doesn't know" unknown "$(state_of 3999999998)"
+ran 12345 /Games/GI/GenshinImpact.exe
+same "nor a Steam game's" unknown "$(state_of 12345)"
+ran 3999999995 "$compat/3999999995/pfx/drive_c/GenshinImpact.exe"
+same "nor one with its own game inside" unknown "$(state_of 3999999995)"
+mkdir -p "$compat/3999999997/pfx"
+same "one that never ran with NotHoyo isn't listed" "" "$(state_of 3999999997)"
+fails_ok "or removed by id" trash 3999999997
+mkdir -p "$work/elsewhere/pfx"
+ln -s "$work/elsewhere" "$compat/3999999996"
+printf '3999999996\t/Games/GI/GenshinImpact.exe\n' >> "$HOME/Library/Application Support/NotHoyo/prefixes"
+same "nor can a link to another folder" unknown "$(state_of 3999999996)"
+rm "${compat:?}/3999999996"
+"$helper" add-shortcut "$vdf" 3000000009 Tool "$compat/3999999999/pfx/drive_c/Tool.exe" "$compat/3999999999" "%command%"
+same "nor one that another shortcut has a program in" shared "$(state_of 3999999999)"
+fails_ok "even by id" trash 3999999999
+"$helper" remove-shortcut "$vdf" 3000000009
+cp "$vdf" "$work/good.vdf"
+printf 'broken' > "$vdf"
+same "nor any while Steam's shortcuts can't be read" unreadable "$(state_of 3999999999)"
+fails_ok "even by id" trash 3999999999
+cp "$work/good.vdf" "$vdf"
+# hold <id>: keeps a prefix's Wine server lock open, as a running game does.
+hold() {
+  lock_dir="$work/servers/server-$(stat -f '%d %i' "$compat/$1/pfx" | awk '{ printf "%x-%x", $1, $2 }')"
+  mkdir -p "$lock_dir"
+  exec 9> "$lock_dir/lock"
+}
+hold 3999999999
+same "nor one that's running" running "$(state_of 3999999999)"
+fails_ok "even by id" trash 3999999999
+exec 9>&-
+same "until it stops" ok "$(state_of 3999999999)"
+hi3_id=$(id_of "$hi3")
+mkdir -p "$compat/$hi3_id/pfx"
+hold "$hi3_id"
+same "nor HoYoPlay's while a game inside it runs" running "$(state_of 3000000001)"
+fails_ok "even by id" trash 3000000001
+exec 9>&-
+fails_ok "nothing goes while Steam is open" env NOTHOYO_STEAM_OPEN=1 NOTHOYO_TRASH="$work/trash.sh" sh "$work/bin/nothoyo" prefixes trash 3999999999
+for bad in "" . .. / "3999999999/pfx" "../compatdata" 0; do
+  fails_ok "\"$bad\" isn't a prefix" trash "$bad"
+done
+same "so nothing has reached the Trash" "" "$(ls "$work/trash")"
+fails_ok "a Trash that fails is reported" nothoyo prefixes trash --shortcuts "$hi3_id"
+check "and the prefix stays" test -d "$compat/$hi3_id/pfx"
+check "with its shortcut" sh -c '"$1" shortcuts "$2" | cut -f1 | grep -qx "$3"' - "$helper" "$vdf" "$hi3_id"
+check "a removable one" trash 3999999999
+same "goes to the Trash on its own" 3999999999 "$(ls "$work/trash")"
+check "with everything in it" test -d "$work/trash/3999999999/pfx"
+check "leaving the others" test -d "$compat/3999999998/pfx" -a -f "$hyp/launcher.exe"
+check "and Steam's shortcuts" cmp -s "$vdf" "$work/good.vdf"
+rm -r "${compat:?}/12345" "${compat:?}/3999999998" "${compat:?}/3999999997" "${compat:?}/3999999995" "${compat:?}/${hi3_id:?}"
+mv "$work/trash/3999999999" "$compat/"
+
 # The logs zip, with Finder's reveal stubbed out.
 mkdir -p "$work/fakebin" "$HOME/Desktop" "$(dirname "$pfx")/pfx/drive_c/users/me/AppData/Local/NotHoyo" \
   "$HOME/Library/Logs/NotHoyo"

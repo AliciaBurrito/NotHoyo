@@ -395,8 +395,8 @@ Attach it to your bug report." "$(basename "$zip")"
 
 
 # --- prefixes -----------------------------------------------------------------------------
-# Lists NotHoyo's prefixes with their size, last use, and whether a shortcut still uses them. Deleting
-# is left to NotProton's Prefixes page.
+# Lists NotHoyo's prefixes with their size, last use, and whether a shortcut still uses them. The
+# installer builds its menu from `prefixes rows` and removes them with `prefixes trash`.
 
 # Pads to a width in columns, counting Chinese characters as two.
 pad() {
@@ -405,7 +405,8 @@ pad() {
     print $s, " " x ($w < $ARGV[0] ? $ARGV[0] - $w : 0)' "$1" "$2"
 }
 
-prefixes_cmd() {
+# Reads every account's shortcuts, and the prefixes NotHoyo noted or that started with a NotHoyo row on.
+read_prefixes() {
   compat="$steam/steamapps/compatdata"
   readable=1
   shortcuts=""
@@ -420,37 +421,162 @@ prefixes_cmd() {
       basename "$(dirname "$f")"
     done
   } | grep -E '^[0-9]+$' | sort -u)
+}
+
+# The exe prefix $1 was last known for, from NotHoyo's note or its last launch.
+last_exe() {
+  noted=$(awk -F '\t' -v id="$1" '$1 == id { print $2; exit }' "$data_dir/prefixes" 2> /dev/null)
+  [ -n "$noted" ] || noted=$(sed -n 's/^=== launching ([^)]*): .* \(\/.*\.exe\) ===$/\1/p' "$compat/$1/notproton-run.log" 2> /dev/null | tail -n 1)
+  printf '%s\n' "$noted"
+}
+
+# Whether something runs in prefix $1. Wine's server keeps a lock open in a folder named after
+# the prefix's device and inode.
+prefix_running() {
+  lock_file="${NOTHOYO_WINE_SERVERS:-/tmp/.wine-$(id -u)}/server-$(stat -f '%Xd-%Xi' "$compat/$1/pfx" | tr 'A-F' 'a-f')/lock"
+  [ -e "$lock_file" ] && [ -n "$(/usr/sbin/lsof -t -- "$lock_file" 2> /dev/null)" ]
+}
+
+# The exe of prefix $1: from its shortcut, else from what NotHoyo remembers.
+exe_of() {
+  found_exe=$(printf '%s\n' "$shortcuts" | awk -F '\t' -v id="$1" '$1 == id { print $2; exit }')
+  [ -n "$found_exe" ] || found_exe=$(last_exe "$1")
+  printf '%s\n' "$found_exe"
+}
+
+# Sets state to ok if prefix $1 can go to the Trash, or to what's in the way. Also sets exe, name and
+# kind. Any doubt means it can't.
+check_prefix() {
+  state=unknown kind=game
+  exe=$(exe_of "$1")
+  game "$exe" 2> /dev/null || { name=$(text "Unknown game"); return 0; }
+  [ "${exe##*/}" != launcher.exe ] || kind=hoyoplay
+  [ "$1" -gt 2147483647 ] 2> /dev/null || return 0
+  printf '%s\n' "$ids" | grep -qx "$1" || return 0
+  [ -d "$compat/$1/pfx" ] && [ ! -L "$compat/$1" ] && [ ! -L "$compat/$1/pfx" ] || return 0
+  # A game inside its own prefix isn't how NotHoyo sets one up.
+  case "$kind $exe" in (game*"/compatdata/$1/"*) return 0 ;; esac
+  state=unreadable
+  [ "$readable" = 1 ] || return 0
+  state=shared
+  printf '%s\n' "$shortcuts" | awk -F '\t' -v id="$1" \
+    '($1 == id || index($2, "/compatdata/" id "/")) && (" " $3 " ") !~ / NOTPROTON_NOTHOYO_[A-Z0-9_]+=1 / { other = 1 }
+     END { exit other }' || return 0
+  # HoYoPlay's games run in prefixes of their own, but from files in this one.
+  state=running
+  for other in $ids; do
+    [ "$other" = "$1" ] || case "$(exe_of "$other")" in (*"/compatdata/$1/"*) ;; (*) continue ;; esac
+    [ ! -d "$compat/$other/pfx" ] || ! prefix_running "$other" || return 0
+  done
+  state=ok
+}
+
+# The names of the games installed inside HoYoPlay's prefix $1, whose exe is $2.
+games_inside() (
+  hoyo_exe=$2 games="$(dirname "$2")/games" pfx="$compat/$1/pfx"
+  installed | while IFS= read -r f; do
+    case "$f" in (*"/compatdata/$1/"*) game "$f" && printf '%s\n' "$name" ;; esac
+  done | sort -u | paste -s -d , - | sed 's/,/, /g'
+)
+
+# When prefix $1 was last used, and whether it's in Steam.
+prefix_status() {
+  used=$(stat -f %Sm -t %Y-%m-%d "$compat/$1/notproton-run.log" 2> /dev/null || true)
+  in_steam=no
+  ! printf '%s\n' "$shortcuts" | cut -f1 | grep -qx "$1" || in_steam=yes
+  case "${used:+used}/$in_steam/$readable" in
+    /yes/*) text "never used, in Steam" ;;
+    /no/1) text "never used, no shortcut uses it any more" ;;
+    /no/*) text "never used, Steam's shortcuts couldn't be read" ;;
+    used/yes/*) text "last used {1}, in Steam" "$used" ;;
+    used/no/1) text "last used {1}, no shortcut uses it any more" "$used" ;;
+    *) text "last used {1}, Steam's shortcuts couldn't be read" "$used" ;;
+  esac
+}
+
+# Removes the shortcuts to programs inside prefix $1, and with $2 set to yes, the prefix's own too.
+drop_shortcuts() {
+  for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
+    [ -f "$vdf" ] || continue
+    "$helper" shortcuts "$vdf" 2> /dev/null | awk -F '\t' -v id="$1" -v own="$2" \
+      '($1 == id && own == "yes") || index($2, "/compatdata/" id "/") { print $1 "\t" $2 }' > "$drop"
+    [ -s "$drop" ] || continue
+    cp "$vdf" "$vdf.before-nothoyo"
+    grid="$(dirname "$vdf")/grid"
+    while IFS='	' read -r gone_id gone_exe; do
+      game "$gone_exe" 2> /dev/null || name=$(text "Unknown game")
+      if "$helper" remove-shortcut "$vdf" "$gone_id"; then
+        rm -f "$grid/${gone_id}p.png" "$grid/${gone_id}_hero.png" "$grid/${gone_id}_logo.png" "$grid/${gone_id}.png"
+        text "{1}'s shortcut has been removed from Steam." "$name"
+      else
+        text "{1}'s shortcut couldn't be removed from Steam." "$name" >&2
+        failed=1
+      fi
+    done < "$drop"
+  done
+}
+
+prefixes_cmd() {
+  read_prefixes
+  case "${1-}" in
+    '') [ $# = 0 ] || return 2 ;;
+    any)
+      for id in $ids; do [ ! -d "$compat/$id" ] || return 0; done
+      return 1 ;;
+    rows)
+      # For the installer: id, line to show, name, size, kind, in Steam, state and games inside.
+      for id in $ids; do
+        [ -d "$compat/$id" ] || continue
+        check_prefix "$id"
+        size=$(du -sh "$compat/$id" 2> /dev/null | cut -f1 | tr -d ' ')
+        inside=""
+        [ "$kind" != hoyoplay ] || inside=$(games_inside "$id" "$exe")
+        in_steam=no
+        ! printf '%s\n' "$shortcuts" | cut -f1 | grep -qx "$id" || in_steam=yes
+        line=$(printf '%s %6s  %s' "$(pad "$name" 20)" "$size" "$(prefix_status "$id")")
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+          "$id" "$line" "$name" "${size:--}" "$kind" "$in_steam" "$state" "${inside:--}"
+      done
+      return 0 ;;
+    trash)
+      shift
+      own=no
+      [ "${1-}" != --shortcuts ] || { own=yes; shift; }
+      steam_running && { text "Steam is open, so nothing was changed." >&2; return 1; }
+      failed=0
+      drop=$(mktemp)
+      for id in "$@"; do
+        read_prefixes
+        check_prefix "$id"
+        label=$name
+        if [ "$state" != ok ]; then
+          text "Prefix {1} can't be removed safely, so it's kept." "$id" >&2
+          failed=1
+        # Only ever to the Trash. If that fails, the prefix and its shortcuts stay as they are.
+        elif "${NOTHOYO_TRASH:-/usr/bin/trash}" "$compat/$id" > /dev/null 2>&1 && [ ! -e "$compat/$id" ]; then
+          text "{1}'s prefix is in the Trash." "$label"
+          # HoYoPlay is gone with its prefix, so its shortcut always goes too.
+          if [ "$kind" = hoyoplay ]; then drop_shortcuts "$id" yes; else drop_shortcuts "$id" "$own"; fi
+        else
+          text "{1}'s prefix couldn't be moved to the Trash, so it's kept." "$label" >&2
+          failed=1
+        fi
+      done
+      rm -f "$drop"
+      return "$failed" ;;
+    *)
+      echo "usage: nothoyo prefixes [any | rows | trash [--shortcuts] <id> ...]" >&2
+      return 2 ;;
+  esac
   found=0
   for id in $ids; do
     [ -d "$compat/$id" ] || continue
-    # The exe: from the shortcut, else from NotHoyo's note, else from the last launch.
-    exe=$(printf '%s\n' "$shortcuts" | awk -F '\t' -v id="$id" '$1 == id { print $2; exit }')
-    in_steam=1
-    if [ -z "$exe" ]; then
-      in_steam=0
-      exe=$(awk -F '\t' -v id="$id" '$1 == id { print $2; exit }' "$data_dir/prefixes" 2> /dev/null)
-      [ -n "$exe" ] || exe=$(sed -n 's/^=== launching ([^)]*): .* \(\/.*\.exe\) ===$/\1/p' "$compat/$id/notproton-run.log" 2> /dev/null | tail -n 1)
-    fi
+    exe=$(exe_of "$id")
     game "$exe" 2> /dev/null || name=$(text "Unknown game")
     size=$(du -sh "$compat/$id" 2> /dev/null | cut -f1)
-    used=$(stat -f %Sm -t %Y-%m-%d "$compat/$id/notproton-run.log" 2> /dev/null || true)
     [ "$found" = 1 ] || { text "NotHoyo's prefixes:"; echo; }
     found=1
-    if [ -z "$used" ]; then
-      if [ "$in_steam" = 1 ]; then
-        status=$(text "never used, in Steam")
-      elif [ "$readable" = 1 ]; then
-        status=$(text "never used, no shortcut uses it any more")
-      else
-        status=$(text "never used, Steam's shortcuts couldn't be read")
-      fi
-    elif [ "$in_steam" = 1 ]; then
-      status=$(text "last used {1}, in Steam" "$used")
-    elif [ "$readable" = 1 ]; then
-      status=$(text "last used {1}, no shortcut uses it any more" "$used")
-    else
-      status=$(text "last used {1}, Steam's shortcuts couldn't be read" "$used")
-    fi
+    status=$(prefix_status "$id")
     printf '  %s  %s %6s  %s\n' "$id" "$(pad "$name" 20)" "$size" "$status"
     case "$exe" in
       "$compat/$id/"*)
@@ -1479,7 +1605,7 @@ case "$cmd" in
   pick) pick_cmd "$1" ;;
   hoyoplay-dir) hyp_paths "$1" InstallPath | head -n 1 ;;
   logs) logs_cmd ;;
-  prefixes) prefixes_cmd ;;
+  prefixes) prefixes_cmd "$@" ;;
   *)
     echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|pick|hoyoplay-dir|logs|prefixes ..." >&2
     exit 2 ;;

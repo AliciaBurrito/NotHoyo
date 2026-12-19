@@ -19,6 +19,8 @@ printf '#!/bin/sh\n' > "$work/guard/osascript"
 printf '#!/bin/sh\n' > "$work/guard/open"
 chmod +x "$work/guard/pgrep" "$work/guard/osascript" "$work/guard/open"
 export PATH="$work/guard:$PATH"
+# The real Trash is off limits too, so this fails unless a test gives its own stand-in.
+export NOTHOYO_TRASH=/usr/bin/false
 
 # check <what it checks> <command ...>: passes when the command succeeds.
 check() {

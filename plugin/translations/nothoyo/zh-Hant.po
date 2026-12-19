@@ -17,10 +17,10 @@ msgid ""
 "                             options, and add back games you removed from Steam\n"
 "  nothoyo.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a\n"
 "                             bug report\n"
-"  nothoyo.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are\n"
-"                             unused\n"
-"  nothoyo.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and\n"
-"                             offering to remove its Steam shortcuts\n"
+"  nothoyo.sh --prefixes      list NotHoyo's prefixes and their sizes, and choose\n"
+"                             ones to remove\n"
+"  nothoyo.sh --uninstall     remove NotHoyo, keeping your games, prefixes and\n"
+"                             shortcuts unless you choose to remove them\n"
 "  nothoyo.sh --help          show this"
 msgstr ""
 "  nothoyo.sh                 安裝外掛程式，然後詢問其餘設定\n"
@@ -33,9 +33,9 @@ msgstr ""
 "                             並重新加入你從 Steam 移除的遊戲\n"
 "  nothoyo.sh --logs          將 NotHoyo 的記錄檔打包成 zip 放到桌面，\n"
 "                             用於提交錯誤報告\n"
-"  nothoyo.sh --prefixes      列出 NotHoyo 的遊戲容器、大小以及哪些已不再使用\n"
-"  nothoyo.sh --uninstall     移除 NotHoyo，保留你的遊戲和遊戲容器，\n"
-"                             並詢問是否移除其 Steam 捷徑\n"
+"  nothoyo.sh --prefixes      列出 NotHoyo 的遊戲容器及其大小，並選擇要移除的\n"
+"  nothoyo.sh --uninstall     移除 NotHoyo，保留你的遊戲、遊戲容器\n"
+"                             和捷徑，除非你選擇移除\n"
 "  nothoyo.sh --help          顯示此說明"
 
 #: nothoyo.sh
@@ -99,10 +99,6 @@ msgid "Repair NotHoyo's Steam shortcuts"
 msgstr "修復 NotHoyo 的 Steam 捷徑"
 
 #: nothoyo.sh
-msgid "List NotHoyo's prefixes"
-msgstr "列出 NotHoyo 的遊戲容器"
-
-#: nothoyo.sh
 msgid "Copy NotHoyo's logs to your Desktop"
 msgstr "將 NotHoyo 的記錄檔複製到桌面"
 
@@ -137,14 +133,6 @@ msgid ""
 msgstr ""
 "需要關閉 Steam 才能移除它們，之後會重新開啟。\n"
 "如果保持 Steam 開啟，稍後需要再次執行此安裝程式來完成。"
-
-#: nothoyo.sh
-msgid ""
-"Nothing was removed. When you're ready, quit Steam and run this installer\n"
-"again to finish uninstalling."
-msgstr ""
-"未移除任何內容。準備好後，請結束 Steam 並再次執行此安裝程式\n"
-"來完成解除安裝。"
 
 #: nothoyo.sh
 msgid ""
@@ -741,3 +729,187 @@ msgstr "加入 Steam"
 #: src/launcher/main.c
 msgid "Add and Play"
 msgstr "加入並遊玩"
+
+#: nothoyo.sh
+msgid "Move {1}'s prefix ({2}) to the Trash?"
+msgstr "要將 {1} 的遊戲容器（{2}）移到垃圾桶嗎？"
+
+#: nothoyo.sh
+msgid "NotHoyo is uninstalled."
+msgstr "NotHoyo 已解除安裝。"
+
+#: nothoyo.sh
+msgid "What you removed takes up space until you empty the Trash."
+msgstr "在你清空垃圾桶之前，移除的內容仍會佔用空間。"
+
+#: tools/nothoyo
+msgid "{1}'s prefix is in the Trash."
+msgstr "{1} 的遊戲容器已移到垃圾桶。"
+
+#: tools/nothoyo
+msgid "{1}'s prefix couldn't be moved to the Trash, so it's kept."
+msgstr "無法將 {1} 的遊戲容器移到垃圾桶，因此已保留。"
+
+#: nothoyo.sh
+msgid ""
+"The prefixes you kept take up {1}. To free it, delete them from the Prefixes\n"
+"page in NotProton."
+msgstr ""
+"你保留的遊戲容器佔用 {1}。如需釋放空間，\n"
+"請在 NotProton 的「遊戲容器」頁面中將其刪除。"
+
+#: nothoyo.sh
+msgid "Manage NotHoyo's prefixes"
+msgstr "管理 NotHoyo 的遊戲容器"
+
+#: nothoyo.sh
+msgid "Steam needs to close to remove prefixes. It will reopen afterwards."
+msgstr "需要關閉 Steam 才能移除遊戲容器，之後會重新打開。"
+
+#: nothoyo.sh
+msgid "Nothing was removed."
+msgstr "未移除任何內容。"
+
+#: nothoyo.sh
+msgid "It can't be removed while it's running."
+msgstr "正在執行，無法移除。"
+
+#: nothoyo.sh
+msgid "It can't be removed, as a shortcut that doesn't use NotHoyo needs it."
+msgstr "無法移除，因為有未使用 NotHoyo 的捷徑需要它。"
+
+#: nothoyo.sh
+msgid "It can't be removed, as Steam's shortcuts can't be read."
+msgstr "無法移除，因為無法讀取 Steam 捷徑。"
+
+#: nothoyo.sh
+msgid "It can't be removed here, as NotHoyo isn't sure it's safe."
+msgstr "無法在此移除，因為 NotHoyo 不確定這樣做是否安全。"
+
+#: nothoyo.sh
+msgid ""
+"Removing {1}'s prefix uninstalls {1} and the games inside it: {2}.\n"
+"You'd have to download them again. Their Steam shortcuts go too."
+msgstr ""
+"移除 {1} 的遊戲容器會解除安裝 {1} 及其中的遊戲：{2}。\n"
+"之後需要重新下載。它們的 Steam 捷徑也會一併移除。"
+
+#: nothoyo.sh
+msgid "Removing {1}'s prefix uninstalls {1}. Its Steam shortcut goes too."
+msgstr "移除 {1} 的遊戲容器會解除安裝 {1}，其 Steam 捷徑也會一併移除。"
+
+#: nothoyo.sh
+msgid ""
+"This only removes the settings and login in {1}'s prefix.\n"
+"The game itself stays installed."
+msgstr ""
+"這只會移除 {1} 的遊戲容器中的設定和登入資訊。\n"
+"遊戲本身仍會保留。"
+
+#: nothoyo.sh
+msgid "If you keep its Steam shortcut, the game starts with a new prefix next time."
+msgstr "如果保留其 Steam 捷徑，遊戲下次啟動時會使用新的遊戲容器。"
+
+#: nothoyo.sh
+msgid "Remove {1}'s Steam shortcut too?"
+msgstr "也要移除 {1} 的 Steam 捷徑嗎？"
+
+#: nothoyo.sh
+msgid "This removes {1} prefixes ({2}), with the settings and logins in them."
+msgstr "這會移除 {1} 個遊戲容器（{2}）及其中的設定和登入資訊。"
+
+#: nothoyo.sh
+msgid "The ones that can't be removed are kept."
+msgstr "無法移除的遊戲容器會保留。"
+
+#: nothoyo.sh
+msgid ""
+"It also uninstalls HoYoPlay and the games inside it, and removes the Steam\n"
+"shortcuts of everything on the list. You'd have to download the games again."
+msgstr ""
+"這還會解除安裝 HoYoPlay 及其中的遊戲，並移除清單中所有項目的 Steam 捷徑。\n"
+"之後需要重新下載遊戲。"
+
+#: nothoyo.sh
+msgid "Move all {1} prefixes to the Trash?"
+msgstr "要將全部 {1} 個遊戲容器移到垃圾桶嗎？"
+
+#: nothoyo.sh
+msgid "Remove their Steam shortcuts too?"
+msgstr "也要移除它們的 Steam 捷徑嗎？"
+
+#: nothoyo.sh
+msgid "Checking NotHoyo's prefixes..."
+msgstr "正在檢查 NotHoyo 的遊戲容器……"
+
+#: nothoyo.sh
+msgid "NotHoyo's prefixes couldn't be read."
+msgstr "無法讀取 NotHoyo 的遊戲容器。"
+
+#: nothoyo.sh
+msgid "Holds these games: {1}"
+msgstr "包含這些遊戲：{1}"
+
+#: nothoyo.sh
+msgid "Remove all"
+msgstr "全部移除"
+
+#: nothoyo.sh
+msgid "Next page (this is {1} of {2})"
+msgstr "下一頁（目前第 {1} 頁，共 {2} 頁）"
+
+#: nothoyo.sh
+msgid "Continue uninstalling NotHoyo"
+msgstr "繼續解除安裝 NotHoyo"
+
+#: nothoyo.sh
+msgid "Back"
+msgstr "返回"
+
+#: nothoyo.sh
+msgid ""
+"Removing a game's prefix doesn't uninstall the game. Games are installed in\n"
+"HoYoPlay's prefix, unless you picked another folder for them."
+msgstr ""
+"移除遊戲的遊戲容器不會解除安裝該遊戲。遊戲都安裝在 HoYoPlay 的遊戲容器中，\n"
+"除非你為它們選擇了其他資料夾。"
+
+#: nothoyo.sh
+msgid "Choose a prefix to remove [0]:"
+msgstr "選擇要移除的遊戲容器 [0]："
+
+#: nothoyo.sh
+msgid "NotHoyo has no prefixes left. Uninstall NotHoyo too?"
+msgstr "NotHoyo 已沒有遊戲容器。也要解除安裝 NotHoyo 嗎？"
+
+#: nothoyo.sh
+msgid "Uninstalling NotHoyo keeps your games and their prefixes."
+msgstr "解除安裝 NotHoyo 會保留你的遊戲及其遊戲容器。"
+
+#: nothoyo.sh
+msgid "Choose prefixes to remove too?"
+msgstr "要選擇一併移除的遊戲容器嗎？"
+
+#: nothoyo.sh
+msgid ""
+"NotHoyo is still installed. When you're ready, quit Steam and run this installer\n"
+"again to finish uninstalling."
+msgstr ""
+"NotHoyo 仍處於安裝狀態。準備好後，請結束 Steam 並再次執行此安裝程式，\n"
+"以完成解除安裝。"
+
+#: nothoyo.sh
+msgid "NotHoyo is uninstalled. The Steam shortcuts you kept will start without it now."
+msgstr "NotHoyo 已解除安裝。你保留的 Steam 捷徑之後啟動時將不再使用它。"
+
+#: tools/nothoyo
+msgid "{1}'s shortcut has been removed from Steam."
+msgstr "已從 Steam 移除 {1} 的捷徑。"
+
+#: tools/nothoyo
+msgid "{1}'s shortcut couldn't be removed from Steam."
+msgstr "無法從 Steam 移除 {1} 的捷徑。"
+
+#: tools/nothoyo
+msgid "Prefix {1} can't be removed safely, so it's kept."
+msgstr "無法安全移除遊戲容器 {1}，因此已保留。"

@@ -113,10 +113,10 @@ usage() {
                              options, and add back games you removed from Steam
   nothoyo.sh --logs          put NotHoyo's logs in a zip on your Desktop, for a
                              bug report
-  nothoyo.sh --prefixes      list NotHoyo's prefixes, their sizes, and which are
-                             unused
-  nothoyo.sh --uninstall     remove NotHoyo, keeping your games and prefixes, and
-                             offering to remove its Steam shortcuts
+  nothoyo.sh --prefixes      list NotHoyo's prefixes and their sizes, and choose
+                             ones to remove
+  nothoyo.sh --uninstall     remove NotHoyo, keeping your games, prefixes and
+                             shortcuts unless you choose to remove them
   nothoyo.sh --help          show this"
 }
 
@@ -251,7 +251,7 @@ What would you like to do?" "HoYoPlay" ;;
       cn) label=$(say "Install HoYoPlay for mainland China (米哈游启动器)") ;;
       global) label=$(say "Install the global HoYoPlay") ;;
       repair) label=$(say "Repair NotHoyo's Steam shortcuts") ;;
-      prefixes) label=$(say "List NotHoyo's prefixes") ;;
+      prefixes) label=$(say "Manage NotHoyo's prefixes") ;;
       logs) label=$(say "Copy NotHoyo's logs to your Desktop") ;;
       uninstall) label=$(say "Uninstall NotHoyo") ;;
       quit) label=$(say "Quit") ;;
@@ -294,6 +294,146 @@ What would you like to do?" "HoYoPlay" ;;
   say ""
 }
 
+# Whether there's a player to show the prefix menu to. --yes never removes a prefix.
+can_ask() { [ "$yes" = 0 ] && [ -t 1 ] && { : < /dev/tty; } 2> /dev/null; }
+
+# Moves prefixes to the Trash, after closing Steam. $1 is yes to remove their shortcuts too.
+trash_prefixes() {
+  own=""
+  [ "$1" != yes ] || own=--shortcuts
+  shift
+  if ! close_steam "Steam needs to close to remove prefixes. It will reopen afterwards."; then
+    say "Nothing was removed."
+    return 0
+  fi
+  sh "$plugins/nothoyo/nothoyo" prefixes trash $own "$@" || true
+  gapped=0
+  stale=1
+  for id in "$@"; do
+    [ ! -e "$steam/steamapps/compatdata/$id" ] || continue
+    [ "$trashed" = 1 ] || say "What you removed takes up space until you empty the Trash."
+    trashed=1
+  done
+}
+
+# Why a prefix in state $1 can't be removed.
+why_kept() {
+  case "$1" in
+    running) say "It can't be removed while it's running." ;;
+    shared) say "It can't be removed, as a shortcut that doesn't use NotHoyo needs it." ;;
+    unreadable) say "It can't be removed, as Steam's shortcuts can't be read." ;;
+    *) say "It can't be removed here, as NotHoyo isn't sure it's safe." ;;
+  esac
+}
+
+# One of the rows `nothoyo prefixes rows` prints.
+remove_prefix() {
+  IFS='	' read -r id _ label size kind in_steam state inside <<ROW
+$1
+ROW
+  if [ "$state" != ok ]; then
+    why_kept "$state"
+    return 0
+  fi
+  if [ "$kind" = hoyoplay ]; then
+    if [ "$inside" != - ]; then
+      say "Removing {1}'s prefix uninstalls {1} and the games inside it: {2}.
+You'd have to download them again. Their Steam shortcuts go too." "$label" "$inside"
+    else
+      say "Removing {1}'s prefix uninstalls {1}. Its Steam shortcut goes too." "$label"
+    fi
+    ask_no "Move {1}'s prefix ({2}) to the Trash?" "$label" "$size" || return 0
+    trash_prefixes yes "$id"
+    return 0
+  fi
+  say "This only removes the settings and login in {1}'s prefix.
+The game itself stays installed." "$label"
+  ask_no "Move {1}'s prefix ({2}) to the Trash?" "$label" "$size" || return 0
+  shortcut_too=no
+  if [ "$in_steam" = yes ]; then
+    say "If you keep its Steam shortcut, the game starts with a new prefix next time."
+    ! ask_no "Remove {1}'s Steam shortcut too?" "$label" || shortcut_too=yes
+  fi
+  trash_prefixes "$shortcut_too" "$id"
+}
+
+# Every prefix that can be removed, on every page.
+remove_all_prefixes() {
+  all=$(awk -F '\t' '$7 == "ok" { print $1 }' "$tmp/rows")
+  size=$(cd "$steam/steamapps/compatdata" && du -shc $all 2> /dev/null | tail -n 1 | cut -f1 | tr -d ' ')
+  say "This removes {1} prefixes ({2}), with the settings and logins in them." "$can_remove" "$size"
+  [ "$can_remove" = "$total" ] || say "The ones that can't be removed are kept."
+  shortcut_too=no
+  if awk -F '\t' '$7 == "ok" && $5 == "hoyoplay" { found = 1 } END { exit !found }' "$tmp/rows"; then
+    say "It also uninstalls HoYoPlay and the games inside it, and removes the Steam
+shortcuts of everything on the list. You'd have to download the games again."
+    shortcut_too=yes
+  fi
+  ask_no "Move all {1} prefixes to the Trash?" "$can_remove" || return 0
+  if [ "$shortcut_too" = no ] && awk -F '\t' '$7 == "ok" && $6 == "yes" { found = 1 } END { exit !found }' "$tmp/rows"; then
+    ! ask_no "Remove their Steam shortcuts too?" || shortcut_too=yes
+  fi
+  trash_prefixes "$shortcut_too" $all
+}
+
+# Lists the prefixes, seven to a page so that 8, 9 and 0 always mean the same, and removes the ones
+# the player picks. Sets emptied to 1 if that was all of them.
+manage_prefixes() {
+  first=1 stale=1 emptied=0
+  while :; do
+    if [ "$stale" = 1 ]; then
+      say ""
+      say "Checking NotHoyo's prefixes..."
+      sh "$plugins/nothoyo/nothoyo" prefixes rows > "$tmp/rows" || die "NotHoyo's prefixes couldn't be read."
+      stale=0
+    fi
+    total=$(awk 'END { print NR }' "$tmp/rows")
+    can_remove=$(awk -F '\t' '$7 == "ok" { n++ } END { print n + 0 }' "$tmp/rows")
+    if [ "$total" = 0 ]; then
+      emptied=$trashed
+      [ "$emptied" = 1 ] || say "NotHoyo has no prefixes."
+      return 0
+    fi
+    pages=$(((total + 6) / 7))
+    [ "$first" -le "$total" ] || first=$(((pages - 1) * 7 + 1))
+    sed -n "${first},$((first + 6))p" "$tmp/rows" > "$tmp/page"
+    say ""
+    say "NotHoyo's prefixes:"
+    say ""
+    n=0
+    while IFS='	' read -r _ line _ _ kind _ state inside; do
+      n=$((n + 1))
+      printf '  %s  %s\n' "$n" "$line"
+      [ "$inside" = - ] || printf '     %s\n' "$(say "Holds these games: {1}" "$inside")"
+      [ "$state" = ok ] || printf '     %s\n' "$(why_kept "$state")"
+    done < "$tmp/page"
+    echo
+    [ "$can_remove" -lt 2 ] || printf '  8  %s\n' "$(say "Remove all")"
+    [ "$pages" = 1 ] || printf '  9  %s\n' "$(say "Next page (this is {1} of {2})" "$(((first + 6) / 7))" "$pages")"
+    if [ "$uninstall" = 1 ]; then
+      printf '  0  %s\n' "$(say "Continue uninstalling NotHoyo")"
+    else
+      printf '  0  %s\n' "$(say "Back")"
+    fi
+    gapped=0
+    say ""
+    say "Removing a game's prefix doesn't uninstall the game. Games are installed in
+HoYoPlay's prefix, unless you picked another folder for them."
+    say ""
+    drop_early_keys
+    printf '%s ' "$(say "Choose a prefix to remove [0]:")" > /dev/tty
+    read -r choice < /dev/tty || choice=0
+    echo > /dev/tty
+    gapped=1
+    case "$choice" in
+      '' | 0) return 0 ;;
+      [1-7]) [ "$choice" -gt "$n" ] || remove_prefix "$(sed -n "${choice}p" "$tmp/page")" ;;
+      8) [ "$can_remove" -lt 2 ] || remove_all_prefixes ;;
+      9) if [ "$((first + 7))" -le "$total" ]; then first=$((first + 7)); else first=1; fi ;;
+    esac
+  done
+}
+
 # Does what the options or the menu asked for. It runs in a subshell, so wherever it stops, the
 # menu can come back. It isn't indented, as the messages in it run over several lines.
 job() {
@@ -305,16 +445,33 @@ if [ "$logs" = 1 ]; then
   exit 0
 fi
 
+trashed=0
+managed=0
 if [ "$prefixes" = 1 ]; then
   [ -f "$plugins/nothoyo/nothoyo" ] || die "NotHoyo isn't installed."
-  sh "$plugins/nothoyo/nothoyo" prefixes || exit
-  gapped=0
-  say ""
-  exit 0
+  if can_ask; then
+    manage_prefixes
+    managed=1
+    if [ "$emptied" = 1 ] && ask_no "NotHoyo has no prefixes left. Uninstall NotHoyo too?"; then
+      uninstall=1
+    else
+      [ "$was_running" = 0 ] || open -n -a Steam
+      exit 0
+    fi
+  else
+    sh "$plugins/nothoyo/nothoyo" prefixes || exit
+    gapped=0
+    say ""
+    exit 0
+  fi
 fi
 
 if [ "$uninstall" = 1 ]; then
   [ -d "$plugins/nothoyo" ] || [ -f "$plugins/nothoyo.conf" ] || die "NotHoyo isn't installed."
+  if [ "$managed" = 0 ] && can_ask && [ -f "$plugins/nothoyo/nothoyo" ] && sh "$plugins/nothoyo/nothoyo" prefixes any; then
+    say "Uninstalling NotHoyo keeps your games and their prefixes."
+    ! ask_no "Choose prefixes to remove too?" || manage_prefixes
+  fi
   # Shortcuts with a NotHoyo row on, for every Steam account, read before the Steam helper is removed.
   helper="$plugins/nothoyo/nothoyo-steam"
   : > "$tmp/ours"
@@ -333,7 +490,7 @@ games and prefixes." "$(grep -c . "$tmp/ours")"
       kept=1
     elif ! close_steam "Steam needs to close to remove them. It will reopen afterwards.
 If you keep it open, you'll need to run this installer again later to finish."; then
-      stop "Nothing was removed. When you're ready, quit Steam and run this installer
+      stop "NotHoyo is still installed. When you're ready, quit Steam and run this installer
 again to finish uninstalling."
     else
       while IFS='	' read -r vdf id _; do
@@ -367,20 +524,31 @@ Unblocking them asks for your password."
   rm -rf "$plugins/nothoyo" "$plugins/translations/nothoyo" "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo"
   rmdir "$plugins/translations" 2> /dev/null || true
   say ""
-  if [ "$kept" = 1 ]; then
+  if [ "$kept$trashed" = 11 ]; then
+    say "NotHoyo is uninstalled. The Steam shortcuts you kept will start without it now."
+  elif [ "$kept" = 1 ]; then
     say "NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts
 are kept, but they'll start without NotHoyo now."
-    awk -F '\t' '(" " $3 " ") ~ / NOTPROTON_NOTHOYO_STARRAIL=1 / { found = 1 } END { exit !found }' "$tmp/ours" \
-      && say "Star Rail won't start properly without NotHoyo, so remove its shortcut or
-install NotHoyo again."
+  elif [ "$trashed" = 1 ]; then
+    say "NotHoyo is uninstalled."
   else
     say "NotHoyo is uninstalled. Your games and their prefixes are kept."
   fi
-  ids=$(awk '/^  [0-9]+  / { print $1 }' "$tmp/prefixes" 2> /dev/null)
+  if [ "$kept" = 1 ]; then
+    awk -F '\t' '(" " $3 " ") ~ / NOTPROTON_NOTHOYO_STARRAIL=1 / { found = 1 } END { exit !found }' "$tmp/ours" \
+      && say "Star Rail won't start properly without NotHoyo, so remove its shortcut or
+install NotHoyo again."
+  fi
+  ids=$(awk '/^  [0-9]+  / { print $1 }' "$tmp/prefixes" 2> /dev/null | while read -r id; do
+    [ ! -d "$steam/steamapps/compatdata/$id" ] || echo "$id"
+  done)
   if [ -n "$ids" ]; then
-    size=$(cd "$steam/steamapps/compatdata" && du -shc $ids 2> /dev/null | tail -n 1 | cut -f1)
+    size=$(cd "$steam/steamapps/compatdata" && du -shc $ids 2> /dev/null | tail -n 1 | cut -f1 | tr -d ' ')
     say ""
-    if [ -n "$size" ]; then
+    if [ -n "$size" ] && [ "$trashed" = 1 ]; then
+      say "The prefixes you kept take up {1}. To free it, delete them from the Prefixes
+page in NotProton." "$size"
+    elif [ -n "$size" ]; then
       say "Your games and their prefixes take up {1}. To free it, delete them from
 the Prefixes page in NotProton. HoYoPlay's prefix holds the games it installed." "$size"
     else

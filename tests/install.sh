@@ -157,7 +157,7 @@ cat > "$work/keys.exp" <<'EOF2'
 set timeout 30
 spawn -noecho sh [lindex $argv 0]
 expect "Choose 1-8"
-send "5\r\r"
+send "6\r\r"
 expect "Choose 1-8"
 expect -timeout 2 "Choose 1-8"
 send "8\r"
@@ -287,6 +287,137 @@ check "uninstalling and installing again" menu "7 1 8"
 check "puts it back" grep -q "has been installed" "$work/out"
 check "with its files" test -f "$plugins/nothoyo/nothoyo" -a -f "$plugins/nothoyo.conf"
 same "and the whole menu again" 2 "$(menus)"
+rm -rf "$plugins" "$support/NotHoyo"
+cp -R "$work/plugins-aside" "$plugins"
+cp -R "$work/remembered-aside" "$support/NotHoyo"
+
+# Managing prefixes, in a real terminal as it asks before each step. The Trash is a folder here.
+# HoYoPlay has Genshin inside it, while Star Rail is installed elsewhere.
+compat="$steam/steamapps/compatdata"
+cp "$work/shortcuts-before.vdf" "$config/shortcuts.vdf"
+gi="$hyp/games/Genshin Impact game/GenshinImpact.exe"
+mkdir -p "$(dirname "$gi")" "$compat/3000000002/pfx" "$work/trash" "$work/openbin"
+touch "$gi"
+cp "$hyp/../../../user.reg" "$work/user.reg"
+printf '\n[Software\\\\Cognosphere\\\\HYP\\\\1_0\\\\hk4e_global] 1\n"GameInstallPath"="C:\\\\Program Files\\\\HoYoPlay\\\\games\\\\Genshin Impact game"\n' \
+  >> "$hyp/../../../user.reg"
+"$root/build/nothoyo-steam" add-shortcut "$config/shortcuts.vdf" 3000000003 "Genshin Impact" "$gi" "$(dirname "$gi")" \
+  "NOTPROTON_NOTHOYO_GENSHIN=1 %command%"
+cp "$config/shortcuts.vdf" "$work/three.vdf"
+cp -R "$compat" "$work/compat-aside"
+printf '3000000002\t%s\n' "$work/StarRail.exe" >> "$work/remembered-aside/prefixes"
+printf '#!/bin/sh\nmv "$1" "%s/trash/"\n' "$work" > "$work/trash.sh"
+printf '#!/bin/sh\nexit 0\n' > "$work/openbin/pgrep"
+chmod +x "$work/trash.sh" "$work/openbin/pgrep"
+cat > "$work/answers.exp" <<'EOF2'
+set timeout 30
+spawn -noecho sh {*}[split [lindex $argv 0] "|"]
+foreach {question answer} [lrange $argv 1 end] {
+  expect {
+    $question {}
+    timeout { puts "NEVER ASKED: $question"; exit 1 }
+    eof { puts "NEVER ASKED: $question"; exit 1 }
+  }
+  send "$answer\r"
+}
+expect {
+  eof {}
+  timeout { puts "NEVER ASKED: for the end"; exit 1 }
+}
+EOF2
+# answers <option> <question> <answer> ...: starts over from the same prefixes and shortcuts.
+answers() {
+  rm -rf "${plugins:?}" "${support:?}/NotHoyo" "${compat:?}" "${work:?}/trash"
+  cp -R "$work/plugins-aside" "$plugins"
+  cp -R "$work/remembered-aside" "$support/NotHoyo"
+  cp -R "$work/compat-aside" "$compat"
+  cp "$work/three.vdf" "$config/shortcuts.vdf"
+  mkdir "$work/trash"
+  [ -z "${extra-}" ] || more_prefixes
+  option=$1
+  shift
+  HOME="$home" PATH="${bins-}$work/fakebin:$PATH" NOTHOYO_TRASH="${trash_bin-$work/trash.sh}" \
+    /usr/bin/expect "$work/answers.exp" "$release/nothoyo.sh${option:+|$option}" "$@" 2>&1 | tr -d '\r' > "$work/out"
+  ! grep -q "NEVER ASKED" "$work/out"
+}
+trashed() { ls "$work/trash" | tr '\n' ' ' | sed 's/ $//'; }
+in_steam() { "$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | cut -f1 | sort | tr '\n' ' ' | sed 's/ $//'; }
+everything="3000000001 3000000002 3000000003"
+pick="Choose a prefix to remove"
+sr="Move Honkai: Star Rail's prefix"
+hoyo="Move HoYoPlay's prefix"
+
+check "the prefix menu" answers --prefixes "$pick" ""
+check "says which games HoYoPlay's holds" grep -qx "     Holds these games: Genshin Impact" "$work/out"
+check "and that a game's prefix isn't the game" grep -q "Removing a game's prefix doesn't uninstall the game" "$work/out"
+check "with no second page to turn to" sh -c '! grep -q "Next page" "$1"' - "$work/out"
+same "and Return leaves everything alone" "|$everything" "$(trashed)|$(in_steam)"
+check "from the installer's menu" answers "" "Choose 1-8" 5 "$pick" 0 "Choose 1-8" 8
+check "Return at a prefix's question" answers --prefixes "$pick" 2 "$sr" "" "$pick" ""
+same "keeps it" "|$everything" "$(trashed)|$(in_steam)"
+check "removing a game's, but not its shortcut" answers --prefixes "$pick" 2 "$sr" y "Star Rail's Steam shortcut too" "" "$pick" ""
+same "keeps the shortcut" "3000000002|$everything" "$(trashed)|$(in_steam)"
+check "saying the game stays installed" grep -q "The game itself stays installed" "$work/out"
+check "and that the Trash needs emptying" grep -q "until you empty the Trash" "$work/out"
+check "removing its shortcut too" answers --prefixes "$pick" 2 "$sr" y "Star Rail's Steam shortcut too" y "$pick" ""
+same "removes just that one" "3000000002|3000000001 3000000003" "$(trashed)|$(in_steam)"
+check "removing HoYoPlay's" answers --prefixes "$pick" 1 "$hoyo" y "$pick" ""
+same "removes its shortcut and those of the games inside" "3000000001|3000000002" "$(trashed)|$(in_steam)"
+check "after naming them" grep -q "the games inside it: Genshin Impact" "$work/out"
+trash_bin=/usr/bin/false
+check "a Trash that fails" answers --prefixes "$pick" 1 "$hoyo" y "$pick" ""
+same "changes nothing" "|$everything" "$(trashed)|$(in_steam)"
+check "keeping HoYoPlay" test -f "$hyp/launcher.exe"
+unset trash_bin
+bins="$work/openbin:"
+check "keeping Steam open" answers --prefixes "$pick" 1 "$hoyo" y "Close it now" n "$pick" ""
+same "changes nothing either" "|$everything" "$(trashed)|$(in_steam)"
+unset bins
+
+check "Return at removing all" answers --prefixes "$pick" 8 "Move all 2 prefixes" "" "$pick" ""
+same "removes none" "|$everything" "$(trashed)|$(in_steam)"
+check "removing all, then keeping NotHoyo" answers --prefixes "$pick" 8 "Move all 2 prefixes" y "Uninstall NotHoyo too" ""
+same "removes every prefix and shortcut" "3000000001 3000000002|" "$(trashed)|$(in_steam)"
+check "but not NotHoyo" test -f "$plugins/nothoyo/nothoyo"
+check "removing all, then NotHoyo" answers --prefixes "$pick" 8 "Move all 2 prefixes" y "Uninstall NotHoyo too" y
+check "uninstalls it" test ! -e "$plugins/nothoyo" -a ! -e "$plugins/nothoyo.conf"
+check "without asking about prefixes again" sh -c '! grep -q "Choose prefixes to remove" "$1"' - "$work/out"
+check "removing them one by one" answers --prefixes "$pick" 2 "$sr" y "Star Rail's Steam shortcut too" n "$pick" 1 "$hoyo" y "Uninstall NotHoyo too" ""
+check "offers the same after the last" grep -q "NotHoyo has no prefixes left" "$work/out"
+
+check "uninstalling, with Return for the prefixes" answers --uninstall "Choose prefixes to remove too" "" "Remove them from Steam" n
+same "keeps them and the shortcuts" "|$everything" "$(trashed)|$(in_steam)"
+check "uninstalling, picking one to remove" answers --uninstall "Choose prefixes to remove too" y "$pick" 2 "$sr" y \
+  "Star Rail's Steam shortcut too" y "$pick" 0 "Remove them from Steam" y
+same "removes that one and every shortcut" "3000000002|" "$(trashed)|$(in_steam)"
+check "where 0 carries on uninstalling" grep -qx "  0  Continue uninstalling NotHoyo" "$work/out"
+check "and NotHoyo is gone" test ! -e "$plugins/nothoyo"
+check "while HoYoPlay stays" test -f "$hyp/launcher.exe"
+
+# More prefixes than fit on one page of seven.
+more_prefixes() {
+  for i in 1 2 3 4 5 6 7; do
+    mkdir -p "$compat/350000000$i/pfx"
+    printf '350000000%s\t/Games/GI/GenshinImpact.exe\n' "$i" >> "$support/NotHoyo/prefixes"
+  done
+}
+extra=1
+check "turning pages, back to the first" answers --prefixes "$pick" 9 "$pick" 9 "$pick" ""
+same "counts both" "1 2 1" "$(sed -n 's/.*this is \([0-9]\) of 2.*/\1/p' "$work/out" | tr '\n' ' ' | sed 's/ $//')"
+check "the second page's first" answers --prefixes "$pick" 9 "$pick" 1 "Move Genshin Impact's prefix" y "$pick" ""
+same "is the eighth prefix" 3500000006 "$(trashed)"
+check "a number that page doesn't have" answers --prefixes "$pick" 9 "$pick" 5 "$pick" ""
+same "does nothing" "" "$(trashed)"
+check "removing all from the first page" answers --prefixes "$pick" 8 "Move all 9 prefixes" y "Uninstall NotHoyo too" ""
+same "covers both" 9 "$(trashed | wc -w | tr -d ' ')"
+unset extra
+answers --prefixes "$pick" "" > /dev/null
+installer --yes --prefixes
+check "--yes only lists them" sh -c 'grep -q "3000000001  HoYoPlay" "$1" && ! grep -q "Choose a prefix" "$1"' - "$work/out"
+rm -r "${compat:?}/3000000002"
+cp "$work/user.reg" "$hyp/../../../user.reg"
+cp "$work/shortcuts-before.vdf" "$config/shortcuts.vdf"
+sed -i '' '/^3000000002/d' "$work/remembered-aside/prefixes"
 rm -rf "$plugins" "$support/NotHoyo"
 mv "$work/plugins-aside" "$plugins"
 mv "$work/remembered-aside" "$support/NotHoyo"
