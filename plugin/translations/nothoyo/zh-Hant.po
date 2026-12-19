@@ -55,6 +55,10 @@ msgid "NotHoyo is for macOS only."
 msgstr "NotHoyo 僅適用於 macOS。"
 
 #: nothoyo.sh
+msgid "What would you like to do?"
+msgstr "你想做什麼？"
+
+#: nothoyo.sh
 msgid ""
 "NotHoyo, HoYoPlay and 米哈游启动器 are already set up.\n"
 "What would you like to do?"
@@ -69,6 +73,10 @@ msgid ""
 msgstr ""
 "NotHoyo 和 {1} 均已設定好。\n"
 "你想做什麼？"
+
+#: nothoyo.sh
+msgid "Install NotHoyo"
+msgstr "安裝 NotHoyo"
 
 #: nothoyo.sh
 msgid "Update NotHoyo (default)"

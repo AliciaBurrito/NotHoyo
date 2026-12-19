@@ -132,11 +132,43 @@ fails_ok "a choice it doesn't have" menu 9
 check "--global with the global HoYoPlay" menu 8 --global
 check "shows the menu too" grep -q "NotHoyo and HoYoPlay are already set up" "$work/out"
 menu 8 --cn
-check "but not --cn without China's" sh -c '! grep -q "What would you like to do" "$1"' - "$work/out"
+check "but not first with --cn and no China's" sh -c '! grep -q "already set up" "$1"' - "$work/out"
+check "only after offering to install it" grep -qx "What would you like to do?" "$work/out"
 check "and leaves Steam's shortcuts alone" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
 check "the menu's repair" menu 4
 check "resets the shortcuts" grep -q "back to NotHoyo's defaults" "$work/out"
 cp "$work/shortcuts-before.vdf" "$config/shortcuts.vdf"
+
+# Each number answers one menu, so running out of them means it didn't come back again.
+menus() { grep -c "^  8  Quit" "$work/out"; }
+check "the menu comes back after each job" menu "5 1 6 8"
+same "once per job" 4 "$(menus)"
+same "naming what's set up only the first time" 1 "$(grep -c "are already set up" "$work/out")"
+check "always below a blank line" sh -c \
+  '! grep -B1 "^What would you like to do?" "$1" | grep -v "^What would\|^--\|already set up" | grep -q .' - "$work/out"
+check "never with two blank lines in a row" sh -c 'cat -s "$1" | cmp -s - "$1"' - "$work/out"
+mv "$steam/compatibilitytools.d" "$work/tools-aside"
+check "and after one that fails" menu "3 8"
+check "which says why" grep -q "Steam Play tool couldn't be found" "$work/out"
+same "and shows the menu again" 2 "$(menus)"
+mv "$work/tools-aside" "$steam/compatibilitytools.d"
+# In a real terminal, with Return pressed once too often while the installer is busy.
+cat > "$work/keys.exp" <<'EOF2'
+set timeout 30
+spawn -noecho sh [lindex $argv 0]
+expect "Choose 1-8"
+send "5\r\r"
+expect "Choose 1-8"
+expect -timeout 2 "Choose 1-8"
+send "8\r"
+expect eof
+EOF2
+HOME="$home" PATH="$work/fakebin:$PATH" NOTHOYO_PATCH_ZIP="file://$work/patch.zip" NOTHOYO_PATCH_SHA256="$sha" \
+  /usr/bin/expect "$work/keys.exp" "$release/nothoyo.sh" 2>&1 | tr -d '\r' > "$work/out"
+same "a Return pressed early doesn't answer the menu" 2 "$(menus)"
+check "so nothing gets updated" sh -c '! grep -q "has been reinstalled" "$1"' - "$work/out"
+installer --prefixes
+check "but not after an option" sh -c '! grep -q "What would you like to do" "$1"' - "$work/out"
 
 check "--prefixes" installer --prefixes
 check "--logs" installer --logs
@@ -168,6 +200,10 @@ cp "$config/shortcuts.vdf" "$work/without-hoyoplay.vdf"
 same "a Mac set to China gets China's HoYoPlay" cn "$(setup zh_CN)"
 check "saying why, and how to get the global one" grep -q "run this again with --global" "$work/out"
 cp "$work/without-hoyoplay.vdf" "$config/shortcuts.vdf"
+check "turning HoYoPlay down" menu 7
+check "still leads to the menu" grep -qx "  7  Quit" "$work/out"
+check "offering both HoYoPlays" sh -c 'grep -q "^  2  Install the global" "$1" && grep -q "^  3  Install HoYoPlay for mainland" "$1"' - "$work/out"
+check "but no repair, with nothing to repair" sh -c '! grep -q "^  [0-9]  Repair" "$1"' - "$work/out"
 same "unless --global says otherwise" global "$(setup zh_CN --global)"
 cp "$work/without-hoyoplay.vdf" "$config/shortcuts.vdf"
 same "other Macs get the global one" global "$(setup en_US)"
@@ -202,7 +238,8 @@ hyp_opts="$hyp_opts WINEMSYNC=1 NOTPROTON_GAME_MODE=0 %command%"
 cn_opts=$("$root/build/nothoyo-steam" shortcuts "$config/shortcuts.vdf" | awk -F'\t' -v id="$cn_id" '$1 == id { print $3 }')
 same "and its shortcut starts on CrossArch and DXMT, without the overlay" "$hyp_opts" "$cn_opts"
 same "and Steam's overlay off" 0 "$(grep -A2 "\"$((cn_id - 4294967296))\"" "$config/localconfig.vdf" | tail -1 | tr -cd 0-9)"
-check "then shows the menu" grep -qx "NotHoyo, HoYoPlay and 米哈游启动器 are already set up." "$work/out"
+check "then shows the menu" grep -qx "What would you like to do?" "$work/out"
+check "with both to reinstall" grep -qx "  3  Reinstall 米哈游启动器" "$work/out"
 check "saying it's there any time" grep -q "Run it again any time to come back here" "$work/out"
 check "instead of the note" sh -c '! grep -q "Run this installer again any time" "$1"' - "$work/out"
 check "with a prefix of its own" test "$cn_id" != 3000000001 -a -f "$steam/steamapps/compatdata/$cn_id/pfx/user.reg"
@@ -235,6 +272,25 @@ printf '#!/bin/sh\n' > "$steam/compatibilitytools.d/notproton-fex-1/run"
 cp "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
 
 printf '3000000001\t%s\n' "$hyp/launcher.exe" > "$support/NotHoyo/prefixes"
+# Uninstalling from the menu comes back to one that only offers to install it again.
+cp -R "$plugins" "$work/plugins-aside"
+cp -R "$support/NotHoyo" "$work/remembered-aside"
+check "uninstalling from the menu" menu "7 2"
+check "offers to install it again" grep -qx "  1  Install NotHoyo" "$work/out"
+check "or to quit" grep -qx "  2  Quit" "$work/out"
+check "and nothing else" sh -c '! sed -n "/is uninstalled/,\$p" "$1" | grep -q "^  3  "' - "$work/out"
+check "leaving it uninstalled" test ! -e "$plugins/nothoyo" -a ! -e "$plugins/nothoyo.conf"
+rm -rf "$plugins" "$support/NotHoyo"
+cp -R "$work/plugins-aside" "$plugins"
+cp -R "$work/remembered-aside" "$support/NotHoyo"
+check "uninstalling and installing again" menu "7 1 8"
+check "puts it back" grep -q "has been installed" "$work/out"
+check "with its files" test -f "$plugins/nothoyo/nothoyo" -a -f "$plugins/nothoyo.conf"
+same "and the whole menu again" 2 "$(menus)"
+rm -rf "$plugins" "$support/NotHoyo"
+mv "$work/plugins-aside" "$plugins"
+mv "$work/remembered-aside" "$support/NotHoyo"
+cp "$work/shortcuts-before.vdf" "$config/shortcuts.vdf"
 check "--uninstall" installer --uninstall
 check "counts NotHoyo's shortcuts" grep -q "2 of your Steam shortcuts use NotHoyo" "$work/out"
 check "and warns about Star Rail's" grep -q "Star Rail won't start properly without NotHoyo" "$work/out"

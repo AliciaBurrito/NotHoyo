@@ -65,9 +65,14 @@ say() {
   words "$@"
   gapped=0
 }
-die() { say ""; words "$@" >&2; exit 1; }
+die() { say ""; words "$@" >&2; gapped=0; exit 1; }
 # Stops because the player chose to, which isn't an error.
 stop() { say "$@"; exit 1; }
+
+# Drops keys pressed before a question appears, so a stray Return can't answer it.
+drop_early_keys() {
+  /usr/bin/perl -MPOSIX -e 'tcflush(0, TCIFLUSH)' < /dev/tty 2> /dev/null || true
+}
 
 # Ask on the terminal, since the script itself may be coming in on stdin. No terminal means no.
 # The question goes on a line of its own, with a blank line above it and after the answer.
@@ -75,6 +80,7 @@ ask() {
   [ "$yes" = 1 ] && return 0
   { : > /dev/tty; } 2> /dev/null || return 1
   say ""
+  drop_early_keys
   printf '%s [Y/n] ' "$(words "$@")" > /dev/tty
   read -r answer < /dev/tty || answer=""
   echo > /dev/tty
@@ -87,6 +93,7 @@ ask_no() {
   [ "$yes" = 1 ] && return 1
   { : > /dev/tty; } 2> /dev/null || return 1
   say ""
+  drop_early_keys
   printf '%s [y/N] ' "$(words "$@")" > /dev/tty
   read -r answer < /dev/tty || answer=""
   echo > /dev/tty
@@ -187,83 +194,109 @@ hoyoplays() {
   done | sort -u
 }
 
-# Run with no options, or only --cn or --global, once NotHoyo and that HoYoPlay are set up, it
-# asks what to do from what --help lists. Tests answer with NOTHOYO_MENU_ANSWER.
-if [ "$options" = 0 ] && [ -f "$plugins/nothoyo/nothoyo" ] \
-   && { [ -n "${NOTHOYO_MENU_ANSWER-}" ] || { : < /dev/tty; } 2> /dev/null; }; then
-  have=$(hoyoplays)
-  # A region without its HoYoPlay yet goes on to set it up instead.
-  [ -z "$region" ] || printf '%s\n' "$have" | grep -qx "$region" || have=""
-  if [ -n "$have" ]; then
-    # Each HoYoPlay there is can be reinstalled, and the other region's is offered when there's
-    # only one. Updating and repairing cover them all.
-    actions="update"
-    case "$have" in *global*) actions="$actions reinstall_global" ;; esac
-    case "$have" in *cn*) actions="$actions reinstall_cn" ;; esac
-    case "$have" in *cn*) ;; *) actions="$actions cn" ;; esac
-    case "$have" in *global*) ;; *) actions="$actions global" ;; esac
-    actions="$actions repair prefixes logs uninstall quit"
-    case "$have" in
-      *cn*global* | *global*cn*)
-        say "NotHoyo, HoYoPlay and 米哈游启动器 are already set up.
-What would you like to do?" ;;
-      cn) say "NotHoyo and {1} are already set up.
-What would you like to do?" "米哈游启动器" ;;
-      *) say "NotHoyo and {1} are already set up.
-What would you like to do?" "HoYoPlay" ;;
-    esac
-    say ""
-    n=0
-    for a in $actions; do
-      n=$((n + 1))
-      case "$a" in
-        update) label=$(say "Update NotHoyo (default)") ;;
-        reinstall_global) label=$(say "Reinstall {1}" "HoYoPlay") ;;
-        reinstall_cn) label=$(say "Reinstall {1}" "米哈游启动器") ;;
-        cn) label=$(say "Install HoYoPlay for mainland China (米哈游启动器)") ;;
-        global) label=$(say "Install the global HoYoPlay") ;;
-        repair) label=$(say "Repair NotHoyo's Steam shortcuts") ;;
-        prefixes) label=$(say "List NotHoyo's prefixes") ;;
-        logs) label=$(say "Copy NotHoyo's logs to your Desktop") ;;
-        uninstall) label=$(say "Uninstall NotHoyo") ;;
-        quit) label=$(say "Quit") ;;
-      esac
-      printf '  %s  %s\n' "$n" "$label"
-    done
-    gapped=0
-    say ""
-    while :; do
-      if [ -n "${NOTHOYO_MENU_ANSWER-}" ]; then
-        choice=$NOTHOYO_MENU_ANSWER
-      else
-        printf '%s ' "$(words "Choose 1-{1} [1]:" "$n")" > /dev/tty
-        read -r choice < /dev/tty || choice=$n
-        echo > /dev/tty
-      fi
-      [ -n "$choice" ] || choice=1
-      case "$choice" in
-        *[!0-9]*) ;;
-        *) [ "$choice" -ge 1 ] && [ "$choice" -le "$n" ] && break ;;
-      esac
-      [ -z "${NOTHOYO_MENU_ANSWER-}" ] || exit 2
-    done
-    # With only China's HoYoPlay, the rest is about that one.
-    [ -n "$region" ] || [ "$have" != cn ] || region=cn
-    case "$(echo $actions | cut -d' ' -f"$choice")" in
-      reinstall_global) reinstall=1; region=global ;;
-      reinstall_cn) reinstall=1; region=cn ;;
-      cn) region=cn; picked=1 ;;
-      global) region=global; picked=1 ;;
-      repair) repair=1 ;;
-      prefixes) prefixes=1 ;;
-      logs) logs=1 ;;
-      uninstall) uninstall=1 ;;
-      quit) exit 0 ;;
-    esac
-    say ""
+# Shows a menu of what --help lists. The first time, that's only once NotHoyo and a HoYoPlay are
+# set up, and otherwise it fails. It also fails with nobody to ask. Tests answer it with
+# NOTHOYO_MENU_ANSWER, one number per menu.
+answers=${NOTHOYO_MENU_ANSWER-}
+back=0
+menu() {
+  [ "$back" = 1 ] || [ -f "$plugins/nothoyo/nothoyo" ] || return 1
+  if [ -n "${NOTHOYO_MENU_ANSWER-}" ]; then
+    [ -n "$answers" ] || return 1
+  else
+    { : < /dev/tty; } 2> /dev/null || return 1
   fi
-fi
+  have=$(hoyoplays)
+  # A region without its HoYoPlay yet goes on to set it up instead, but only the first time.
+  if [ -n "$region" ] && ! printf '%s\n' "$have" | grep -qx "$region"; then
+    [ "$back" = 1 ] || return 1
+    region=""
+  fi
+  [ -n "$have" ] || [ "$back" = 1 ] || return 1
+  # Each HoYoPlay there is can be reinstalled, and the other region's is offered when there's
+  # only one. Updating and repairing cover them all.
+  actions="update"
+  case "$have" in *global*) actions="$actions reinstall_global" ;; esac
+  case "$have" in *cn*) actions="$actions reinstall_cn" ;; esac
+  case "$have" in *global*) ;; *) actions="$actions global" ;; esac
+  case "$have" in *cn*) ;; *) actions="$actions cn" ;; esac
+  [ -z "$have" ] || actions="$actions repair"
+  actions="$actions prefixes logs uninstall quit"
+  default=1
+  # Once it's uninstalled, Return quits rather than putting it back.
+  if [ ! -f "$plugins/nothoyo/nothoyo" ]; then
+    actions="install quit"
+    default=2
+  fi
+  say ""
+  case "$back $have" in
+    "1 "*) say "What would you like to do?" ;;
+    *cn*global* | *global*cn*)
+      say "NotHoyo, HoYoPlay and 米哈游启动器 are already set up.
+What would you like to do?" ;;
+    "0 cn") say "NotHoyo and {1} are already set up.
+What would you like to do?" "米哈游启动器" ;;
+    *) say "NotHoyo and {1} are already set up.
+What would you like to do?" "HoYoPlay" ;;
+  esac
+  say ""
+  n=0
+  for a in $actions; do
+    n=$((n + 1))
+    case "$a" in
+      install) label=$(say "Install NotHoyo") ;;
+      update) label=$(say "Update NotHoyo (default)") ;;
+      reinstall_global) label=$(say "Reinstall {1}" "HoYoPlay") ;;
+      reinstall_cn) label=$(say "Reinstall {1}" "米哈游启动器") ;;
+      cn) label=$(say "Install HoYoPlay for mainland China (米哈游启动器)") ;;
+      global) label=$(say "Install the global HoYoPlay") ;;
+      repair) label=$(say "Repair NotHoyo's Steam shortcuts") ;;
+      prefixes) label=$(say "List NotHoyo's prefixes") ;;
+      logs) label=$(say "Copy NotHoyo's logs to your Desktop") ;;
+      uninstall) label=$(say "Uninstall NotHoyo") ;;
+      quit) label=$(say "Quit") ;;
+    esac
+    printf '  %s  %s\n' "$n" "$label"
+  done
+  gapped=0
+  say ""
+  while :; do
+    if [ -n "$answers" ]; then
+      choice=${answers%% *}
+      answers=${answers#"$choice"}
+      answers=${answers# }
+    else
+      drop_early_keys
+      printf '%s ' "$(words "Choose 1-{1} [{2}]:" "$n" "$default")" > /dev/tty
+      read -r choice < /dev/tty || choice=$n
+      echo > /dev/tty
+    fi
+    [ -n "$choice" ] || choice=$default
+    case "$choice" in
+      *[!0-9]*) ;;
+      *) [ "$choice" -ge 1 ] && [ "$choice" -le "$n" ] && break ;;
+    esac
+    [ -z "${NOTHOYO_MENU_ANSWER-}" ] || exit 2
+  done
+  # With only China's HoYoPlay, the rest is about that one.
+  [ -n "$region" ] || [ "$have" != cn ] || region=cn
+  case "$(echo $actions | cut -d' ' -f"$choice")" in
+    reinstall_global) reinstall=1; region=global ;;
+    reinstall_cn) reinstall=1; region=cn ;;
+    cn) region=cn; picked=1 ;;
+    global) region=global; picked=1 ;;
+    repair) repair=1 ;;
+    prefixes) prefixes=1 ;;
+    logs) logs=1 ;;
+    uninstall) uninstall=1 ;;
+    quit) exit 0 ;;
+  esac
+  say ""
+}
 
+# Does what the options or the menu asked for. It runs in a subshell, so wherever it stops, the
+# menu can come back. It isn't indented, as the messages in it run over several lines.
+job() {
 if [ "$logs" = 1 ]; then
   [ -f "$plugins/nothoyo/nothoyo" ] || die "NotHoyo isn't installed."
   sh "$plugins/nothoyo/nothoyo" logs || exit
@@ -323,6 +356,7 @@ Unblocking them asks for your password."
   [ ! -f "$plugins/nothoyo/nothoyo" ] || sh "$plugins/nothoyo/nothoyo" prefixes > "$tmp/prefixes" 2> /dev/null || true
   # A copy of the translations, so the rest of the uninstall is still translated.
   if [ -f "$plugins/nothoyo/nothoyo" ]; then
+    rm -rf "$tmp/words"
     mkdir -p "$tmp/words/plugins/nothoyo" "$tmp/words/plugins/translations"
     cp "$plugins/nothoyo/nothoyo" "$tmp/words/plugins/nothoyo/"
     [ ! -d "$plugins/translations/nothoyo" ] || cp -R "$plugins/translations/nothoyo" "$tmp/words/plugins/translations/"
@@ -700,11 +734,41 @@ gapped=0
 if [ "$have_hoyoplay" = 0 ]; then
   say ""
   if { [ "$yes" = 0 ] && { : < /dev/tty; } 2> /dev/null; } || [ -n "${NOTHOYO_MENU_ANSWER-}" ]; then
-    say "Here's what the installer can do from now on. Run it again any time to come back here."
-    say ""
-    sh "$files/nothoyo.sh"
-    exit
+    [ "$back" = 1 ] \
+      || say "Here's what the installer can do from now on. Run it again any time to come back here."
+    : > "$tmp/first-setup"
+    exit 0
   fi
   say "Run this installer again any time to update NotHoyo, reinstall HoYoPlay,
 repair your Steam shortcuts, save your logs for a bug report, or uninstall."
 fi
+}
+
+# With no options, or only --cn or --global, the menu comes first once there's something set up. It
+# comes back after everything picked from it and after NotHoyo is first installed, until the player
+# quits.
+asked_region=$region
+while :; do
+  shown=0
+  if [ "$options" = 0 ] && menu; then
+    shown=1
+  elif [ "$back" = 1 ]; then
+    exit "$status"
+  fi
+  # Set apart from any if or ||, which would turn set -e off inside it.
+  set +e
+  (
+    trap 'echo "$gapped" > "$tmp/gapped"' EXIT
+    set -e
+    job
+  )
+  status=$?
+  set -e
+  [ "$shown" = 1 ] || [ -f "$tmp/first-setup" ] \
+    || { [ "$options" = 0 ] && [ -f "$plugins/nothoyo/nothoyo" ]; } || exit "$status"
+  # An uninstall leaves a copy of the translations here for the menu.
+  files=""
+  [ ! -d "$tmp/words" ] || files="$tmp/words"
+  gapped=$(cat "$tmp/gapped")
+  back=1 options=0 reinstall=0 repair=0 prefixes=0 logs=0 uninstall=0 picked=0 region=$asked_region
+done
