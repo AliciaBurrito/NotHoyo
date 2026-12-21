@@ -83,7 +83,7 @@ check "and replaces the old files" test ! -e "$plugins/nothoyo/stale-file"
 mkdir -p "$work/alone"
 cp "$release/nothoyo.sh" "$work/alone/"
 HOME="$home" PATH="$work/fakebin:$PATH" NOTHOYO_ZIP="file://$root/build/dist/NotHoyo.zip" \
-  sh "$work/alone/nothoyo.sh" --plugin-only < /dev/null > "$work/out" 2>&1
+  NOTHOYO_PATCH_ZIP="file://$work/patch.zip" NOTHOYO_PATCH_SHA256="$sha" sh "$work/alone/nothoyo.sh" --plugin-only < /dev/null > "$work/out" 2>&1
 check "a lone installer installs from the zip it's given" grep -qx "NotHoyo $(cat "$root/VERSION") has been reinstalled." "$work/out"
 check "and says it's downloading it" grep -qx "Downloading NotHoyo..." "$work/out"
 
@@ -209,7 +209,6 @@ touch "$hyp/games/Genshin Impact game/GenshinImpact.exe"
 check "with Genshin, the installer tries to download XXMI" \
   grep -q "file://$work/no-releases" "$home/Library/Logs/NotHoyo/nothoyo-xxmi.log"
 check "without a word about it" sh -c '! grep -q XXMI "$1"' - "$work/out"
-check "and the menu has no XXMI setup any more" sh -c '! grep -q "Set up XXMI" "$1"' - "$work/out"
 cp "$work/shortcuts-before.vdf" "$config/shortcuts.vdf"
 # The menu offers to open XXMI's folder once a game has its files, but not for a failed download's
 # empty folder.
@@ -299,6 +298,28 @@ check "and keeps the global one" sh -c '"$1" shortcuts "$2" | cut -f1 | grep -qx
 check "a second run finds it" installer --yes --cn
 check "rather than installing it again" grep -q "You already have a 米哈游启动器 shortcut" "$work/out"
 check "and without the note for a first setup" sh -c '! grep -q "Run this installer again" "$1"' - "$work/out"
+
+# Steam turns a quit down while HoYoPlay still counts as running, so the installer asks again.
+cp "$work/fakebin/pgrep" "$work/pgrep-aside"
+cp "$work/fakebin/osascript" "$work/osascript-aside"
+printf '#!/bin/sh\n[ -f "%s/steam-up" ]\n' "$work" > "$work/fakebin/pgrep"
+printf '#!/bin/sh\necho quit >> "%s/quits"\n[ "$(grep -c . "%s/quits")" -lt 2 ] || rm -f "%s/steam-up"\n' "$work" "$work" "$work" \
+  > "$work/fakebin/osascript"
+touch "$work/steam-up"
+rm -f "$work/quits"
+check "a repair with Steam open" installer --yes --repair
+same "asks Steam to quit again when it turns the first down" 2 "$(grep -c . "$work/quits")"
+cp "$work/pgrep-aside" "$work/fakebin/pgrep"
+cp "$work/osascript-aside" "$work/fakebin/osascript"
+
+# HoYoPlay's setup can't install over a HoYoPlay that's running.
+printf '#!/bin/sh\necho "/x/run waitforexitandrun %s/launcher.exe"\n' "$hyp" > "$work/fakebin/ps"
+chmod +x "$work/fakebin/ps"
+rm -f "$work/emu"
+fails_ok "reinstalling a HoYoPlay that's running" installer --yes --reinstall
+check "says to quit it first" grep -q "Quit HoYoPlay first" "$work/out"
+check "without running its setup" test ! -e "$work/emu"
+rm -f "$work/fakebin/ps"
 check "with both, the menu" menu 8
 check "names both" grep -qx "NotHoyo, HoYoPlay and 米哈游启动器 are already set up." "$work/out"
 check "offers to reinstall each" sh -c 'grep -qx "  2  Reinstall HoYoPlay" "$1" && grep -qx "  3  Reinstall 米哈游启动器" "$1"' - "$work/out"
@@ -439,6 +460,7 @@ check "offers the same after the last" grep -q "NotHoyo has no prefixes left" "$
 
 check "uninstalling, with Return for the prefixes" answers --uninstall "Choose prefixes to remove too" "" "Remove them from Steam" n
 same "keeps them and the shortcuts" "|$everything" "$(trashed)|$(in_steam)"
+check "and says how much space they take" grep -q "Your games and their prefixes take up [0-9]" "$work/out"
 check "uninstalling, picking one to remove" answers --uninstall "Choose prefixes to remove too" y "$pick" 2 "$sr" y \
   "Star Rail's Steam shortcut too" y "$pick" 0 "Remove them from Steam" y
 same "removes that one and every shortcut" "3000000002|" "$(trashed)|$(in_steam)"

@@ -18,8 +18,21 @@ printf '#!/bin/sh\nexit 1\n' > "$work/guard/pgrep"
 printf '#!/bin/sh\n' > "$work/guard/osascript"
 printf '#!/bin/sh\n' > "$work/guard/open"
 printf '#!/bin/sh\ncat > /dev/null\n' > "$work/guard/pbcopy"
-chmod +x "$work/guard/pgrep" "$work/guard/osascript" "$work/guard/open" "$work/guard/pbcopy"
+# The network too, as only local files stand in for downloads. Suites that need it set NOTHOYO_TEST_NETWORK=1.
+cat > "$work/guard/curl" <<'EOF'
+#!/bin/sh
+[ "${NOTHOYO_TEST_NETWORK-}" = 1 ] && exec /usr/bin/curl "$@"
+for a; do
+  case "$a" in (http:* | https:*) echo "tests: $a is off limits" >&2; exit 7 ;; esac
+done
+exec /usr/bin/curl "$@"
+EOF
+chmod +x "$work/guard/pgrep" "$work/guard/osascript" "$work/guard/open" "$work/guard/pbcopy" "$work/guard/curl"
 export PATH="$work/guard:$PATH"
+# A detached Steam restart runs with the system's PATH, past these stand-ins, so the tests note it instead.
+export NOTHOYO_SYNC_DETACHED="$work/detached"
+# Artwork comes from the web, so it's skipped.
+export NOTHOYO_NO_ART=1
 # The real Trash is off limits too, so this fails unless a test gives its own stand-in.
 export NOTHOYO_TRASH=/usr/bin/false
 # XXMI downloads go to a folder that isn't there, so a game added to Steam never reaches GitHub.

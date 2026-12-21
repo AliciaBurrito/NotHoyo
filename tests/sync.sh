@@ -179,8 +179,7 @@ check "repair resets Star Rail" sh -c 'case "$1" in (*MINE*) exit 1 ;; (NOTPROTO
 same "and leaves ZZZ, with NotHoyo off" "MINE=1 %command%" "$(opts_of "$zzz")"
 same "and resets HoYoPlay" "$hyp_opts" "$(opts_of "$hyp/launcher.exe")"
 
-# The Repair Shortcut button resets just its own shortcut. Its Steam restart is detached, which would
-# reach the real Steam, so only the repair is checked here.
+# Repairing one shortcut, as the Repair Shortcut button's restart does, resets just that one.
 "$helper" set-shortcut "$vdf" "$(id_of "$sr")" LaunchOptions "NOTPROTON_NOTHOYO_STARRAIL=1 MINE=1 %command%"
 "$helper" set-shortcut "$vdf" 3000000001 LaunchOptions "MINE=1 %command%"
 nothoyo sync repair "$hyp" "$sr" > /dev/null
@@ -449,5 +448,151 @@ touch "$lib2/apple_crossarchitecture/wine/aarch64-windows/libcrossarchitecture.d
 nothoyo sync repair "$hyp" > /dev/null 2>&1
 same "CrossArch wins over the player's default without it" notproton-fex-2 "$(tool_of "$(id_of "$sr")")"
 same "and so does HoYoPlay" notproton-fex-2 "$(tool_of 3000000001)"
+
+# The Steam restart behind Repair Shortcut, Reset Prefix, the DX12 switch and the launch picker, with
+# a stand-in Steam that turns down its first quit, as it does while HoYoPlay still counts as running.
+# Its dialogs note their message and pick button NOTHOYO_TEST_PICK.
+mkdir -p "$work/steambin"
+cat > "$work/steambin/pgrep" <<EOF
+#!/bin/sh
+[ -f "$work/steam-up" ] || exit 1
+cat "$work/steam-pid" 2> /dev/null || echo 999999
+EOF
+cat > "$work/steambin/osascript" <<EOF
+#!/bin/sh
+case "\$1" in
+  -e) echo quit >> "$work/quits"
+      [ "\$(grep -c . "$work/quits")" -lt 2 ] || rm -f "$work/steam-up" ;;
+  -) printf '%s\n' "\$2" >> "$work/said"; cat > /dev/null; echo "\${NOTHOYO_TEST_PICK:-1}" ;;
+  *) cat > /dev/null ;;
+esac
+EOF
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/opened"\n' "$work" > "$work/steambin/open"
+printf '#!/bin/sh\ncat "%s/ps" 2> /dev/null\n' "$work" > "$work/steambin/ps"
+chmod +x "$work/steambin/"*
+steamy() { env -u NOTHOYO_STEAM_OPEN PATH="$work/steambin:$PATH" sh "$work/bin/nothoyo" "$@"; }
+quietly() { "$@" > /dev/null 2>&1; }
+# An earlier check removed ZZZ's exe, so it's put back.
+touch "$zzz"
+nothoyo sync apply "$hyp" > /dev/null 2>&1
+sr_id=$(id_of "$sr")
+zzz_id=$(id_of "$zzz")
+
+# HoYoPlay's session, which the restart stops as Steam's Stop would.
+sleep 60 &
+session=$!
+echo "$session /x/run waitforexitandrun $hyp/launcher.exe" > "$work/ps"
+"$helper" set-shortcut "$vdf" "$sr_id" LaunchOptions "MINE=1 %command%"
+touch "$work/steam-up"
+rm -f "$work/quits" "$work/opened"
+check "a repair restart" quietly steamy sync restart "$hyp" "$sr" repair
+check "stops HoYoPlay's session" wait_for sh -c '! kill -0 "$1" 2> /dev/null' - "$session"
+same "asks Steam to quit again when it turns the first down" 2 "$(grep -c . "$work/quits")"
+check "resets the shortcut" sh -c 'case "$1" in (NOTPROTON_NOTHOYO_STARRAIL=1*) ;; (*) exit 1 ;; esac' - "$(opts_of "$sr")"
+same "and opens Steam again on its own" "-n -a Steam" "$(cat "$work/opened")"
+rm -f "$work/ps"
+
+"$helper" set-shortcut "$vdf" "$zzz_id" LaunchOptions "NOTPROTON_NOTHOYO_ZENLESS=1 CX_GRAPHICS_BACKEND=dxmt %command%"
+rm -f "$work/opened"
+check "a DX12 restart" quietly steamy sync restart "$hyp" "$zzz" dx12
+same "puts ZZZ on D3DMetal" "CX_GRAPHICS_BACKEND=d3dmetal NOTPROTON_NOTHOYO_ZENLESS=1 %command%" "$(opts_of "$zzz")"
+same "and starts it" "-n -a Steam --args steam://rungameid/$("$helper" game-id "$vdf" "$zzz")" "$(cat "$work/opened")"
+
+ran "$sr_id" "$sr"
+rm -f "$work/opened"
+check "a Reset Prefix restart" quietly env NOTHOYO_TRASH="$work/trash.sh" PATH="$work/steambin:$PATH" \
+  sh "$work/bin/nothoyo" sync restart "$hyp" "$sr" "reset-$sr_id"
+check "moves the prefix to the Trash" test -d "$work/trash/$sr_id" -a ! -e "$compat/$sr_id"
+check "keeping the shortcut" test -n "$(id_of "$sr")"
+same "and opens Steam again on its own" "-n -a Steam" "$(cat "$work/opened")"
+
+# Start Game and the launch picker open a game through its shortcut.
+rm -f "$work/opened"
+check "opening a game with Steam open" sh -c 'NOTHOYO_STEAM_OPEN=1 PATH="$1:$PATH" sh "$2" open "$3"' - "$work/steambin" "$work/bin/nothoyo" "$sr"
+same "uses its shortcut's link" "steam://rungameid/$("$helper" game-id "$vdf" "$sr")" "$(cat "$work/opened")"
+rm -f "$work/opened"
+check "and with Steam closed" sh -c 'PATH="$1:$PATH" sh "$2" open "$3"' - "$work/steambin" "$work/bin/nothoyo" "$sr"
+same "starts a new Steam with it" "-n -a Steam --args steam://rungameid/$("$helper" game-id "$vdf" "$sr")" "$(cat "$work/opened")"
+fails_ok "a game without a shortcut isn't opened" nothoyo open "$work/elsewhere/StarRail.exe"
+check "and the sync log says why" grep -q "couldn't open StarRail.exe" "$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
+
+# After HoYoPlay's session, shortcuts out of step wait for Steam to quit, in a detached run.
+rm -f "$work/detached"
+nothoyo sync later "$hyp"
+same "in step, nothing waits" "" "$(cat "$work/detached" 2> /dev/null)"
+"$helper" set-tool "$steam/config/config.vdf" "$sr_id" notproton-gone
+nothoyo sync later "$hyp"
+same "out of step, a run waits for Steam to quit" "sync when-closed $hyp" "$(cat "$work/detached")"
+sleep 60 &
+echo $! > "$work/steam-pid"
+touch "$work/steam-up"
+steamy sync when-closed "$hyp" > "$work/closed.log" 2>&1 &
+waiting=$!
+sleep 1
+check "which waits while Steam runs" sh -c '! grep -q "shortcuts written" "$1"' - "$work/closed.log"
+kill "$(cat "$work/steam-pid")"
+check "and writes them once it quits" wait_for grep -q "shortcuts written (status 0)" "$work/closed.log"
+wait "$waiting"
+same "putting the tool back" notproton-fex-2 "$(tool_of "$sr_id")"
+rm -f "$work/steam-up" "$work/steam-pid"
+
+# The buttons ask first, then leave the restart to a detached run.
+button() { env NOTPROTON_TARGET="$1" PATH="$work/steambin:$PATH" sh "$work/bin/nothoyo" button 1 "$2" "$3" > /dev/null 2>&1; }
+rm -f "$work/detached" "$work/said"
+NOTHOYO_TEST_PICK=1 button "$sr" NOTPROTON_NOTHOYO_STARRAIL_TROUBLESHOOTING 0
+same "Repair Shortcut, cancelled, does nothing" "" "$(cat "$work/detached" 2> /dev/null)"
+NOTHOYO_TEST_PICK=2 button "$sr" NOTPROTON_NOTHOYO_STARRAIL_TROUBLESHOOTING 0
+same "and otherwise restarts Steam to repair it" "sync restart $hyp $sr repair" "$(cat "$work/detached")"
+ran "$sr_id" "$sr"
+rm -f "$work/detached"
+NOTHOYO_TEST_PICK=2 NOTPROTON_COMPATDATA="$compat/$sr_id" button "$sr" NOTPROTON_NOTHOYO_TROUBLESHOOTING 1
+same "Reset Prefix restarts Steam to reset it" "sync restart $hyp $sr reset-$sr_id" "$(cat "$work/detached")"
+rm -f "$work/detached" "$work/said"
+NOTPROTON_COMPATDATA="$compat/3000000001" button "$hyp/launcher.exe" NOTPROTON_NOTHOYO_TROUBLESHOOTING 1
+check "but not for HoYoPlay's prefix" grep -q "Only a game's prefix can be reset here." "$work/said"
+same "so nothing restarts" "" "$(cat "$work/detached" 2> /dev/null)"
+rm -f "$work/said"
+NOTPROTON_COMPATDATA="" button "$hyp/launcher.exe" NOTPROTON_NOTHOYO_HOYOPLAY_TROUBLESHOOTING 1
+check "Reinstall HoYoPlay needs its prefix" grep -q "couldn't find HoYoPlay's prefix" "$work/said"
+echo "999999 /x/run waitforexitandrun $hyp/launcher.exe" > "$work/ps"
+rm -f "$work/said"
+NOTPROTON_COMPATDATA="$compat/3000000001" button "$hyp/launcher.exe" NOTPROTON_NOTHOYO_HOYOPLAY_TROUBLESHOOTING 1
+check "and HoYoPlay to be closed" grep -q "Quit HoYoPlay first" "$work/said"
+rm -f "$work/ps"
+
+# A lock left by a sync that was killed doesn't hold the next one up forever.
+lock="$work/nothoyo-shortcuts.lock"
+sh -c 'exit 0' &
+dead=$!
+wait "$dead"
+mkdir -p "$lock"
+echo "$dead" > "$lock/pid"
+(nothoyo sync apply "$hyp" > /dev/null 2>&1; echo $? > "$work/lock-done") &
+check "a lock whose sync is gone is cleared" wait_for test -f "$work/lock-done"
+kill $! 2> /dev/null
+same "and the sync goes on" 0 "$(cat "$work/lock-done" 2> /dev/null)"
+rm -f "$work/lock-done"
+mkdir -p "$lock"
+touch -t 202001010000 "$lock"
+(nothoyo sync apply "$hyp" > /dev/null 2>&1; echo $? > "$work/lock-done") &
+check "and so is an old one that never got its pid" wait_for test -f "$work/lock-done"
+kill $! 2> /dev/null
+
+# Without a tool that says what it is, a shortcut gets Steam Play's default if it's NotProton's,
+# or else the newest NotProton tool.
+home2="$work/home2"
+tools2="$home2/Library/Application Support/Steam/compatibilitytools.d"
+for t in notproton-old:1 notproton-new:2; do
+  mkdir -p "$tools2/${t%%:*}"
+  printf '#!/bin/sh\n' > "$tools2/${t%%:*}/run"
+  chmod +x "$tools2/${t%%:*}/run"
+  echo "${t#*:}" > "$tools2/${t%%:*}/build"
+done
+mkdir -p "$home2/Library/Application Support/Steam/config"
+cp "$steam/config/config.vdf" "$home2/Library/Application Support/Steam/config/"
+"$helper" set-tool "$home2/Library/Application Support/Steam/config/config.vdf" 0 proton_9
+same "a default that isn't NotProton's gives the newest" notproton-new "$(HOME="$home2" nothoyo pick launcher.exe | cut -f1)"
+"$helper" set-tool "$home2/Library/Application Support/Steam/config/config.vdf" 0 notproton-old
+same "and NotProton's default is kept" notproton-old "$(HOME="$home2" nothoyo pick launcher.exe | cut -f1)"
 
 finish

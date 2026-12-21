@@ -29,6 +29,12 @@ for kind in utf16 latin1 table big; do
   same "$kind: changes nothing" "$size" "$(wc -c < "$d/000003.log")"
 done
 
+# A table whose index gives a block a size too big to be real is skipped rather than read past.
+d=$work/damaged
+db make "$d" "$on" --damaged
+"$steam" dx12-choice "$d" > /dev/null 2>&1
+check "damaged table: doesn't crash" test $? -lt 128
+
 # With only the default there, the tick gets added.
 d=$work/default
 db make "$d" '{"nap_global":{"useDX12ByDefault":true}}'

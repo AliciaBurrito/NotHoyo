@@ -4,6 +4,7 @@
 set -u
 suite=release
 . "$(dirname "$0")/lib.sh"
+export NOTHOYO_TEST_NETWORK=1
 
 make -C "$root" -s dist > /dev/null || exit 1
 dist=$root/build/dist

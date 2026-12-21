@@ -1,9 +1,12 @@
-// Checks the small shared helpers in src/common. Built and run under Wine by tests/run.sh.
+// Checks the small helpers in src/common, and the frame rate rewrite. Built and run under Wine by tests/run.sh.
 
 #include <stdio.h>
 #include <wchar.h>
 
+#include <string.h>
+
 #include "cmdline.h"
+#include "fps.h"
 #include "games.h"
 #include "paths.h"
 
@@ -55,6 +58,26 @@ int wmain(void) {
     DeleteFileW(ini);
     RemoveDirectoryW(dir);
     check("YuanShen.exe by China's name", !wcscmp(game_name(game_from_exe(L"YuanShen.exe"), dir), L"原神"));
+
+    // Star Rail's frame rate. Nothing ends the JSON, so it's only read within the value.
+    {
+        static const char json[] = "{\"FPS\":60,\"VSync\":true}";
+        BYTE out[64];
+        DWORD len = 0;
+        int old = 0;
+        check("a frame rate is rewritten",
+              fps_rewrite((const BYTE *)json, sizeof(json) - 1, 120, out, &len, &old) && old == 60
+              && len == sizeof(json) && !memcmp(out, "{\"FPS\":120,\"VSync\":true}", len));
+        static const char tail[] = "{\"FPS\":45";
+        check("one at the very end",
+              fps_rewrite((const BYTE *)tail, sizeof(tail) - 1, 120, out, &len, &old) && old == 45
+              && len == sizeof(tail) && !memcmp(out, "{\"FPS\":120", len));
+        static const char none[] = "{\"FPS\":\"x\"}";
+        check("not one without a number", !fps_rewrite((const BYTE *)none, sizeof(none) - 1, 120, out, &len, &old));
+        static const char missing[] = "{\"VSync\":true}";
+        check("nor one without the field",
+              !fps_rewrite((const BYTE *)missing, sizeof(missing) - 1, 120, out, &len, &old));
+    }
 
     if (!fails) printf("unit: all checks passed\n");
     return fails;

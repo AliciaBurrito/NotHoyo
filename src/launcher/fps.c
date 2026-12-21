@@ -13,8 +13,7 @@
 static const wchar_t *KEYS[] = { L"Software\\Cognosphere\\Star Rail", L"Software\\miHoYo\\崩坏：星穹铁道" };
 static const wchar_t VALUE[] = L"GraphicsSettings_Model_h2986158309";
 
-// Rewrites "FPS":<n> in place. FALSE if the JSON has no such field.
-static BOOL set_fps(BYTE *in, DWORD len, int fps, BYTE *out, DWORD *out_len, int *old) {
+BOOL fps_rewrite(const BYTE *in, DWORD len, int fps, BYTE *out, DWORD *out_len, int *old) {
     static const char field[] = "\"FPS\":";
     const size_t flen = sizeof(field) - 1;
     for (DWORD i = 0; i + flen < len; i++) {
@@ -51,7 +50,7 @@ static void apply_key(const wchar_t *key, int fps) {
     DWORD out_len = 0;
     int old = 0;
     if (in && out && RegQueryValueExW(h, VALUE, NULL, &type, in, &len) == ERROR_SUCCESS
-        && set_fps(in, len, fps, out, &out_len, &old)) {
+        && fps_rewrite(in, len, fps, out, &out_len, &old)) {
         if (old == fps)
             log_msg("%ls already runs at %d fps", key, fps);
         else if (RegSetValueExW(h, VALUE, 0, REG_BINARY, out, out_len) == ERROR_SUCCESS)

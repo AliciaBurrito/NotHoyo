@@ -1757,8 +1757,13 @@ apply_when_closed() {
   rm -f "$lock"
 }
 
-# The sync's detached runs log what they did, keeping only the recent ones.
+# The sync's detached runs log what they did, keeping only the recent ones. Tests have them noted in
+# NOTHOYO_SYNC_DETACHED instead, as a detached run can't use their stand-in Steam.
 sync_detach() {
+  if [ -n "${NOTHOYO_SYNC_DETACHED-}" ]; then
+    printf '%s\n' "sync $*" >> "$NOTHOYO_SYNC_DETACHED"
+    return 0
+  fi
   mkdir -p "$(dirname "$sync_log")"
   if [ "$(wc -l 2> /dev/null < "$sync_log" || echo 0)" -gt 500 ]; then
     tail -n 300 "$sync_log" > "$sync_log.tmp" && mv "$sync_log.tmp" "$sync_log"

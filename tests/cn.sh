@@ -4,6 +4,7 @@
 set -u
 suite=cn
 . "$(dirname "$0")/lib.sh"
+export NOTHOYO_TEST_NETWORK=1
 
 needs_full_build
 make -C "$root" -s dist > /dev/null || exit 1

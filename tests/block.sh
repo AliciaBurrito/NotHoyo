@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks the analytics block and the timeout fix in FEX's and Rosetta 2's Wine, loaded the way each
-# loads them. The test build adds a .test name, as this Mac's /etc/hosts may block the real ones.
+# loads them. The test build adds a .test name, as something else on this Mac may already block the real ones.
 set -u
 suite=block
 . "$(dirname "$0")/lib.sh"
@@ -68,7 +68,7 @@ for wine in fex rosetta; do
       last) said="loaded after them" ;;
       *) said="inserted at launch" ;;
     esac
-    same "$name, $said: both kinds of address, as /etc/hosts gives" \
+    same "$name, $said: both kinds of address, 0.0.0.0 and ::" \
       "blocked.nothoyo.test 0.0.0.0:443 :::443" "$(ask "$wine" "$how" getaddrinfo blocked.nothoyo.test)"
     same "$name, $said: gethostbyname too" \
       "blocked.nothoyo.test 0.0.0.0" "$(ask "$wine" "$how" gethostbyname blocked.nothoyo.test)"

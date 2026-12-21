@@ -136,7 +136,7 @@ test:
 	   && sh tests/conf.sh "$(NOTPROTON_SRC)" "v$(NOTPROTON_MIN)"; \
 	 else echo "==> conf: skipped, as NOTPROTON_SRC=$(NOTPROTON_SRC) isn't a NotProton checkout"; fi
 	@if command -v $(CC) > /dev/null; then \
-	   $(CC) $(CFLAGS) -Werror -fsyntax-only src/launcher/*.c src/hook/*.c src/common/*.c tests/fake_hoyo.c tests/unit.c; \
+	   $(CC) $(CFLAGS) -Isrc/launcher -Werror -fsyntax-only src/launcher/*.c src/hook/*.c src/common/*.c tests/fake_hoyo.c tests/unit.c; \
 	 else echo "==> warnings: the Windows side is skipped, as mingw-w64 isn't installed"; fi
 	@clang -Wall -Wextra -Werror -fsyntax-only src/steam/*.c src/block/*.c
 	@$(MAKE) -s $(GST_INC)/gst/gstversion.h && clang -Wall -Wextra -Werror -fsyntax-only -I$(GST_INC) $(GLIB_CFLAGS) \

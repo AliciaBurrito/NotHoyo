@@ -1,7 +1,7 @@
 """Makes and reads LevelDB folders like the one HoYoPlay keeps its web storage in, for
 tests/hypstore.sh. It's written apart from hypstore.c, so the two check each other.
 
-  leveldb.py make <folder> <json> [--latin1] [--table] [--big] [--older <json>] [--cut]
+  leveldb.py make <folder> <json> [--latin1] [--table] [--damaged] [--big] [--older <json>] [--cut]
   leveldb.py read <folder>    prints the newest value of HoYoPlay's DX12 item, as text
 """
 
@@ -75,8 +75,9 @@ def batch(seq, puts):
     return out
 
 
-def table(key, seq, val):
-    """A table with one uncompressed data block holding one entry."""
+def table(key, seq, val, damaged=False):
+    """A table with one uncompressed data block holding one entry. Damaged, its index gives the
+    block a size so big that adding to it wraps around."""
     ikey = key + struct.pack("<Q", seq << 8 | 1)
 
     def block(entries):
@@ -85,7 +86,8 @@ def table(key, seq, val):
         return body + b"\x00" + struct.pack("<I", masked(body + b"\x00"))
 
     data = block([(ikey, val)])
-    index = block([(ikey, varint(0) + varint(len(data) - 5))])
+    size = (1 << 64) - 3 if damaged else len(data) - 5
+    index = block([(ikey, varint(0) + varint(size))])
     meta = block([])
     meta_at = len(data)
     index_at = meta_at + len(meta)
@@ -94,13 +96,13 @@ def table(key, seq, val):
     return data + meta + index + footer, ikey
 
 
-def make(folder, text, latin1=False, in_table=False, big=False, older=None, cut=False):
+def make(folder, text, latin1=False, in_table=False, big=False, older=None, cut=False, damaged=False):
     os.makedirs(folder, exist_ok=True)
     seq = 1
     records = []
     edit = b"\x01" + varint(26) + b"leveldb.BytewiseComparator"
     if in_table:
-        data, ikey = table(KEY, seq, value(text, latin1))
+        data, ikey = table(KEY, seq, value(text, latin1), damaged)
         with open(os.path.join(folder, "000005.ldb"), "wb") as f:
             f.write(data)
         edit += b"\x07" + varint(0) + varint(5) + varint(len(data))
@@ -174,7 +176,8 @@ if __name__ == "__main__":
     if args[:1] == ["make"] and len(args) >= 3:
         opts = args[3:]
         older = opts[opts.index("--older") + 1] if "--older" in opts else None
-        make(args[1], args[2], "--latin1" in opts, "--table" in opts, "--big" in opts, older, "--cut" in opts)
+        make(args[1], args[2], "--latin1" in opts, "--table" in opts or "--damaged" in opts, "--big" in opts, older,
+             "--cut" in opts, "--damaged" in opts)
     elif args[:1] == ["read"] and len(args) == 2:
         read(args[1])
     else:

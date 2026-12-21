@@ -14,7 +14,8 @@ make -C "$root" -s check-tools build/nothoyo.exe build/nothoyo_hook.dll || exit 
 mingw="x86_64-w64-mingw32-gcc -O2 -municode -DUNICODE -D_UNICODE -I$root/src/common"
 $mingw -mwindows -o "$root/build/fake_hoyo.exe" "$root/tests/fake_hoyo.c" -lshell32 -ladvapi32 || exit 1
 echo 'int hylauncher;' | x86_64-w64-mingw32-gcc -shared -x c -o "$root/build/HYLauncher.dll" - || exit 1
-$mingw -o "$root/build/unit.exe" "$root/tests/unit.c" "$root"/src/common/*.c -ladvapi32 || exit 1
+$mingw -I"$root/src/launcher" -o "$root/build/unit.exe" "$root/tests/unit.c" "$root/src/launcher/fps.c" "$root"/src/common/*.c \
+  -ladvapi32 || exit 1
 
 echo "== unit"
 check "the shared helpers" "$wine" "$pfx" "$root/build/unit.exe"
@@ -91,8 +92,8 @@ check "HoYoPlay without the hook is closed" has "$log" "refusing to launch: HoYo
 check "the hook is in HoYoPlay the first time" has "$fake" "hook is loaded"
 check "and not the second" has "$fake" "hook isn't loaded"
 
-# The block's build for the tests adds a .test name and says when it answers, since this Mac's
-# /etc/hosts may block the real ones. Wine loads it the way NotProton's Rosetta runners do.
+# The block's build for the tests adds a .test name and says when it answers, since something else
+# on this Mac may already block the real ones. Wine loads it the way NotProton's Rosetta runners do.
 echo "== the analytics block"
 x86_64-w64-mingw32-gcc -O2 -o "$work/wlookup.exe" "$root/tests/block/wlookup.c" -lws2_32 -ldnsapi || exit 1
 clang -O1 -arch arm64 -arch x86_64 -dynamiclib -fvisibility=hidden -lresolv -DBLOCK_TEST_HOST='"blocked.nothoyo.test"' \
