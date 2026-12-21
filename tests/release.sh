@@ -51,9 +51,10 @@ same "the patch version matches its link" "$(sed -n 's/^patch_version=//p' "$roo
 curl -fsSL --max-time 60 "$(pin patch_zip)" -o "$work/patch.zip"
 same "the pinned patch matches its SHA-256" "$(pin patch_sha256)" \
   "$(shasum -a 256 "$work/patch.zip" 2> /dev/null | cut -d' ' -f1)"
-for v in hoyoplay_setup hoyoplay_setup_cn; do
+for v in hoyoplay_setup_url hoyoplay_setup_cn_url; do
   # The first two bytes are enough to tell a Windows program from an error page.
-  head=$(curl -fsL --max-time 30 -r 0-1 "$(pin "$v")" 2> /dev/null | head -c 2)
+  url=$(sed -n "s|^$v=.* \(https://[^)]*\))\$|\1|p" "$root/tools/nothoyo")
+  head=$(curl -fsL --max-time 30 -r 0-1 "$url" 2> /dev/null | head -c 2)
   same "$v still gives a Windows program" MZ "$head"
 done
 
