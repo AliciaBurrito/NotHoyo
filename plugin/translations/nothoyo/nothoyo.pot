@@ -744,6 +744,10 @@ msgid "Steam didn't close, so nothing was changed."
 msgstr ""
 
 #: tools/nothoyo
+msgid "{1}'s prefix couldn't be reset, so it's kept."
+msgstr ""
+
+#: tools/nothoyo
 msgid "{1} couldn't be switched to D3DMetal, so it'll start in DX11."
 msgstr ""
 
@@ -784,7 +788,31 @@ msgid "{1} didn't finish installing. Try again, or run NotHoyo's installer."
 msgstr ""
 
 #: tools/nothoyo
+msgid "Your logs couldn't be saved."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Show in Finder"
+msgstr ""
+
+#: tools/nothoyo
+msgid "Only a game's prefix can be reset here."
+msgstr ""
+
+#: tools/nothoyo
+msgid "NotHoyo isn't sure it's safe to reset {1}'s prefix, so nothing was changed."
+msgstr ""
+
+#: tools/nothoyo
 msgid "NotHoyo couldn't find this game in HoYoPlay, so nothing was changed."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Steam will restart and move {1}'s prefix to the Trash. The game gets a fresh one the next time you play, which resets settings like resolution and language. The game and your login aren't touched."
+msgstr ""
+
+#: tools/nothoyo
+msgid "Reset Prefix"
 msgstr ""
 
 #: tools/nothoyo

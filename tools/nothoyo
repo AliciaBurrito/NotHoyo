@@ -184,9 +184,6 @@ on run argv
   if cancelPlace > 0 then
     set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
       cancel button (item cancelPlace of btns) with icon ic
-  else if dialogKind is "done" then
-    set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
-      with icon ic giving up after 10
   else
     set r to display dialog msg with title "NotHoyo" buttons btns default button (count of btns) ¬
       with icon ic
@@ -315,10 +312,12 @@ dx12_cmd() {
 
 
 # --- logs ---------------------------------------------------------------------------------
-# Gathers what a bug report needs into one zip on the Desktop: the sync log, Star Rail's dispatch log,
-# and NotHoyo's and NotProton's logs from each shortcut's prefix. Nothing is sent anywhere.
+# Gathers what a bug report needs into one zip on the Desktop: the sync, block and XXMI logs, and
+# NotHoyo's and NotProton's logs from each shortcut's prefix. With a prefix id, only that shortcut's.
+# Nothing is sent anywhere.
 
 logs_cmd() {
+  only=${1-}
   tmp=$(mktemp -d)
   out="$tmp/NotHoyo logs"
   mkdir -p "$out"
@@ -326,9 +325,11 @@ logs_cmd() {
   sw_vers >> "$out/version.txt" 2> /dev/null
   cp "$sync_log" "$out/" 2> /dev/null
   cp "$block_log" "$out/" 2> /dev/null
+  cp "$xxmi_log" "$out/" 2> /dev/null
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
     "$helper" shortcuts "$vdf" 2> /dev/null
   done | while IFS='	' read -r id exe opts; do
+    [ -z "$only" ] || [ "$id" = "$only" ] || continue
     data="$steam/steamapps/compatdata/$id"
     [ -d "$data" ] || continue
     label="$id $(basename "$exe" .exe)"
@@ -336,6 +337,14 @@ logs_cmd() {
     for log in "$data"/pfx/drive_c/users/*/AppData/Local/NotHoyo/*.log; do
       [ -f "$log" ] && cp "$log" "$out/$label $(basename "$log")"
     done
+    # The About list, so every report says which versions it's about.
+    { echo "$label"; about_list "$exe" < /dev/null | awk -F '\t' '$0 != "-" { print "  " (NF == 2 ? $1 " | " $2 : $0) }'; echo; } \
+      >> "$out/about.txt" 2> /dev/null
+    # XXMI's versions and hashes, and 3DMigoto's own log if it was turned on. Never the mods.
+    if xxmi_importer "$exe"; then
+      cp "$xxmi_state/$imp" "$out/XXMI $imp.txt" 2> /dev/null
+      cp "$xxmi_dir/$imp/d3d11_log.txt" "$out/$imp d3d11_log.txt" 2> /dev/null
+    fi
   done
   # Zips like this get posted in public bug reports, so the Mac account's name and the Steam
   # accounts' numbers are swapped for placeholders.
@@ -353,11 +362,14 @@ logs_cmd() {
       for my $i (split " ", $ENV{IDS}) { s{(?<![0-9])\Q$i\E(?![0-9])}{steam-user}g }' "$f"
   done
   zip="$HOME/Desktop/NotHoyo logs $(date '+%Y-%m-%d %H.%M').zip"
+  # A colon shows as a slash in Finder, so Honkai: Star Rail loses its colon here.
+  [ -z "${2-}" ] || zip="$HOME/Desktop/NotHoyo logs, $(printf '%s' "$2" | tr -d :) $(date '+%Y-%m-%d %H.%M').zip"
   (cd "$tmp" && ditto -c -k --norsrc --noextattr --keepParent "NotHoyo logs" "$zip") || { rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
   text "Saved your logs to your Desktop as \"{1}\".
 Attach it to your bug report." "$(basename "$zip")"
-  open -R "$zip" 2> /dev/null
+  # The button on Steam's page asks first instead, as Finder coming up would hide its dialog.
+  [ "${logs_reveal-1}" = 0 ] || open -R "$zip" 2> /dev/null
   return 0
 }
 
@@ -967,7 +979,7 @@ xxmi_button() {
   # The download runs in a subshell, so its lock is gone before the dialog shows.
   if (xxmi_update "$1") >> "$xxmi_log" 2>&1; then
     # Steam's page only rereads which files exist when it opens, so the row stays greyed out until then.
-    dialog "done" "{2} Mod Support is ready for {1}. Close the game's Properties window and open it again to turn it on." "$name" "$imp" > /dev/null
+    dialog note "{2} Mod Support is ready for {1}. Close the game's Properties window and open it again to turn it on." "$name" "$imp" > /dev/null
   else
     dialog caution "Couldn't download {2} for {1}. Check your connection, then try again." "$name" "$imp" > /dev/null
     return 1
@@ -1721,6 +1733,13 @@ restart_steam() {
   done
   sync_note "Steam quit after ${i}s"
   [ "$3" != repair ] || { find_hoyoplay "$1" && locked repair "$2"; }
+  case "$3" in
+    reset-*)
+      if ! prefixes_cmd trash "${3#reset-}"; then
+        game "$2"
+        dialog caution "{1}'s prefix couldn't be reset, so it's kept." "$name" > /dev/null
+      fi ;;
+  esac
   each_hoyoplay "$1" locked apply
   sync_note "shortcuts written (status $?)"
   if [ "$3" = dx12 ] && ! locked dx12_switch "$2"; then
@@ -1730,7 +1749,8 @@ restart_steam() {
   fi
   rm -f "$lock"
   # Opening the game's shortcut starts Steam with it. Otherwise Steam starts on its own.
-  if [ "$3" = add ] || [ "$3" = repair ] || ! open_game "$2"; then
+  case "$3" in (add | repair | reset-*) reopen=steam ;; (*) reopen=game ;; esac
+  if [ "$reopen" = steam ] || ! open_game "$2"; then
     open -n -a Steam || sync_note "Steam didn't open (status $?)"
   fi
 }
@@ -1939,6 +1959,51 @@ reinstall_button() {
   return 0
 }
 
+# HoYoPlay's page saves every log, and a game's page only that game's.
+logs_button() {
+  game "$1"
+  id=""
+  case "$1" in */launcher.exe) ;; *) id=${NOTPROTON_COMPATDATA##*/} ;; esac
+  said=$(mktemp)
+  logs_reveal=0
+  if [ -n "$id" ]; then logs_cmd "$id" "$name" > "$said"; else logs_cmd > "$said"; fi || {
+    rm -f "$said"
+    dialog caution "Your logs couldn't be saved." > /dev/null
+    return 1
+  }
+  dialog note "$(cat "$said")" -- OK "Show in Finder" > /dev/null
+  [ $? != 12 ] || open -R "$zip" 2> /dev/null
+  rm -f "$said"
+  return 0
+}
+
+# Moves a game's prefix to the Trash with Steam closed, so the game gets a fresh one next time.
+# HoYoPlay's prefix holds the games, so its page has no such button.
+reset_button() {
+  game "$1"
+  id=${NOTPROTON_COMPATDATA##*/}
+  read_prefixes
+  check_prefix "$id"
+  if [ "$kind" != game ]; then
+    dialog caution "Only a game's prefix can be reset here." > /dev/null
+    return 1
+  elif [ "$state" = running ]; then
+    dialog caution "Quit {1} first, then try again." "$name" > /dev/null
+    return 1
+  elif [ "$state" != ok ]; then
+    dialog caution "NotHoyo isn't sure it's safe to reset {1}'s prefix, so nothing was changed." "$name" > /dev/null
+    return 1
+  fi
+  if ! find_hoyoplay_for "$1"; then
+    dialog caution "NotHoyo couldn't find this game in HoYoPlay, so nothing was changed." > /dev/null
+    return 1
+  fi
+  dialog note "Steam will restart and move {1}'s prefix to the Trash. The game gets a fresh one the next time you play, which resets settings like resolution and language. The game and your login aren't touched." \
+    "$name" -- Cancel "Reset Prefix" > /dev/null
+  [ $? = 12 ] || return 0
+  sync_detach restart "$(dirname "$hoyo_exe")" "$1" "reset-$id"
+}
+
 repair_button() {
   game "$1"
   case "$1" in
@@ -2102,10 +2167,12 @@ button_cmd() {
   exe=${NOTPROTON_TARGET-}
   [ -n "$exe" ] || { echo "nothoyo: app ${1-} has no program to work with" >&2; return 1; }
   case "${2-}:${3-}" in
-    *_TOOLS:0) about_button "$exe" ;;
-    *_TOOLS:1) update_cmd now ;;
-    *_TOOLS:2) repair_button "$exe" ;;
-    NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS:3) reinstall_button "$exe" ;;
+    *_SUPPORT:0) about_button "$exe" ;;
+    *_SUPPORT:1) update_cmd now ;;
+    *_SUPPORT:2) logs_button "$exe" ;;
+    *_TROUBLESHOOTING:0) repair_button "$exe" ;;
+    NOTPROTON_NOTHOYO_HOYOPLAY_TROUBLESHOOTING:1) reinstall_button "$exe" ;;
+    NOTPROTON_NOTHOYO_TROUBLESHOOTING:1) reset_button "$exe" ;;
     *_XXMI_DOWNLOAD:0) xxmi_button "$exe" ;;
     *)
       echo "nothoyo: no button ${3-} on ${2-}" >&2

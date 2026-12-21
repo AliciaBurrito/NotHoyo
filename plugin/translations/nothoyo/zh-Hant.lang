@@ -115,17 +115,28 @@ description = 修正播放時只顯示黑畫面的影片。
 label       = 隱藏更新通知
 description = 從此捷徑開始遊戲時，NotHoyo 不再詢問是否有新版本。如需更新，請重新執行安裝程式。
 
-[NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS]
-label       = 維護
-description = 如果 HoYoPlay 無法開啟或執行異常，「修復捷徑」會將這個捷徑還原為 NotHoyo 的設定，「重新安裝啟動器」會重新執行它的安裝程式，不會影響你的遊戲。
-button      = 關於
-button      = 檢查更新
+[NOTPROTON_NOTHOYO_HOYOPLAY_TROUBLESHOOTING]
+label       = 疑難排解
+description = 如果 HoYoPlay 無法開啟或執行異常，請先試試「修復捷徑」。「重新安裝啟動器」會保留你的遊戲。
 button      = 修復捷徑
 button      = 重新安裝啟動器
 
-[NOTPROTON_NOTHOYO_TOOLS]
-label       = 維護
-description = 如果遊戲無法啟動，「修復捷徑」會將這個捷徑還原為 NotHoyo 的設定。
+[NOTPROTON_NOTHOYO_HOYOPLAY_SUPPORT]
+label       = 支援
+description = 「儲存記錄檔」會把 NotHoyo 的所有記錄檔壓縮成 zip 放到桌面，方便回報錯誤。你的使用者名稱和 Steam ID 會被移除。
 button      = 關於
 button      = 檢查更新
+button      = 儲存記錄檔
+
+[NOTPROTON_NOTHOYO_TROUBLESHOOTING]
+label       = 疑難排解
+description = 如果遊戲無法啟動，請先試試「修復捷徑」。「重設遊戲容器」會清除遊戲設定，但會保留遊戲和你的登入狀態。
 button      = 修復捷徑
+button      = 重設遊戲容器
+
+[NOTPROTON_NOTHOYO_SUPPORT]
+label       = 支援
+description = 「儲存記錄檔」會把這個遊戲的記錄檔壓縮成 zip 放到桌面，方便回報錯誤。你的使用者名稱和 Steam ID 會被移除。
+button      = 關於
+button      = 檢查更新
+button      = 儲存記錄檔

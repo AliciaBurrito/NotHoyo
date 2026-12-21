@@ -83,18 +83,18 @@ release v9.0.0
 rm -f "$work/installed" "$state/available" "$state/later-until"
 echo 9.0.0 > "$state/skipped"
 touch "$state/last-check"
-(NOTHOYO_UPDATE_ANSWER=Update NOTPROTON_TARGET=/x/StarRail.exe nothoyo button 1 NOTPROTON_NOTHOYO_TOOLS 1)
+(NOTHOYO_UPDATE_ANSWER=Update NOTPROTON_TARGET=/x/StarRail.exe nothoyo button 1 NOTPROTON_NOTHOYO_SUPPORT 1)
 check "Check for Updates offers a skipped version" test -f "$work/installed"
 check "and forgets the skip" test ! -f "$state/skipped"
 release v1.0.0
 rm -f "$work/installed"
 check "with nothing newer, it just says so" \
-  sh -c 'NOTPROTON_TARGET=/x/StarRail.exe sh "$1" button 1 NOTPROTON_NOTHOYO_TOOLS 1' - "$work/bin/nothoyo"
+  sh -c 'NOTPROTON_TARGET=/x/StarRail.exe sh "$1" button 1 NOTPROTON_NOTHOYO_SUPPORT 1' - "$work/bin/nothoyo"
 check "and installs nothing" test ! -f "$work/installed"
 (NOTHOYO_RELEASES_API="file://$work/rel/missing.json" nothoyo update now)
 check "a check that can't reach GitHub fails" test $? -ne 0
-fails_ok "a button NotHoyo doesn't have" sh -c 'NOTPROTON_TARGET=/x/StarRail.exe sh "$1" button 1 NOTPROTON_NOTHOYO_TOOLS 7' - "$work/bin/nothoyo"
-fails_ok "or a button without a program" nothoyo button 1 NOTPROTON_NOTHOYO_TOOLS 1
+fails_ok "a button NotHoyo doesn't have" sh -c 'NOTPROTON_TARGET=/x/StarRail.exe sh "$1" button 1 NOTPROTON_NOTHOYO_SUPPORT 7' - "$work/bin/nothoyo"
+fails_ok "or a button without a program" nothoyo button 1 NOTPROTON_NOTHOYO_SUPPORT 1
 
 # About shows what's installed. The stand-in saves the alert's title and rows, or the plain
 # dialog's text, and answers with $work/pick (copy, ok, or nothing as if AppKit failed).
@@ -122,7 +122,7 @@ about() { (PATH="$work/about:$PATH" NOTPROTON_TARGET="$1" nothoyo button 1 "$2" 
 t=$(printf '\t')
 
 echo copy > "$work/pick"
-about "$hyp/games/zzz/ZenlessZoneZero.exe" NOTPROTON_NOTHOYO_TOOLS
+about "$hyp/games/zzz/ZenlessZoneZero.exe" NOTPROTON_NOTHOYO_SUPPORT
 same "About lists a game's versions" "NotHoyo 1.0.0
 HoYoPlay${t}Unknown
 Zenless Zone Zero${t}3.4.0
@@ -138,12 +138,12 @@ XXMI Libraries | 1.5.2" "$(cat "$work/copied")"
 
 rm -f "$work/copied" "$xstate/ZZMI"
 echo ok > "$work/pick"
-about "$hyp/games/zzz/ZenlessZoneZero.exe" NOTPROTON_NOTHOYO_TOOLS
+about "$hyp/games/zzz/ZenlessZoneZero.exe" NOTPROTON_NOTHOYO_SUPPORT
 check "OK copies nothing" test ! -e "$work/copied"
 check "and ZZMI that isn't downloaded says so" grep -qx "ZZMI${t}Not Installed" "$work/shown"
 
 mkdir -p "$work/bin/patch" && touch "$work/bin/patch/jadeite.exe"
-about "$hyp/games/sr/StarRail.exe" NOTPROTON_NOTHOYO_TOOLS
+about "$hyp/games/sr/StarRail.exe" NOTPROTON_NOTHOYO_SUPPORT
 same "Star Rail adds SRMI and the patcher, whose version may not be noted yet" "NotHoyo 1.0.0
 HoYoPlay${t}Unknown
 Honkai: Star Rail${t}Unknown
@@ -152,7 +152,7 @@ SRMI${t}Not Installed
 Star Rail Patcher${t}Unknown" "$(cat "$work/shown")"
 
 echo 1.1 > "$work/bin/patch/version"
-about "$hyp/launcher.exe" NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS
+about "$hyp/launcher.exe" NOTPROTON_NOTHOYO_HOYOPLAY_SUPPORT
 same "HoYoPlay's shows its newest version folder" "NotHoyo 1.0.0
 HoYoPlay${t}1.20.1.392
 Star Rail Patcher${t}1.1
@@ -160,7 +160,7 @@ Star Rail Patcher${t}1.1
 
 # Without AppKit, the same list goes in a plain dialog, whose Copy still works.
 : > "$work/pick"
-about "$hyp/launcher.exe" NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS
+about "$hyp/launcher.exe" NOTPROTON_NOTHOYO_HOYOPLAY_SUPPORT
 same "a plain dialog stands in" "NotHoyo 1.0.0
 HoYoPlay | 1.20.1.392
 Star Rail Patcher | 1.1" "$(cat "$work/shown")"

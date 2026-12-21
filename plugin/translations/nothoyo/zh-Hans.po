@@ -1020,3 +1020,31 @@ msgstr "未安装"
 #: tools/nothoyo
 msgid "Unknown"
 msgstr "未知"
+
+#: tools/nothoyo
+msgid "{1}'s prefix couldn't be reset, so it's kept."
+msgstr "{1} 的游戏容器无法重置，因此已保留。"
+
+#: tools/nothoyo
+msgid "Your logs couldn't be saved."
+msgstr "无法保存你的日志。"
+
+#: tools/nothoyo
+msgid "Only a game's prefix can be reset here."
+msgstr "这里只能重置游戏的游戏容器。"
+
+#: tools/nothoyo
+msgid "NotHoyo isn't sure it's safe to reset {1}'s prefix, so nothing was changed."
+msgstr "NotHoyo 无法确定重置 {1} 的游戏容器是否安全，因此没有做任何更改。"
+
+#: tools/nothoyo
+msgid "Steam will restart and move {1}'s prefix to the Trash. The game gets a fresh one the next time you play, which resets settings like resolution and language. The game and your login aren't touched."
+msgstr "Steam 将重新启动，并把 {1} 的游戏容器移到废纸篓。下次游玩时游戏会使用全新的游戏容器，分辨率和语言等设置会被重置。游戏和你的登录状态不受影响。"
+
+#: tools/nothoyo
+msgid "Reset Prefix"
+msgstr "重置游戏容器"
+
+#: tools/nothoyo
+msgid "Show in Finder"
+msgstr "在访达中显示"

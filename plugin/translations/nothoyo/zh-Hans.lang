@@ -115,17 +115,28 @@ description = 修复播放时黑屏的视频。
 label       = 隐藏更新通知
 description = 从此快捷方式开始游戏时，NotHoyo 不再询问新版本。如需更新，请重新运行安装程序。
 
-[NOTPROTON_NOTHOYO_HOYOPLAY_TOOLS]
-label       = 维护
-description = 如果 HoYoPlay 打不开或运行异常，“修复快捷方式”会把这个快捷方式恢复为 NotHoyo 的设置，“重新安装启动器”会重新运行它的安装程序，不会影响你的游戏。
-button      = 关于
-button      = 检查更新
+[NOTPROTON_NOTHOYO_HOYOPLAY_TROUBLESHOOTING]
+label       = 故障排除
+description = 如果 HoYoPlay 打不开或运行异常，请先试试“修复快捷方式”。“重新安装启动器”会保留你的游戏。
 button      = 修复快捷方式
 button      = 重新安装启动器
 
-[NOTPROTON_NOTHOYO_TOOLS]
-label       = 维护
-description = 如果游戏无法启动，“修复快捷方式”会把这个快捷方式恢复为 NotHoyo 的设置。
+[NOTPROTON_NOTHOYO_HOYOPLAY_SUPPORT]
+label       = 支持
+description = “保存日志”会把 NotHoyo 的所有日志打包成 zip 放到桌面，方便提交错误报告。你的用户名和 Steam ID 会被去除。
 button      = 关于
 button      = 检查更新
+button      = 保存日志
+
+[NOTPROTON_NOTHOYO_TROUBLESHOOTING]
+label       = 故障排除
+description = 如果游戏无法启动，请先试试“修复快捷方式”。“重置游戏容器”会清除游戏设置，但会保留游戏和你的登录状态。
 button      = 修复快捷方式
+button      = 重置游戏容器
+
+[NOTPROTON_NOTHOYO_SUPPORT]
+label       = 支持
+description = “保存日志”会把这个游戏的日志打包成 zip 放到桌面，方便提交错误报告。你的用户名和 Steam ID 会被去除。
+button      = 关于
+button      = 检查更新
+button      = 保存日志

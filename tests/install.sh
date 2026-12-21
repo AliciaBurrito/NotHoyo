@@ -444,6 +444,47 @@ check "removing all from the first page" answers --prefixes "$pick" 8 "Move all 
 same "covers both" 9 "$(trashed | wc -w | tr -d ' ')"
 unset extra
 answers --prefixes "$pick" "" > /dev/null
+
+# The Support and Troubleshooting buttons on a shortcut's page. A dialog stand-in notes what each says.
+mkdir -p "$work/says" "$home/Library/Logs/NotHoyo" "$support/NotHoyo/XXMI/.nothoyo"
+printf '#!/bin/sh\nprintf "%%s\\n" "$2" >> "%s/said"\n' "$work" > "$work/says/osascript"
+chmod +x "$work/says/osascript"
+button() {
+  rm -f "$work/said"
+  HOME="$home" PATH="$work/says:$work/fakebin:$PATH" NOTHOYO_TRASH="$work/trash.sh" NOTPROTON_TARGET="$1" \
+    NOTPROTON_COMPATDATA="$compat/$2" sh "$plugins/nothoyo/nothoyo" button "$2" "$3" "$4" > /dev/null 2>&1
+}
+# Whether the zip on the Desktop has a file matching $1. With ! first, whether it doesn't.
+zipped() {
+  if [ "$1" = ! ]; then ! zipped "$2"; else /usr/bin/unzip -Z1 "$home"/Desktop/*.zip | grep -q "$1"; fi
+}
+echo star > "$compat/3000000002/notproton-run.log"
+mkdir -p "$compat/3000000003/pfx"
+echo "NOTPROTON_NOTHOYO_GENSHIN=1" > "$compat/3000000003/notproton-run.log"
+echo fetched > "$home/Library/Logs/NotHoyo/nothoyo-xxmi.log"
+printf '1.5.0 2.4.3\nabc\n' > "$support/NotHoyo/XXMI/.nothoyo/SRMI"
+rm -f "$home"/Desktop/*.zip
+check "Save Logs on a game's page" button "$work/StarRail.exe" 3000000002 NOTPROTON_NOTHOYO_SUPPORT 2
+check "names the game in the zip" sh -c 'ls "$1"/"NotHoyo logs, Honkai Star Rail "*.zip > /dev/null' - "$home/Desktop"
+check "with that game's logs" zipped "3000000002 StarRail notproton-run.log"
+check "but not another game's" zipped ! 3000000003
+check "with XXMI's log" zipped nothoyo-xxmi.log
+check "and its SRMI versions" zipped "XXMI SRMI.txt"
+check "and the About list" zipped about.txt
+check "saying where it went" grep -q "Saved your logs to your Desktop" "$work/said"
+rm -f "$home"/Desktop/*.zip
+check "Save Logs on HoYoPlay's page" button "$hyp/launcher.exe" 3000000001 NOTPROTON_NOTHOYO_HOYOPLAY_SUPPORT 2
+check "has Star Rail's logs" zipped "3000000002 StarRail"
+check "and Genshin's" zipped "3000000003 GenshinImpact"
+rm -f "$home"/Desktop/*.zip
+check "Reset Prefix, answered with Cancel" button "$gi" 3000000003 NOTPROTON_NOTHOYO_TROUBLESHOOTING 1
+check "asks first, saying settings reset but the login stays" grep -q "resets settings like resolution and language. The game and your login" "$work/said"
+same "and leaves the prefix" "" "$(trashed)"
+fails_ok "Reset Prefix on HoYoPlay's prefix" button "$hyp/launcher.exe" 3000000001 NOTPROTON_NOTHOYO_TROUBLESHOOTING 1
+check "says only a game's can be reset" grep -q "Only a game's prefix can be reset here" "$work/said"
+fails_ok "a Troubleshooting button NotHoyo doesn't have" button "$gi" 3000000003 NOTPROTON_NOTHOYO_TROUBLESHOOTING 2
+rm -r "${support:?}/NotHoyo/XXMI" "${home:?}/Library/Logs/NotHoyo/nothoyo-xxmi.log" "${compat:?}/3000000003"
+
 installer --yes --prefixes
 check "--yes only lists them" sh -c 'grep -q "3000000001  HoYoPlay" "$1" && ! grep -q "Choose a prefix" "$1"' - "$work/out"
 rm -r "${compat:?}/3000000002"

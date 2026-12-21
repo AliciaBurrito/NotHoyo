@@ -409,9 +409,11 @@ echo dispatch > "$HOME/Library/Logs/NotHoyo/nothoyo-block.log"
 PATH="$work/fakebin:$PATH" sh "$work/bin/nothoyo" logs > /dev/null
 zip=$(ls "$HOME/Desktop/"*.zip 2> /dev/null | head -n 1)
 check "logs makes a zip on the Desktop" test -f "$zip"
-same "with each prefix's log, the sync log and Star Rail's dispatch log" "NotHoyo logs/3000000001 launcher nothoyo.log
+same "with each prefix's log, and the sync, block and XXMI logs" "NotHoyo logs/3000000001 launcher nothoyo.log
 NotHoyo logs/nothoyo-block.log
-NotHoyo logs/nothoyo-sync.log" "$(unzip -Z1 "$zip" 2> /dev/null | grep '\.log$' | sort)"
+NotHoyo logs/nothoyo-sync.log
+NotHoyo logs/nothoyo-xxmi.log" "$(unzip -Z1 "$zip" 2> /dev/null | grep '\.log$' | sort)"
+check "and the About list" sh -c 'unzip -Z1 "$1" | grep -qx "NotHoyo logs/about.txt"' - "$zip"
 # shellcheck disable=SC2088
 same "with the Mac account's name and Steam's numbers left out" \
   "~/Library steam-user steam-user Z:\\Users\\you\\x" \
