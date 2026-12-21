@@ -934,10 +934,6 @@ msgid "XXMI Mods only works with DXMT, so {1} is starting without mods. Switch t
 msgstr "XXMI 模組只支援 DXMT，所以 {1} 這次啟動不帶模組。請在 NotProton 中將圖形後端設為 DXMT，或關閉 XXMI 模組。"
 
 #: tools/nothoyo
-msgid "XXMI Mods needs a newer NotProton, so {1} is starting without mods. Update NotProton to use them."
-msgstr "XXMI 模組需要更新版本的 NotProton，所以 {1} 這次啟動不帶模組。更新 NotProton 後即可使用。"
-
-#: tools/nothoyo
 msgid "XXMI's files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game."
 msgstr "{1} 的 XXMI 檔案在 NotHoyo 下載後被改動過，所以這次啟動不帶模組。關閉遊戲後，NotHoyo 會重新下載。"
 

@@ -8,12 +8,11 @@ suite=xxmi
 mkdir -p "$work/bin" "$work/api" "$work/files"
 cp "$root/tools/nothoyo" "$work/bin/"
 export HOME="$work/home" WINEPREFIX="$work/pfx" NOTPROTON_NOTHOYO_NO_UPDATES=1 NOTHOYO_DRY_RUN=1
-export NOTHOYO_XXMI_API="file://$work/api" NOTHOYO_PLUGIN_HOST="$work/plugin-host.dylib"
+export NOTHOYO_XXMI_API="file://$work/api"
 nothoyo() { sh "$work/bin/nothoyo" "$@"; }
 ssl=/usr/bin/openssl
 xxmi="$HOME/Library/Application Support/NotHoyo/XXMI"
 gimi="$xxmi/GIMI"
-echo "... dosdevices ..." > "$NOTHOYO_PLUGIN_HOST"
 
 $ssl ecparam -name secp384r1 -genkey -noout -out "$work/key.pem" 2> /dev/null
 NOTHOYO_XXMI_KEY=$($ssl ec -in "$work/key.pem" -pubout -outform DER 2> /dev/null | $ssl base64 -A)
@@ -99,12 +98,6 @@ check "on D3DMetal they're hidden" hidden
 check "and the player is told why" sh -c 'printf "%s\n" "$1" | grep -q "only works with DXMT"' - "$out"
 done_playing
 check "and back afterwards" loads
-echo "older" > "$NOTHOYO_PLUGIN_HOST"
-out=$(launch)
-check "an older NotProton hides them" hidden
-check "and says to update it" sh -c 'printf "%s\n" "$1" | grep -q "needs a newer NotProton"' - "$out"
-done_playing
-echo "... dosdevices ..." > "$NOTHOYO_PLUGIN_HOST"
 echo "someone else's" > "$gimi/d3d11.dll"
 out=$(launch)
 check "a changed DLL is hidden" hidden

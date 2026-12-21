@@ -765,7 +765,6 @@ xxmi_dir="$data_dir/XXMI"
 xxmi_state="$xxmi_dir/.nothoyo"
 xxmi_api=${NOTHOYO_XXMI_API:-https://api.github.com}
 xxmi_log="$HOME/Library/Logs/NotHoyo/nothoyo-xxmi.log"
-plugin_host=${NOTHOYO_PLUGIN_HOST:-$HOME/Library/Application Support/notproton/plugin-host.dylib}
 # XXMI's launcher trusts these public keys too. The tests use a key of their own.
 libs_repo=SpectrumQT/XXMI-Libs-Package
 libs_key=${NOTHOYO_XXMI_KEY:-MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEYac352uRGKZh6LOwK0fVDW/TpyECEfnRtUp+bP2PJPP63SWOkJ3a/d9pAnPfYezRVJ1hWjZtpRTT8HEAN/b4mWpJvqO43SAEV/1Q6vz9Rk/VvRV3jZ6B/tmqVnIeHKEb}
@@ -919,11 +918,6 @@ xxmi_download() {
   fi
 }
 
-# Older NotProton loads DLLs from a \\?\unix path, where 3DMigoto can't find its own files.
-xxmi_loader_ok() {
-  grep -q dosdevices "$plugin_host" 2> /dev/null
-}
-
 # Decides whether game $1 gets mods this launch. NotProton has already queued the DLLs, so
 # skipping mods means hiding them until the game closes.
 xxmi_prelaunch() {
@@ -942,11 +936,6 @@ xxmi_prelaunch() {
   if [ "$backend" != dxmt ]; then
     xxmi_hide "the graphics backend is $backend"
     xxmi_tell dialog caution "XXMI Mods only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn XXMI Mods off." "$name"
-    return 0
-  fi
-  if ! xxmi_loader_ok; then
-    xxmi_hide "NotProton is too old for XXMI"
-    xxmi_tell dialog caution "XXMI Mods needs a newer NotProton, so {1} is starting without mods. Update NotProton to use them." "$name"
     return 0
   fi
   # Wait for the game to close before downloading, since any DLL put back now would get loaded.

@@ -730,10 +730,6 @@ msgid "XXMI Mods only works with DXMT, so {1} is starting without mods. Switch t
 msgstr ""
 
 #: tools/nothoyo
-msgid "XXMI Mods needs a newer NotProton, so {1} is starting without mods. Update NotProton to use them."
-msgstr ""
-
-#: tools/nothoyo
 msgid "XXMI's files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game."
 msgstr ""
 
