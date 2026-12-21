@@ -6,7 +6,8 @@ suite=install
 . "$(dirname "$0")/lib.sh"
 
 needs_full_build
-make -C "$root" -s dist > /dev/null || exit 1
+# A fresh build downloads GStreamer's pinned headers, which the network guard would refuse.
+NOTHOYO_TEST_NETWORK=1 make -C "$root" -s dist > /dev/null || exit 1
 release="$root/build/dist/NotHoyo"
 
 # A home with NotProton.
