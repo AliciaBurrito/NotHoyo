@@ -213,7 +213,7 @@ msgstr "下载的文件不像是 NotHoyo 的发布版本。"
 
 #: nothoyo.sh
 msgid "NotHoyo {1} is available, and this installer has {2}."
-msgstr "NotHoyo {1} 已发布，此安装器的版本是 {2}。"
+msgstr "NotHoyo {1} 已发布，此安装程序的版本是 {2}。"
 
 #: nothoyo.sh
 msgid "Install {1} instead?"
@@ -229,7 +229,7 @@ msgstr "没有进行任何更改。"
 
 #: nothoyo.sh
 msgid "NotHoyo {1} is installed, which is newer than this installer's {2}."
-msgstr "NotHoyo {1} 已安装，比这个安装器的 {2} 更新。"
+msgstr "NotHoyo {1} 已安装，比这个安装程序的 {2} 更新。"
 
 #: nothoyo.sh
 msgid "Install {1} anyway?"
@@ -237,7 +237,7 @@ msgstr "仍然安装 {1}？"
 
 #: nothoyo.sh
 msgid "Nothing was changed, so NotHoyo {1} is still installed."
-msgstr "没有做任何更改，NotHoyo {1} 仍然已安装。"
+msgstr "没有做任何更改，当前安装的仍是 NotHoyo {1}。"
 
 #: nothoyo.sh
 msgid "Downloading the plugin..."
@@ -1039,7 +1039,7 @@ msgstr "XXMI 库"
 
 #: tools/nothoyo
 msgid "Star Rail Patcher"
-msgstr "星穹铁道补丁"
+msgstr "星穹铁道补丁程序"
 
 #: tools/nothoyo
 msgid "Not Installed"

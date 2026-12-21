@@ -38,8 +38,8 @@ description = 要安裝 SRMI 模組，請將它解壓縮到這裡的獨立資料
 label       = 啟用 NotHoyo
 
 [NOTPROTON_NOTHOYO_GENSHIN_ARM64]
-label       = FEX 崩潰規避方案
-description = 避開 FEX 在遊戲載入時的崩潰，但開啟後載入會變得非常緩慢。CrossArch 和 Rosetta 2 不會發生這個崩潰，能換的話請改用其中之一。
+label       = FEX 當機規避方案
+description = 避開 FEX 在遊戲載入時的當機，但開啟後載入會變得非常緩慢。CrossArch 和 Rosetta 2 不會發生這個當機，能換的話請改用其中之一。
 
 [NOTPROTON_NOTHOYO_GENSHIN_HDR]
 label       = HDR 支援

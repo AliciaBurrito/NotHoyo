@@ -64,7 +64,7 @@ curl -fsSL https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/not
 - 原神在 FEX 下会崩溃，而开启“FEX 崩溃规避方案”会让加载变慢。
   - 请改用 Rosetta 2 或 CrossArch。
 - 在 Rosetta 2 下，原神、绝区零和星布谷地可能因网络不佳而在启动时崩溃。
-  - 开启“连接超时修复”，或者视情况改用 CrossArch 或 FEX（推荐）。
+  - 开启“连接超时修复”，但更推荐视情况改用 CrossArch 或 FEX。
 
 ## 从源码构建
 

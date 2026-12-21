@@ -213,7 +213,7 @@ msgstr "下載的檔案不像是 NotHoyo 的發行版本。"
 
 #: nothoyo.sh
 msgid "NotHoyo {1} is available, and this installer has {2}."
-msgstr "NotHoyo {1} 已發布，此安裝器的版本是 {2}。"
+msgstr "NotHoyo {1} 已發布，此安裝程式的版本是 {2}。"
 
 #: nothoyo.sh
 msgid "Install {1} instead?"
@@ -229,7 +229,7 @@ msgstr "沒有進行任何變更。"
 
 #: nothoyo.sh
 msgid "NotHoyo {1} is installed, which is newer than this installer's {2}."
-msgstr "NotHoyo {1} 已安裝，比這個安裝器的 {2} 更新。"
+msgstr "NotHoyo {1} 已安裝，比這個安裝程式的 {2} 更新。"
 
 #: nothoyo.sh
 msgid "Install {1} anyway?"
@@ -237,7 +237,7 @@ msgstr "仍然安裝 {1}？"
 
 #: nothoyo.sh
 msgid "Nothing was changed, so NotHoyo {1} is still installed."
-msgstr "沒有做任何更改，NotHoyo {1} 仍然已安裝。"
+msgstr "沒有做任何變更，目前安裝的仍是 NotHoyo {1}。"
 
 #: nothoyo.sh
 msgid "Downloading the plugin..."
@@ -285,7 +285,7 @@ msgstr ""
 
 #: nothoyo.sh
 msgid "{1} is installed, but isn't in your Steam library yet."
-msgstr "{1} 已安裝，但尚未加入你的 Steam 遊戲庫。"
+msgstr "{1} 已安裝，但尚未加入你的 Steam 收藏庫。"
 
 #: nothoyo.sh
 msgid "NotHoyo can also install {1} and add it to Steam."
@@ -384,7 +384,7 @@ msgid ""
 "Steam needs to close to add {1} to your library. It will reopen afterwards.\n"
 "If you keep it open, you'll need to run this installer again later to finish."
 msgstr ""
-"需要關閉 Steam 才能將 {1} 加入遊戲庫，之後會重新開啟。\n"
+"需要關閉 Steam 才能將 {1} 加入收藏庫，之後會重新開啟。\n"
 "如果保持 Steam 開啟，稍後需要再次執行此安裝程式來完成。"
 
 #: nothoyo.sh
@@ -393,14 +393,14 @@ msgid ""
 "to your library. It won't download {1} again."
 msgstr ""
 "準備好後，請結束 Steam 並再次執行此安裝程式，將 {1}\n"
-"加入遊戲庫。不會再次下載 {1}。"
+"加入收藏庫。不會再次下載 {1}。"
 
 #: nothoyo.sh
 msgid ""
 "Steam needs to close to update your library. It will reopen afterwards.\n"
 "If you keep it open, you'll need to run this installer again later to finish."
 msgstr ""
-"需要關閉 Steam 才能更新遊戲庫，之後會重新開啟。\n"
+"需要關閉 Steam 才能更新收藏庫，之後會重新開啟。\n"
 "如果保持 Steam 開啟，稍後需要再次執行此安裝程式來完成。"
 
 #: nothoyo.sh
@@ -409,7 +409,7 @@ msgid ""
 "again to update your library."
 msgstr ""
 "未做任何變更。準備好後，請結束 Steam 並再次執行此安裝程式\n"
-"來更新遊戲庫。"
+"來更新收藏庫。"
 
 #: nothoyo.sh tools/nothoyo
 msgid "Couldn't add {1} to Steam."
@@ -421,7 +421,7 @@ msgstr "無法將 {1} 設為使用 {2}。請在 Steam 中的「內容 > 相容�
 
 #: nothoyo.sh tools/nothoyo
 msgid "{1} has been successfully added to your Steam Library, with NotHoyo enabled."
-msgstr "已成功將 {1} 加入你的 Steam 遊戲庫，並已啟用 NotHoyo。"
+msgstr "已成功將 {1} 加入你的 Steam 收藏庫，並已啟用 NotHoyo。"
 
 #: nothoyo.sh
 msgid "Your {1} shortcut now points to {2}."
