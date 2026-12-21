@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in NotHoyo doesn't work the way it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Error messages and screenshots help a lot.
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Which game or launcher?
+      multiple: true
+      options:
+        - HoYoPlay
+        - Genshin Impact
+        - Honkai: Star Rail
+        - Zenless Zone Zero
+        - Honkai Impact 3rd
+        - Petit Planet
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: region
+    attributes:
+      label: Which HoYoPlay?
+      options:
+        - Global
+        - Mainland China
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be reproduced?
+      description: The steps that lead to the problem, if you know them. Does it happen every time?
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        In Steam, open the shortcut's Properties and click Save Logs under Support. You can also run `nothoyo.sh --logs` in Terminal. Either way, a zip lands on your Desktop with your name and Steam IDs taken out. Drag it into this box.
+        The About button in the same place lists every version NotHoyo uses. The zip includes that list too.
+    validations:
+      required: true
