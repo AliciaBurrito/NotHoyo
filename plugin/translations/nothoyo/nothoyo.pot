@@ -263,20 +263,6 @@ msgid ""
 msgstr ""
 
 #: nothoyo.sh
-msgid ""
-"HoYoverse's analytics servers are still blocked.\n"
-"Unblocking them asks for your password."
-msgstr ""
-
-#: nothoyo.sh
-msgid "Unblock them too?"
-msgstr ""
-
-#: nothoyo.sh
-msgid "They're still blocked."
-msgstr ""
-
-#: nothoyo.sh
 msgid "Remove NotHoyo's XXMI folder and the mods in it too?"
 msgstr ""
 
@@ -552,10 +538,6 @@ msgstr ""
 
 #: Install-NotHoyo.command
 msgid "Press Return to finish. You can then close this window."
-msgstr ""
-
-#: tools/nothoyo
-msgid "NotHoyo wants to stop blocking HoYoverse's analytics servers."
 msgstr ""
 
 #: tools/nothoyo

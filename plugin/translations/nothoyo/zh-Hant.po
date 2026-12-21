@@ -136,22 +136,6 @@ msgstr ""
 
 #: nothoyo.sh
 msgid ""
-"HoYoverse's analytics servers are still blocked.\n"
-"Unblocking them asks for your password."
-msgstr ""
-"HoYoverse 的數據分析伺服器仍被封鎖。\n"
-"解除封鎖需要輸入你的密碼。"
-
-#: nothoyo.sh
-msgid "Unblock them too?"
-msgstr "也解除封鎖嗎？"
-
-#: nothoyo.sh
-msgid "They're still blocked."
-msgstr "它們仍處於封鎖狀態。"
-
-#: nothoyo.sh
-msgid ""
 "NotHoyo is uninstalled. Your games, their prefixes and their Steam shortcuts\n"
 "are kept, but they'll start without NotHoyo now."
 msgstr ""
@@ -450,10 +434,6 @@ msgstr "以下是安裝程式之後能做的事。以後隨時再次執行它，
 #: Install-NotHoyo.command
 msgid "Press Return to finish. You can then close this window."
 msgstr "按 Return 鍵結束。之後可以關閉此視窗。"
-
-#: tools/nothoyo
-msgid "NotHoyo wants to stop blocking HoYoverse's analytics servers."
-msgstr "NotHoyo 想要停止封鎖 HoYoverse 的數據分析伺服器。"
 
 #: tools/nothoyo
 msgid ""

@@ -125,7 +125,7 @@ uninstall:
 
 # The tests that need only this Mac: no Wine, no Steam and no network after the first build. A test
 # that's missing a tool says so and is skipped. NOTPROTON_SRC is a NotProton checkout, for conf.sh.
-TESTS := text block steam hypstore games sync dx12 hosts update prelaunch xxmi install
+TESTS := text block steam hypstore games sync dx12 update prelaunch xxmi install
 NOTPROTON_SRC ?= external/NotProton
 # The oldest NotProton the installer takes, read from its own message so the two can't drift.
 NOTPROTON_MIN := $(shell sed -n 's/.*needs NotProton \([0-9.]*\) or newer.*/\1/p' nothoyo.sh)

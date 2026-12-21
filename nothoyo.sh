@@ -525,15 +525,6 @@ again to finish uninstalling."
       done < "$tmp/ours"
     fi
   fi
-  # Older versions blocked the analytics servers in /etc/hosts.
-  if [ -f "$plugins/nothoyo/nothoyo" ] && grep -q '^# NotHoyo begin$' "${NOTHOYO_HOSTS_FILE:-/etc/hosts}" 2> /dev/null; then
-    say ""
-    say "HoYoverse's analytics servers are still blocked.
-Unblocking them asks for your password."
-    ask_no "Unblock them too?" \
-      && { sh "$plugins/nothoyo/nothoyo" hosts unblock || say "They're still blocked."; }
-    gapped=0
-  fi
   # Mods are the player's own, so they stay unless the player says otherwise.
   keep_mods=0
   if have_mods; then

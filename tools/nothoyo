@@ -314,43 +314,6 @@ dx12_cmd() {
 }
 
 
-# --- hosts --------------------------------------------------------------------------------
-# Older versions blocked the analytics servers in /etc/hosts. The block library does that now, so this
-# only takes the old block out, asking for an admin password.
-
-hosts_file=${NOTHOYO_HOSTS_FILE:-/etc/hosts}
-
-as_admin() {
-  # Tests run the line as themselves, against a copy.
-  if [ "${NOTHOYO_HOSTS_AS-}" = sh ]; then
-    /bin/sh -c "$(printf '%s' "$1" | sed 's/\\"/"/g')" >/dev/null 2>&1
-    return
-  fi
-  # Translations can have quotes in them.
-  prompt=$(printf '%s' "$2" | sed 's/[\\"]/\\&/g')
-  /usr/bin/osascript -e "do shell script \"$1\" with prompt \"$prompt\" with administrator privileges" \
-    >/dev/null 2>&1
-}
-
-hosts_cmd() {
-  [ "$1" = unblock ] || { echo "usage: nothoyo hosts unblock" >&2; return 2; }
-  # If the end line was edited away, only lines blocking HoYoverse's domains go, not the rest of
-  # the file. Written back in place, so a hosts file that's a link stays one.
-  ours=" hoyoverse.com mihoyo.com yuanshen.com starrails.com bhsr.com "
-  # One line, as it goes through AppleScript.
-  prog="\$0 == \\\"# NotHoyo begin\\\" { open = 1; n = 0; next }"
-  prog="$prog open && \$0 == \\\"# NotHoyo end\\\" { open = 0; next }"
-  prog="$prog open { kept[++n] = \$0; next } { print }"
-  prog="$prog END { for (i = 1; i <= n; i++) { split(kept[i], f, \\\" \\\"); k = split(f[2], d, \\\".\\\");"
-  prog="$prog if (!((f[1] == \\\"0.0.0.0\\\" || f[1] == \\\"::\\\") && index(ours, \\\" \\\" d[k-1] \\\".\\\" d[k] \\\" \\\"))) print kept[i] } }"
-  remove_ours="/usr/bin/awk -v ours='$ours' '$prog' $hosts_file > $hosts_file.nothoyo-tmp"
-  remove_ours="$remove_ours && /bin/cat $hosts_file.nothoyo-tmp > $hosts_file; /bin/rm -f $hosts_file.nothoyo-tmp"
-  flush="/usr/bin/dscacheutil -flushcache; /usr/bin/killall -HUP mDNSResponder"
-  as_admin "$remove_ours; $flush" "$(text "NotHoyo wants to stop blocking HoYoverse's analytics servers.")"
-  ! grep -q '^# NotHoyo begin$' "$hosts_file"
-}
-
-
 # --- logs ---------------------------------------------------------------------------------
 # Gathers what a bug report needs into one zip on the Desktop: the sync log, Star Rail's dispatch log,
 # and NotHoyo's and NotProton's logs from each shortcut's prefix. Nothing is sent anywhere.
@@ -2159,7 +2122,6 @@ case "$cmd" in
   sync) sync_cmd "$@" ;;
   open) open_game "$1" ;;
   update) update_cmd "$@" ;;
-  hosts) hosts_cmd "$@" ;;
   text) text "$@" ;;
   dialog) dialog "$@" ;;
   dx12) dx12_cmd "$@" ;;
@@ -2171,6 +2133,6 @@ case "$cmd" in
   hoyoplay) hoyoplay_cmd "$@" ;;
   button) button_cmd "$@" ;;
   *)
-    echo "usage: nothoyo prelaunch|postexit|sync|open|update|hosts|text|dialog|dx12|pick|hoyoplay-dir|logs|prefixes|xxmi|hoyoplay|button ..." >&2
+    echo "usage: nothoyo prelaunch|postexit|sync|open|update|text|dialog|dx12|pick|hoyoplay-dir|logs|prefixes|xxmi|hoyoplay|button ..." >&2
     exit 2 ;;
 esac
