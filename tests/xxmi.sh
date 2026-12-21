@@ -92,6 +92,21 @@ launch > /dev/null
 check "and back to the global one" grep -q '^target = GenshinImpact.exe' "$gimi/d3dx.ini"
 done_playing
 
+echo "== Play without Mods"
+# A parent with the picked argument after the game, as NotProton's run script has it.
+picked() { sh -c 'sh "$0" prelaunch "$1"; :' "$work/bin/nothoyo" "$gi/GenshinImpact.exe" "$1"; }
+out=$(picked --nothoyo-no-mods)
+check "picking it hides the DLLs for this launch" hidden
+check "without asking or telling the player anything" sh -c 'printf "%s\n" "$1" | grep -q "picked Play without Mods" && ! printf "%s\n" "$1" | grep -q "dialog"' - "$out"
+done_playing
+check "and they're back once the game closes" loads
+check "mods stay on for the next launch" sh -c 'out=$(sh "$1" prelaunch "$2"); test -f "$3"' - "$work/bin/nothoyo" "$gi/GenshinImpact.exe" "$gimi/d3d11.dll"
+picked --nothoyo-something-else > /dev/null
+check "another argument doesn't count" loads
+nothoyo prelaunch "$gi/GenshinImpact.exe --nothoyo-no-mods" > /dev/null 2>&1
+check "neither does the marker inside the game's own path" loads
+done_playing
+
 echo "== without mods"
 out=$(CX_GRAPHICS_BACKEND=d3dmetal launch)
 check "on D3DMetal they're hidden" hidden

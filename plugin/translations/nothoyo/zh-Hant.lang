@@ -22,6 +22,8 @@ description = 修正播放時只顯示黑畫面的影片。
 [NOTPROTON_NOTHOYO_STARRAIL_XXMI]
 label       = SRMI 模組支援
 description = 為《崩壞：星穹鐵道》啟用 SRMI 相容模組支援。使用風險自負。
+launch      = 開啟模組遊玩 = StarRail.exe =
+launch      = 不開啟模組遊玩 = StarRail.exe = --nothoyo-no-mods
 
 [NOTPROTON_NOTHOYO_STARRAIL_XXMI_DOWNLOAD]
 label       = SRMI 下載
@@ -50,6 +52,10 @@ description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，
 [NOTPROTON_NOTHOYO_GENSHIN_XXMI]
 label       = GIMI 模組支援
 description = 為《原神》啟用 GIMI 相容模組支援。使用風險自負。
+launch      = 開啟模組遊玩 = GenshinImpact.exe =
+launch      = 不開啟模組遊玩 = GenshinImpact.exe = --nothoyo-no-mods
+launch      = 開啟模組遊玩 = YuanShen.exe =
+launch      = 不開啟模組遊玩 = YuanShen.exe = --nothoyo-no-mods
 
 [NOTPROTON_NOTHOYO_GENSHIN_XXMI_DOWNLOAD]
 label       = GIMI 下載
@@ -70,6 +76,8 @@ description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，
 [NOTPROTON_NOTHOYO_ZENLESS_XXMI]
 label       = ZZMI 模組支援
 description = 為《絕區零》啟用 ZZMI 相容模組支援。使用風險自負。
+launch      = 開啟模組遊玩 = ZenlessZoneZero.exe =
+launch      = 不開啟模組遊玩 = ZenlessZoneZero.exe = --nothoyo-no-mods
 
 [NOTPROTON_NOTHOYO_ZENLESS_XXMI_DOWNLOAD]
 label       = ZZMI 下載
@@ -90,6 +98,8 @@ description = 修正播放時只顯示黑畫面的影片。
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI]
 label       = HIMI 模組支援
 description = 為《崩壞3rd》啟用 HIMI 相容模組支援。使用風險自負。
+launch      = 開啟模組遊玩 = BH3.exe =
+launch      = 不開啟模組遊玩 = BH3.exe = --nothoyo-no-mods
 
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI_DOWNLOAD]
 label       = HIMI 下載

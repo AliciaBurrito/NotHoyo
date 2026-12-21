@@ -58,6 +58,11 @@ echo "== HoYoPlay without the hook"
 echo "== the launch picker"
 "$wine" "$pfx" "$inst/nothoyo.exe" "$hyp/launcher.exe" --nothoyo-game=hkrpg -picker-arg
 
+# Play without Mods on ZZZ puts --nothoyo-no-mods after the game, which the game mustn't get.
+echo "== Play without Mods"
+NOTPROTON_NOTHOYO_ZENLESS_XXMI=1 "$wine" "$pfx" "$inst/nothoyo.exe" "$hyp/games/ZenlessZoneZero Game/ZenlessZoneZero.exe" \
+  --nothoyo-no-mods -zzz-arg
+
 # The user folder's name depends on how the prefix was made, and some are symlinks.
 for logs in "$pfx"/drive_c/users/*/AppData/Local/NotHoyo; do
   [ -f "$logs/nothoyo.log" ] && break
@@ -111,4 +116,8 @@ if [ "$fails" -ne 0 ]; then
   echo "== fake_hoyo.log"
   cat "$fake"
 fi
+zzz_args=$(grep -F "game ZenlessZoneZero.exe running, args:" "$fake" | tail -1)
+check "ZZZ gets its own arguments after Play without Mods" sh -c 'case "$1" in *-zzz-arg*) ;; *) exit 1 ;; esac' - "$zzz_args"
+check "but not the picker's marker" sh -c 'case "$1" in *--nothoyo-no-mods*) exit 1 ;; esac' - "$zzz_args"
+
 finish

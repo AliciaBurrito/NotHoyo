@@ -436,6 +436,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
         return hand_off(game, exe, root);
     }
 
+    // Steam's launch picker adds this for Play without Mods. The prelaunch already acted on it,
+    // so the game never sees it.
+    cmdline_first_arg(args, first, 64);
+    if (wcscmp(first, L"--nothoyo-no-mods") == 0) args = cmdline_skip_arg(args);
+
     const game_info *game = game_from_exe(exe);
     if (game && game->needs_patch) return run_patched(game, exe, args);
     if (game && game->id == GAME_ZZZ) return run_zzz(exe, args);

@@ -22,6 +22,8 @@ description = 修复播放时黑屏的视频。
 [NOTPROTON_NOTHOYO_STARRAIL_XXMI]
 label       = SRMI 模组支持
 description = 为《崩坏：星穹铁道》启用 SRMI 兼容模组支持。使用风险自负。
+launch      = 开启模组游玩 = StarRail.exe =
+launch      = 不开启模组游玩 = StarRail.exe = --nothoyo-no-mods
 
 [NOTPROTON_NOTHOYO_STARRAIL_XXMI_DOWNLOAD]
 label       = SRMI 下载
@@ -50,6 +52,10 @@ description = 通过增大游戏连接服务器超时时间的内存数值，防
 [NOTPROTON_NOTHOYO_GENSHIN_XXMI]
 label       = GIMI 模组支持
 description = 为《原神》启用 GIMI 兼容模组支持。使用风险自负。
+launch      = 开启模组游玩 = GenshinImpact.exe =
+launch      = 不开启模组游玩 = GenshinImpact.exe = --nothoyo-no-mods
+launch      = 开启模组游玩 = YuanShen.exe =
+launch      = 不开启模组游玩 = YuanShen.exe = --nothoyo-no-mods
 
 [NOTPROTON_NOTHOYO_GENSHIN_XXMI_DOWNLOAD]
 label       = GIMI 下载
@@ -70,6 +76,8 @@ description = 通过增大游戏连接服务器超时时间的内存数值，防
 [NOTPROTON_NOTHOYO_ZENLESS_XXMI]
 label       = ZZMI 模组支持
 description = 为《绝区零》启用 ZZMI 兼容模组支持。使用风险自负。
+launch      = 开启模组游玩 = ZenlessZoneZero.exe =
+launch      = 不开启模组游玩 = ZenlessZoneZero.exe = --nothoyo-no-mods
 
 [NOTPROTON_NOTHOYO_ZENLESS_XXMI_DOWNLOAD]
 label       = ZZMI 下载
@@ -90,6 +98,8 @@ description = 修复播放时黑屏的视频。
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI]
 label       = HIMI 模组支持
 description = 为《崩坏3》启用 HIMI 兼容模组支持。使用风险自负。
+launch      = 开启模组游玩 = BH3.exe =
+launch      = 不开启模组游玩 = BH3.exe = --nothoyo-no-mods
 
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI_DOWNLOAD]
 label       = HIMI 下载
