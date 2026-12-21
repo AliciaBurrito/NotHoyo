@@ -96,7 +96,7 @@ done_playing
 echo "== Play without Mods"
 # A parent with the picked argument after the game, as NotProton's run script has it.
 picked() { sh -c 'sh "$0" prelaunch "$1"; :' "$work/bin/nothoyo" "$gi/GenshinImpact.exe" "$1"; }
-out=$(picked --nothoyo-no-mods)
+out=$(picked --plain)
 check "picking it hides the DLLs for this launch" hidden
 check "without asking or telling the player anything" sh -c 'printf "%s\n" "$1" | grep -q "picked Play without Mods" && ! printf "%s\n" "$1" | grep -q "dialog"' - "$out"
 done_playing
@@ -104,7 +104,7 @@ check "and they're back once the game closes" loads
 check "mods stay on for the next launch" sh -c 'out=$(sh "$1" prelaunch "$2"); test -f "$3"' - "$work/bin/nothoyo" "$gi/GenshinImpact.exe" "$gimi/xxmi_d3d11.dll"
 picked --nothoyo-something-else > /dev/null
 check "another argument doesn't count" loads
-nothoyo prelaunch "$gi/GenshinImpact.exe --nothoyo-no-mods" > /dev/null 2>&1
+nothoyo prelaunch "$gi/GenshinImpact.exe --plain" > /dev/null 2>&1
 check "neither does the marker inside the game's own path" loads
 done_playing
 
@@ -129,7 +129,29 @@ out=$(launch)
 check "after which mods load" loads
 done_playing
 
+rm "$gimi/d3dx.ini"
+launch > /dev/null
+check "without d3dx.ini there are no mods" hidden
+done_playing
+check "and it comes back once the game closes" grep -q '^target = GenshinImpact.exe' "$gimi/d3dx.ini"
+mv "$xxmi/.nothoyo/GIMI" "$work/note"
+launch > /dev/null
+check "DLLs NotHoyo has no note of are hidden" hidden
+done_playing
+check "and downloaded again" sh -c 'cmp -s "$1" "$2" && test -f "$3"' - "$work/note" "$xxmi/.nothoyo/GIMI" "$gimi/xxmi_d3d11.dll"
+
 echo "== updates"
+# NotHoyo sets the target itself, so switching it to China's Genshin doesn't count as the player's change.
+launch YuanShen.exe > /dev/null
+done_playing YuanShen.exe
+echo "the player's own shader" > "$gimi/Core/GIMI/mine.ini"
+echo "old" > "$work/gimi/Core/GIMI/old.ini"
+printf 'new = setting\r\n' >> "$work/gimi/d3dx.ini"
+publish SilentNightSound/GIMI-Package GIMI-PACKAGE 8.9.41 "$work/gimi"
+nothoyo xxmi update "$gi/GenshinImpact.exe" > /dev/null 2>&1
+check "a d3dx.ini the player never changed is updated" grep -q "^new = setting" "$gimi/d3dx.ini"
+check "with nothing left next to it" test ! -e "$gimi/d3dx.ini.new"
+rm "$work/gimi/Core/GIMI/old.ini"
 printf 'the player'"'"'s own\r\n' > "$gimi/d3dx.ini"
 echo "mine" > "$gimi/Mods/mine.ini"
 echo "core 2" > "$work/gimi/Core/GIMI/main.ini"
@@ -140,7 +162,10 @@ nothoyo xxmi update "$gi/GenshinImpact.exe" > /dev/null 2>&1
 check "a new release gets installed" grep -qx "1.4.7 8.9.5" "$xxmi/.nothoyo/GIMI"
 same "with its files" "3DMigoto 2
 core 2" "$(cat "$gimi/xxmi_d3d11.dll" "$gimi/Core/GIMI/main.ini")"
-check "keeping the player's d3dx.ini" grep -q "the player's own" "$gimi/d3dx.ini"
+check "keeping a d3dx.ini the player changed" grep -q "the player's own" "$gimi/d3dx.ini"
+check "with the new one next to it" cmp -s "$gimi/d3dx.ini.new" "$work/gimi/d3dx.ini"
+check "a file the importer dropped is gone" test ! -e "$gimi/Core/GIMI/old.ini"
+check "but not one the player added" test -f "$gimi/Core/GIMI/mine.ini"
 check "and their mods" test -f "$gimi/Mods/mine.ini"
 same "with nothing new, nothing is downloaded" "nothoyo: GIMI is up to date (1.4.7 8.9.5)" \
   "$(nothoyo xxmi update "$gi/GenshinImpact.exe" 2>&1)"
@@ -192,7 +217,15 @@ printf '[Loader]\r\ntarget = BH3.exe\r\n' > "$work/himi/d3dx.ini"
 publish leotorrez/HIMI-Package HIMI-PACKAGE 1.0.0 "$work/himi"
 check "it doesn't start a second download" try_again
 check "while one is still going" test ! -e "$xxmi/.nothoyo/HIMI"
-rmdir "$xxmi/.nothoyo/HIMI.lock"
+# A shutdown can leave a lock behind. It stops counting once its process is gone or it's half an hour old.
+echo 999999 > "$xxmi/.nothoyo/HIMI.lock/pid"
+mkdir "$xxmi/.download.HIMI.old"
+nothoyo xxmi get "$work/BH3.exe"
+check "a download that was cut off starts over" test -f "$xxmi/.nothoyo/HIMI" -a ! -e "$xxmi/.nothoyo/HIMI.lock"
+check "and what it left is cleared" test ! -e "$xxmi/.download.HIMI.old"
+rm -r "$xxmi/.nothoyo/HIMI" "$xxmi/HIMI"
+mkdir "$xxmi/.nothoyo/HIMI.lock"
+touch -t 202001010000 "$xxmi/.nothoyo/HIMI.lock"
 # A dialog stand-in that notes the message, to check what the player is told.
 mkdir -p "$work/says"
 printf '#!/bin/sh\nprintf "%%s\\n" "$2" > "%s/said"\n' "$work" > "$work/says/osascript"

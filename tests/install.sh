@@ -530,6 +530,44 @@ check "says only a game's can be reset" grep -q "Only a game's prefix can be res
 fails_ok "a Troubleshooting button NotHoyo doesn't have" button "$gi" 3000000003 NOTPROTON_NOTHOYO_TROUBLESHOOTING 2
 rm -r "${support:?}/NotHoyo/XXMI" "${home:?}/Library/Logs/NotHoyo/nothoyo-xxmi.log" "${compat:?}/3000000003"
 
+# An unzipped release offers the latest one. Here that's this build with a higher version, signed with a test key.
+mine=$(cat "$root/VERSION")
+v9="$work/rel/download/v9.9.9"
+mkdir -p "$v9" "$work/newer"
+cp -R "$release" "$work/newer/"
+echo 9.9.9 > "$work/newer/NotHoyo/plugins/nothoyo/VERSION"
+(cd "$work/newer" && ditto -c -k --norsrc --noextattr --keepParent NotHoyo "$v9/NotHoyo.zip")
+cp "$release/nothoyo.sh" "$v9/"
+ssl=/usr/bin/openssl
+$ssl ecparam -name secp384r1 -genkey -noout -out "$work/key.pem" 2> /dev/null
+(cd "$v9" && { echo "NotHoyo 9.9.9"; shasum -a 256 NotHoyo.zip nothoyo.sh; } > NotHoyo.sha256)
+$ssl dgst -sha256 -sign "$work/key.pem" "$v9/NotHoyo.sha256" | $ssl base64 -A > "$v9/NotHoyo.sha256.sig"
+printf '{"tag_name":"v9.9.9","body":""}' > "$work/rel/latest.json"
+NOTHOYO_RELEASE_KEY=$($ssl ec -in "$work/key.pem" -pubout -outform DER 2> /dev/null | $ssl base64 -A)
+export NOTHOYO_RELEASE_KEY NOTHOYO_RELEASES="file://$work/rel" NOTHOYO_RELEASES_API="file://$work/rel/latest.json" \
+  NOTHOYO_PATCH_ZIP="file://$work/patch.zip" NOTHOYO_PATCH_SHA256="$sha"
+has() { test "$(cat "$plugins/nothoyo/VERSION")" = "$1"; }
+check "an older zip asks about the latest" answers "" "Choose 1-8" 1 "Install 9.9.9 instead" "" "Choose 1-8" 8
+check "naming both versions" grep -qx "NotHoyo 9.9.9 is available, and this installer has $mine." "$work/out"
+check "and Return installs it" has 9.9.9
+same "with one menu before it and one after" 2 "$(menus)"
+check "answering no" answers "" "Choose 1-8" 1 "Install 9.9.9 instead" n "Choose 1-8" 8
+check "installs the zip's own" has "$mine"
+answers "" "Choose 1-8" 8
+cp -R "$work/plugins-aside" "$work/plugins-kept"
+echo 9.9.9 > "$work/plugins-aside/nothoyo/VERSION"
+check "even over a newer one" answers "" "Choose 1-8" 1 "Install 9.9.9 instead" n "Choose 1-8" 8
+check "without asking twice" has "$mine"
+rm -r "$work/plugins-aside" && mv "$work/plugins-kept" "$work/plugins-aside"
+echo changed >> "$v9/nothoyo.sh"
+check "a release that isn't signed" answers "" "Choose 1-8" 1 "Install 9.9.9 instead" y "Install $mine anyway" "" "Choose 1-8" 8
+check "isn't installed, and neither is the old one unless asked" grep -qx "Nothing was changed." "$work/out"
+answers "" "Choose 1-8" 8
+check "without a terminal, the zip's own is installed" installer --yes
+check "with no question" sh -c '! grep -q "9.9.9" "$1"' - "$work/out"
+check "and it's the one that's there" has "$mine"
+export NOTHOYO_RELEASES="" NOTHOYO_RELEASES_API=""
+
 installer --yes --prefixes
 check "--yes only lists them" sh -c 'grep -q "3000000001  HoYoPlay" "$1" && ! grep -q "Choose a prefix" "$1"' - "$work/out"
 rm -r "${compat:?}/3000000002"

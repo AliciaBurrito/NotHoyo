@@ -713,6 +713,12 @@ update_cmd() {
   [ -n "$current" ] || return 0
   mkdir -p "$state"
   case "$1" in
+    # The installer in an unzipped release uses these two to find a newer release and download it.
+    latest)
+      tag=$(latest | head -n 1)
+      [ -n "$tag" ] && newer "${tag#v}" "$current" && printf '%s\n' "$tag" ;;
+    fetch)
+      release_fetch "$2" "$3" ;;
     check)
       [ -z "$(find "$state/last-check" -mtime -1 2>/dev/null)" ] || return 0
       touch "$state/last-check"
@@ -791,7 +797,7 @@ update_cmd() {
       esac
       ;;
     *)
-      echo "usage: nothoyo update check|now|offer|verify <folder> <version>" >&2
+      echo "usage: nothoyo update check|now|offer|latest, fetch <tag> <folder> or verify <folder> <version>" >&2
       return 2 ;;
   esac
 }
@@ -882,22 +888,67 @@ xxmi_hashes() {
   (cd "$imp_dir" 2> /dev/null && /usr/bin/shasum -a 256 $xxmi_dlls 2> /dev/null)
 }
 
-# Brings game $1's XXMI files up to date, keeping the player's d3dx.ini and Mods.
+# Whether the DLLs are still the ones NotHoyo downloaded, and d3dx.ini is there.
+xxmi_intact() {
+  hashes=$(xxmi_hashes)
+  [ -n "$hashes" ] && [ "$hashes" = "$(sed -n '2,$p' "$xxmi_state/$imp" 2> /dev/null)" ] && [ -f "$imp_dir/d3dx.ini" ]
+}
+
+# Whether a download is still running. A shutdown or crash can leave its lock behind, so the lock only
+# counts while its process is running, and for half an hour at most.
+xxmi_busy() {
+  [ -n "$(find "$xxmi_state/$imp.lock" -maxdepth 0 -mmin -30 2> /dev/null)" ] || return 1
+  holder=$(cat "$xxmi_state/$imp.lock/pid" 2> /dev/null)
+  [ -z "$holder" ] || kill -0 "$holder" 2> /dev/null
+}
+
+# Hashes the d3dx.ini at $1 without its target line, since NotHoyo changes that itself.
+xxmi_ini_hash() {
+  LC_ALL=C sed -E '/^[[:space:]]*[Tt]arget[[:space:]]*=/d' "$1" 2> /dev/null | /usr/bin/shasum -a 256
+}
+
+# Installs the importer unpacked in $1, and removes files that only the last version had. If the player
+# changed d3dx.ini, theirs is kept and the new one is saved as d3dx.ini.new.
+xxmi_install_pack() {
+  rm -rf "${1:?}/Mods" "${1:?}/d3d11.dll" "${1:?}/d3dcompiler_47.dll"
+  new_ini=$(xxmi_ini_hash "$1/d3dx.ini")
+  if [ -f "$imp_dir/d3dx.ini" ] && [ "$(xxmi_ini_hash "$imp_dir/d3dx.ini")" != "$new_ini" ] \
+     && [ "$(xxmi_ini_hash "$imp_dir/d3dx.ini")" != "$(cat "$xxmi_state/$imp.ini" 2> /dev/null)" ]; then
+    mv "$1/d3dx.ini" "$1/d3dx.ini.new" || return 1
+    echo "nothoyo: $imp's d3dx.ini has the player's changes, so it's kept and the new one is d3dx.ini.new"
+  else
+    rm -f "$imp_dir/d3dx.ini.new"
+  fi
+  (cd "$1" && find . -type f ! -name d3dx.ini ! -name d3dx.ini.new | LC_ALL=C sort) > "$stage/files" || return 1
+  if [ -f "$xxmi_state/$imp.files" ]; then
+    LC_ALL=C comm -23 "$xxmi_state/$imp.files" "$stage/files" | while IFS= read -r f; do
+      rm -f "${imp_dir:?}/$f"
+    done
+  fi
+  cp -R "$1/." "$imp_dir/" || return 1
+  cp "$stage/files" "$xxmi_state/$imp.files" && echo "$new_ini" > "$xxmi_state/$imp.ini"
+}
+
+# Brings game $1's XXMI files up to date, keeping the player's Mods and their changes to d3dx.ini.
 xxmi_update() {
   xxmi_importer "$1" || return 2
   mkdir -p "$xxmi_state" || return 1
   lock="$xxmi_state/$imp.lock"
-  # Only one download at a time. A lock left behind by a crash is cleared after half an hour.
+  # Only one download at a time.
   if ! mkdir "$lock" 2> /dev/null; then
-    [ -n "$(find "$lock" -maxdepth 0 -mmin +30 2> /dev/null)" ] || return 0
-    rmdir "$lock" && mkdir "$lock" 2> /dev/null || return 0
+    ! xxmi_busy || return 0
+    rm -rf "${lock:?}"
+    mkdir "$lock" 2> /dev/null || return 0
   fi
-  stage=$(mktemp -d "$xxmi_dir/.download.XXXXXX") || { rmdir "$lock"; return 1; }
-  trap 'rm -rf "${stage:?}"; rmdir "$lock"' EXIT
+  echo $$ > "$lock/pid"
+  # Clears what an interrupted download left behind.
+  rm -rf "${xxmi_dir:?}/.download.$imp."*
+  stage=$(mktemp -d "$xxmi_dir/.download.$imp.XXXXXX") || { rm -rf "${lock:?}"; return 1; }
+  trap 'rm -rf "${stage:?}" "${lock:?}"' EXIT
   touch "$xxmi_state/$imp.checked"
   had=$(sed -n 1p "$xxmi_state/$imp" 2> /dev/null)
-  # A changed or missing DLL means fetching the libraries again.
-  [ -n "$had" ] && [ "$(xxmi_hashes)" = "$(sed -n '2,$p' "$xxmi_state/$imp")" ] || had=""
+  # If a file was changed or is missing, everything is downloaded again.
+  xxmi_intact || had=""
   libs=$(xxmi_fetch "$libs_repo" XXMI-PACKAGE "$libs_key" "$stage/libs" "${had%% *}") || return 1
   pack=$(xxmi_fetch "$repo" "$zip" "$key" "$stage/pack" "${had#* }") || return 1
   [ -n "$libs$pack" ] || { echo "nothoyo: $imp is up to date ($had)"; return 0; }
@@ -907,9 +958,7 @@ xxmi_update() {
   mkdir -p "$imp_dir/Mods" || return 1
   if [ -d "$stage/pack" ]; then
     [ -f "$stage/pack/d3dx.ini" ] || { echo "nothoyo: $imp $pack has no d3dx.ini, so it's not used" >&2; return 1; }
-    rm -rf "${stage:?}/pack/Mods" "${stage:?}/pack/d3d11.dll" "${stage:?}/pack/d3dcompiler_47.dll"
-    [ ! -f "$imp_dir/d3dx.ini" ] || rm -f "${stage:?}/pack/d3dx.ini"
-    cp -R "$stage/pack/." "$imp_dir/" || return 1
+    xxmi_install_pack "$stage/pack" || return 1
   fi
   if [ -d "$stage/libs" ]; then
     for f in d3dcompiler_47.dll d3d11.dll; do
@@ -926,14 +975,14 @@ xxmi_update() {
   echo "nothoyo: $imp is now $pack with XXMI's libraries $libs"
 }
 
-# Steam's launch picker puts --nothoyo-no-mods right after the game on NotProton's command line.
-# Prelaunch only gets the game, so it's looked for in the parent processes.
+# Play without Mods adds --plain after the game on NotProton's command line. Genshin and HI3 can see it
+# too, so its name doesn't mention mods. Prelaunch only gets the game, so this looks in the parent processes.
 xxmi_skipped() {
   pid=$PPID
   for _ in 1 2 3 4 5 6; do
     [ "${pid:-0}" -gt 1 ] 2> /dev/null || return 1
     case " $(ps -o args= -p "$pid" 2> /dev/null) " in
-      *"${1##*/} --nothoyo-no-mods "*) return 0 ;;
+      *"${1##*/} --plain "*) return 0 ;;
     esac
     pid=$(ps -o ppid= -p "$pid" 2> /dev/null | tr -d ' ')
   done
@@ -988,8 +1037,9 @@ xxmi_prelaunch() {
     return 0
   fi
   name=$(game "$1" && echo "$name")
-  if [ ! -f "$xxmi_state/$imp" ]; then
-    if [ ! -d "$xxmi_state/$imp.lock" ]; then
+  # If the DLLs are there but NotHoyo has no record of them, the checks below keep them from loading.
+  if [ ! -f "$xxmi_state/$imp" ] && [ -z "$(xxmi_hashes)" ]; then
+    if ! xxmi_busy; then
       xxmi_download "$1"
       xxmi_tell dialog note "NotHoyo is downloading {2} for {1}, so this time it starts without mods. They'll be there next time you play." "$name" "$imp"
     fi
@@ -1002,8 +1052,8 @@ xxmi_prelaunch() {
     return 0
   fi
   # Wait for the game to close before downloading, since any DLL put back now would get loaded.
-  if [ "$(xxmi_hashes)" != "$(sed -n '2,$p' "$xxmi_state/$imp")" ]; then
-    xxmi_hide "XXMI's DLLs aren't the ones NotHoyo downloaded"
+  if ! xxmi_intact; then
+    xxmi_hide "XXMI's files aren't the ones NotHoyo downloaded"
     xxmi_tell dialog caution "{2}'s files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game." "$name" "$imp"
     return 0
   fi
@@ -1028,14 +1078,13 @@ xxmi_prelaunch() {
   echo "nothoyo: starting with $imp's mods"
 }
 
-# Puts hidden DLLs back once the game closes. Changed DLLs are downloaded again, and new releases
-# are checked for once a day.
+# Puts hidden DLLs back once the game closes. Changed or missing files are downloaded again, and new
+# releases are checked for once a day.
 xxmi_postexit() {
   xxmi_importer "$1" || return 0
   xxmi_unhide
-  [ "$xxmi_on" = 1 ] && [ -f "$xxmi_state/$imp" ] || return 0
-  [ "$(xxmi_hashes)" != "$(sed -n '2,$p' "$xxmi_state/$imp")" ] \
-    || [ -z "$(find "$xxmi_state/$imp.checked" -mtime -1 2> /dev/null)" ] || return 0
+  [ "$xxmi_on" = 1 ] || return 0
+  ! xxmi_intact || [ -z "$(find "$xxmi_state/$imp.checked" -mtime -1 2> /dev/null)" ] || return 0
   xxmi_download "$1"
 }
 
@@ -1043,7 +1092,7 @@ xxmi_postexit() {
 xxmi_get() {
   for exe in "$@"; do
     xxmi_importer "$exe" || continue
-    [ -f "$xxmi_state/$imp" ] || [ -d "$xxmi_state/$imp.lock" ] || xxmi_download "$exe"
+    [ -f "$xxmi_state/$imp" ] || xxmi_busy || xxmi_download "$exe"
   done
   # A failed download leaves a Try Again button on the game's page, so callers never see a failure.
   return 0
@@ -1053,7 +1102,7 @@ xxmi_get() {
 xxmi_button() {
   xxmi_importer "$1" || return 2
   name=$(game "$1" && echo "$name")
-  if [ -d "$xxmi_state/$imp.lock" ]; then
+  if xxmi_busy; then
     dialog note "NotHoyo is still downloading {2} for {1}." "$name" "$imp" > /dev/null
     return 0
   fi

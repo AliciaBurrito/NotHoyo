@@ -225,6 +225,10 @@ msgid "Choose a prefix to remove [0]:"
 msgstr ""
 
 #: nothoyo.sh
+msgid "Downloading NotHoyo..."
+msgstr ""
+
+#: nothoyo.sh
 msgid "NotHoyo isn't installed."
 msgstr ""
 
@@ -335,7 +339,19 @@ msgid ""
 msgstr ""
 
 #: nothoyo.sh
-msgid "Downloading NotHoyo..."
+msgid "NotHoyo {1} is available, and this installer has {2}."
+msgstr ""
+
+#: nothoyo.sh
+msgid "Install {1} instead?"
+msgstr ""
+
+#: nothoyo.sh
+msgid "NotHoyo {1} couldn't be downloaded. Install {2} anyway?"
+msgstr ""
+
+#: nothoyo.sh
+msgid "Nothing was changed."
 msgstr ""
 
 #: nothoyo.sh

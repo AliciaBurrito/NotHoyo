@@ -43,7 +43,8 @@ body:
     attributes:
       label: Logs
       description: |
-        In Steam, open the shortcut's Properties and click Save Logs under Support. You can also run `nothoyo.sh --logs` in Terminal. Either way, a zip lands on your Desktop with your name and Steam IDs taken out. Drag it into this box.
+        In Steam, open the shortcut's Properties and click Save Logs under Support. You can also run the installer again and choose "Copy NotHoyo's logs to your Desktop". Either way, a zip lands on your Desktop with your name and Steam IDs taken out. Drag it into this box.
+        If NotHoyo didn't finish installing, attach `~/Library/Logs/NotHoyo/nothoyo-install.log` instead. In Finder, choose Go > Go to Folder and paste that path to find it.
         The About button in the same place lists every version NotHoyo uses. The zip includes that list too.
     validations:
       required: true

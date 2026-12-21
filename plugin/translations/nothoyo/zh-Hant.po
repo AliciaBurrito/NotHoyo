@@ -212,6 +212,22 @@ msgid "The download doesn't look like a NotHoyo release."
 msgstr "下載的檔案不像是 NotHoyo 的發行版本。"
 
 #: nothoyo.sh
+msgid "NotHoyo {1} is available, and this installer has {2}."
+msgstr "NotHoyo {1} 已發布，此安裝器的版本是 {2}。"
+
+#: nothoyo.sh
+msgid "Install {1} instead?"
+msgstr "改為安裝 {1}？"
+
+#: nothoyo.sh
+msgid "NotHoyo {1} couldn't be downloaded. Install {2} anyway?"
+msgstr "無法下載 NotHoyo {1}。仍要安裝 {2}？"
+
+#: nothoyo.sh
+msgid "Nothing was changed."
+msgstr "沒有進行任何變更。"
+
+#: nothoyo.sh
 msgid "NotHoyo {1} is installed, which is newer than this installer's {2}."
 msgstr "NotHoyo {1} 已安裝，比這個安裝器的 {2} 更新。"
 

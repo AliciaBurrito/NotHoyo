@@ -139,7 +139,11 @@ usage() {
 # Whether anything but a region was asked for, which skips the menu.
 options=0
 # Whether the player picked a HoYoPlay to install from the menu, so it isn't asked about again.
+# When an older installer hands over to this one, the player has already answered its menu.
+handed=${NOTHOYO_HANDED_OVER-}
+unset NOTHOYO_HANDED_OVER
 picked=0
+[ "$handed" != picked ] || picked=1
 for arg in "$@"; do
   case "$arg" in
     --plugin-only) plugin_only=1; options=1 ;;
@@ -175,7 +179,7 @@ close_steam() {
   done
 }
 
-if [ -t 1 ]; then
+if [ -t 1 ] && [ -z "$handed" ]; then
   cat <<'BANNER'
     _   __      __  __  __
    / | / /___  / /_/ / / /___  __  ______
@@ -479,6 +483,24 @@ HoYoPlay's prefix, unless you picked another folder for them."
   done
 }
 
+# Downloads release $1 and runs its installer with the choices the player made here. It fails if the
+# release can't be downloaded or isn't signed with NotHoyo's key.
+hand_over() {
+  say "Downloading NotHoyo..."
+  mkdir -p "$tmp/latest"
+  sh "$files/plugins/nothoyo/nothoyo" update fetch "$1" "$tmp/latest" 2>> "$install_log" || return 1
+  : > "$tmp/handed-over"
+  set --
+  [ "$reinstall" = 0 ] || set -- "$@" --reinstall
+  [ "$repair" = 0 ] || set -- "$@" --repair
+  [ -z "$region" ] || set -- "$@" "--$region"
+  how=menu
+  [ "$picked" = 0 ] || how=picked
+  status=0
+  NOTHOYO_HANDED_OVER=$how NOTHOYO_ZIP="file://$tmp/latest/NotHoyo.zip" sh "$tmp/latest/nothoyo.sh" "$@" || status=$?
+  exit "$status"
+}
+
 # Does what the options or the menu asked for. It runs in a subshell, so wherever it stops, the
 # menu can come back. It isn't indented, as the messages in it run over several lines.
 job() {
@@ -639,12 +661,25 @@ esac
 Update NotProton, then run this installer again." "$np_version"
 
 # The release next to this script, or the latest one from GitHub.
+older_ok=0
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || echo .)
 if [ -f "$here/plugins/nothoyo.conf" ]; then
   files=$here
   # A copy that came as a download is quarantined, and macOS won't run its Steam helper then.
   # Running this script means trusting it, so its own files are let through.
   xattr -dr com.apple.quarantine "$files" 2>/dev/null || true
+  # An unzipped release may be out of date, so the player is offered the latest one.
+  if [ "$plugin_only" = 0 ] && can_ask \
+     && latest=$(sh "$files/plugins/nothoyo/nothoyo" update latest 2> /dev/null); then
+    mine=$(cat "$files/plugins/nothoyo/VERSION")
+    say ""
+    say "NotHoyo {1} is available, and this installer has {2}." "${latest#v}" "$mine"
+    if ask "Install {1} instead?" "${latest#v}"; then
+      hand_over "$latest" || ask_no "NotHoyo {1} couldn't be downloaded. Install {2} anyway?" "${latest#v}" "$mine" \
+        || stop "Nothing was changed."
+    fi
+    older_ok=1
+  fi
 else
   say "Downloading NotHoyo..."
   # Updates pass the zip they checked, and tests a zip of their own. Only local files are taken.
@@ -661,8 +696,8 @@ had=0
 [ ! -f "$plugins/nothoyo.conf" ] || had=1
 was=$(cat "$plugins/nothoyo/VERSION" 2> /dev/null || true)
 release=$(cat "$files/plugins/nothoyo/VERSION" 2> /dev/null || true)
-# An older release, such as one from an old zip, is only installed if the player agrees.
-if [ -n "$was" ] && [ -n "$release" ] && [ "$was" != "$release" ] \
+# An older release is only installed if the player agrees. If they just did above, they aren't asked again.
+if [ "$older_ok" = 0 ] && [ -n "$was" ] && [ -n "$release" ] && [ "$was" != "$release" ] \
    && [ "$(printf '%s\n%s\n' "$was" "$release" | sort -V | tail -n 1)" = "$was" ]; then
   say ""
   say "NotHoyo {1} is installed, which is newer than this installer's {2}." "$was" "$release"
@@ -979,7 +1014,7 @@ fi
 asked_region=$region
 while :; do
   shown=0
-  if [ "$options" = 0 ] && menu; then
+  if [ "$options" = 0 ] && [ -z "$handed" ] && menu; then
     shown=1
   elif [ "$back" = 1 ]; then
     exit "$status"
@@ -993,11 +1028,13 @@ while :; do
   )
   status=$?
   set -e
+  # A newer installer took over and has already shown its own menu.
+  [ ! -f "$tmp/handed-over" ] || exit "$status"
   [ "$shown" = 1 ] || [ -f "$tmp/first-setup" ] \
     || { [ "$options" = 0 ] && [ -f "$plugins/nothoyo/nothoyo" ]; } || exit "$status"
   # An uninstall leaves a copy of the translations here for the menu.
   files=""
   [ ! -d "$tmp/words" ] || files="$tmp/words"
   gapped=$(cat "$tmp/gapped")
-  back=1 options=0 reinstall=0 repair=0 prefixes=0 mods=0 logs=0 uninstall=0 picked=0 region=$asked_region
+  handed="" back=1 options=0 reinstall=0 repair=0 prefixes=0 mods=0 logs=0 uninstall=0 picked=0 region=$asked_region
 done

@@ -42,6 +42,7 @@ check "a newer release is noted" wait_for test -f "$state/available"
 same "with its first notes" "v9.0.0
 Faster starts Fewer bugs" "$(cat "$state/available")"
 
+same "the installer can ask for the latest" v9.0.0 "$(nothoyo update latest)"
 rm "$state/available"
 nothoyo update check
 sleep 1
@@ -53,6 +54,7 @@ rm "$state/last-check"
 nothoyo update check
 check "an older release clears the note" wait_for test ! -f "$state/available"
 
+fails_ok "and the installer hears of nothing newer" nothoyo update latest
 rm "$state/last-check"
 (NOTPROTON_NOTHOYO_NO_UPDATES=1 nothoyo update check)
 check "the shortcut's row turns it off" test ! -f "$state/last-check"
