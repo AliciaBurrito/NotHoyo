@@ -2,6 +2,7 @@
 // localconfig.vdf. Steam rewrites them when it quits, so edits only happen while it's closed.
 
 #include <ctype.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -20,6 +21,8 @@ static int fail(const char *msg) {
     return 1;
 }
 
+// Reads the whole file, or returns 0. A read that fails partway counts as a failure, so half a file is never
+// edited and written back. errno is ENOENT when the file isn't there at all.
 static int read_file(const char *path, buf_t *b) {
     FILE *f = fopen(path, "rb");
     if (!f) return 0;
@@ -28,14 +31,16 @@ static int read_file(const char *path, buf_t *b) {
         if (b->len + 4096 > b->cap) {
             b->cap = b->cap ? b->cap * 2 : 65536;
             b->p = realloc(b->p, b->cap);
-            if (!b->p) { fclose(f); return 0; }
+            if (!b->p) { fclose(f); errno = ENOMEM; return 0; }
         }
         size_t n = fread(b->p + b->len, 1, 4096, f);
         b->len += n;
         if (n < 4096) break;
     }
+    int ok = !ferror(f);
     fclose(f);
-    return 1;
+    if (!ok) errno = EIO;
+    return ok;
 }
 
 // Writes next to the file and renames over it, so a failure never leaves half a file.
@@ -314,6 +319,8 @@ static int add_shortcut(char **a) {
     uint32_t appid = (uint32_t)strtoul(a[1], NULL, 10);
     buf_t b = {0};
     if (!read_file(vdf, &b)) {
+        // Only a file that isn't there starts empty. One that can't be read would lose every shortcut.
+        if (errno != ENOENT) return fail("couldn't read shortcuts.vdf");
         static const unsigned char empty[] = "\0shortcuts\0\x08\x08";
         put(&b, empty, sizeof empty - 1);
     }

@@ -155,7 +155,8 @@ bad:
 }
 
 static int block(const bytes_t *f, uint64_t off, uint64_t size, bytes_t *out) {
-    if (off > f->len || size + 5 > f->len - off) return 0;
+    // Written so a huge size from a damaged file can't wrap around.
+    if (off > f->len || f->len - off < 5 || size > f->len - off - 5) return 0;
     const uint8_t *d = f->p + off;
     if (d[size] == 1) return snappy(d, (size_t)size, out);
     if (d[size] != 0) return 0;

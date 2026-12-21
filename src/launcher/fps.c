@@ -22,7 +22,9 @@ static BOOL set_fps(BYTE *in, DWORD len, int fps, BYTE *out, DWORD *out_len, int
         DWORD start = i + (DWORD)flen, end = start;
         while (end < len && in[end] >= '0' && in[end] <= '9') end++;
         if (end == start) return FALSE;
-        *old = atoi((const char *)in + start);
+        // Read within the value, as the data isn't null-terminated.
+        *old = 0;
+        for (DWORD k = start; k < end && *old < 100000; k++) *old = *old * 10 + (in[k] - '0');
         char num[16];
         int n = snprintf(num, sizeof(num), "%d", fps);
         memcpy(out, in, start);

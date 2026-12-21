@@ -88,6 +88,17 @@ fails_ok "or edited" sh -c '"$1" set-shortcut "$2" 3000000001 LaunchOptions x 2>
 fails_ok "or added to" sh -c '"$1" add-shortcut "$2" 5 n /x /y o 2> /dev/null' - "$steam" "$work/cut.vdf"
 check "and stays as it was" cmp -s "$work/cut.vdf" "$work/cut-before.vdf"
 
+# One that's there but can't be read isn't taken for a missing one, which would start it empty.
+cp "$three" "$work/locked.vdf"
+chmod 000 "$work/locked.vdf"
+fails_ok "a shortcuts file that can't be read isn't added to" \
+  sh -c '"$1" add-shortcut "$2" 5 n /x /y o 2> /dev/null' - "$steam" "$work/locked.vdf"
+chmod 644 "$work/locked.vdf"
+check "and keeps every shortcut" cmp -s "$work/locked.vdf" "$three"
+rm -f "$work/new.vdf"
+check "while a missing one is made" sh -c '"$1" add-shortcut "$2" 5 n /x /y o && "$1" shortcuts "$2" | grep -q "^5	/x	o"' \
+  - "$steam" "$work/new.vdf"
+
 # config.vdf, as Steam writes it.
 cat > "$work/config.vdf" <<'EOF'
 "InstallConfigStore"

@@ -147,7 +147,7 @@ static struct hostent *block_gethostbyname(const char *name) {
     return &h;
 }
 
-// Windows' DNS API asks DNS directly, which /etc/hosts never covered, so these get no answer.
+// Windows' DNS API asks DNS servers directly rather than through getaddrinfo, so these get no answer.
 static int block_res_query(const char *name, int class, int type, u_char *answer, int len) {
     if (!blocked("res_query", name)) return res_query(name, class, type, answer, len);
     h_errno = HOST_NOT_FOUND;

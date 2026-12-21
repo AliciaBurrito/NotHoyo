@@ -227,7 +227,8 @@ static int run_patched(const game_info *game, const wchar_t *exe, const wchar_t 
 
 typedef struct {
     const wchar_t *root;
-    struct { DWORD pid, seen; BOOL hooked; } hyp[64];
+    // HYP.exe processes still running. Ones that have gone are dropped after each look.
+    struct { DWORD pid, seen; BOOL hooked, here; } hyp[64];
     int nhyp;
     int alive;
     BOOL unhooked, handed;
@@ -245,6 +246,7 @@ static void check_hook(watch_ctx *w, DWORD pid) {
         w->hyp[w->nhyp].seen = GetTickCount();
         w->hyp[w->nhyp++].hooked = FALSE;
     }
+    w->hyp[i].here = TRUE;
     if (w->hyp[i].hooked) return;
     if (proc_has_module(pid, L"nothoyo_hook.dll")) {
         w->hyp[i].hooked = TRUE;
@@ -306,7 +308,12 @@ static int run_hoyoplay(const wchar_t *exe, const wchar_t *args) {
     int idle = 0;
     while (idle < 4) {
         w.alive = 0;
+        for (int i = 0; i < w.nhyp; i++) w.hyp[i].here = FALSE;
         proc_each(watch_visit, &w);
+        int kept = 0;
+        for (int i = 0; i < w.nhyp; i++)
+            if (w.hyp[i].here) w.hyp[kept++] = w.hyp[i];
+        w.nhyp = kept;
         if (w.unhooked) {
             proc_each(close_visit, (void *)root);
             CloseHandle(p);

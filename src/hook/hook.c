@@ -41,6 +41,9 @@ typedef struct {
 static swap_t g_swaps[32];
 static int g_nswaps;
 
+// What reroute gives when it couldn't build the command line. The launch is refused, never let through.
+static wchar_t g_refused[1];
+
 static void *swap_for(void *addr) {
     for (int i = 0; i < g_nswaps; i++)
         if (g_swaps[i].real == addr) return g_swaps[i].hook;
@@ -59,6 +62,7 @@ static wchar_t *reroute(LPCWSTR app, LPCWSTR cmd, LPCWSTR cwd, DWORD flags) {
         cmdline_first_arg(cmdline_skip_arg(cmd), query, 32);
         if (wcscmp(query, L"dx12_gpu_list") != 0) return NULL;
         wchar_t *out = HeapAlloc(GetProcessHeap(), 0, CMDLINE_MAX * sizeof(wchar_t));
+        if (!out) return g_refused;
         _snwprintf(out, CMDLINE_MAX, L"\"%ls\" --nothoyo-dx12-gpus", g_launcher);
         out[CMDLINE_MAX - 1] = 0;
         log_msg("HoYoPlay is checking for DX12, sending it to nothoyo.exe");
@@ -69,8 +73,8 @@ static wchar_t *reroute(LPCWSTR app, LPCWSTR cmd, LPCWSTR cwd, DWORD flags) {
     if (!game) return NULL;
 
     // HoYoPlay passes full paths as far as we've seen, but don't count on it.
-    wchar_t full[MAX_PATH];
-    if (cwd && !wcschr(exe, L'\\')) _snwprintf(full, MAX_PATH, L"%ls\\%ls", cwd, exe);
+    wchar_t full[MAX_PATH] = L"";
+    if (cwd && !wcschr(exe, L'\\')) _snwprintf(full, MAX_PATH - 1, L"%ls\\%ls", cwd, exe);
     else GetFullPathNameW(exe, MAX_PATH, full, NULL);
 
     // The game's own shortcut starts it, so HoYoPlay's arguments for it aren't needed, apart
@@ -79,10 +83,17 @@ static wchar_t *reroute(LPCWSTR app, LPCWSTR cmd, LPCWSTR cwd, DWORD flags) {
     if (game->id == GAME_ZZZ && cmd)
         dx12 = wcsstr(cmd, L"-use-d3d12") ? L" --nothoyo-dx12=on" : L" --nothoyo-dx12=off";
     wchar_t *out = HeapAlloc(GetProcessHeap(), 0, CMDLINE_MAX * sizeof(wchar_t));
+    if (!out) return g_refused;
     _snwprintf(out, CMDLINE_MAX, L"\"%ls\" \"%ls\" --nothoyo-game=%ls%ls", g_launcher, full, game->biz, dx12);
     out[CMDLINE_MAX - 1] = 0;
     log_msg("HoYoPlay is starting %ls, sending it through nothoyo.exe (flags 0x%lx)", game->name, flags);
     return out;
+}
+
+static BOOL refuse(void) {
+    log_msg("out of memory, so a game launch was refused rather than let through unpatched");
+    SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+    return FALSE;
 }
 
 static BOOL WINAPI hook_create_process_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa,
@@ -91,6 +102,7 @@ static BOOL WINAPI hook_create_process_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATT
                                          LPPROCESS_INFORMATION pi) {
     wchar_t *rerouted = reroute(app, cmd, cwd, flags);
     if (!rerouted) return real_create_process_w(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi);
+    if (rerouted == g_refused) return refuse();
 
     BOOL ok = real_create_process_w(NULL, rerouted, pa, ta, inherit, flags, env, cwd, si, pi);
     if (!ok) log_msg("couldn't start %ls (%lu)", rerouted, GetLastError());
@@ -106,6 +118,7 @@ static BOOL WINAPI hook_create_process_as_user_w(HANDLE token, LPCWSTR app, LPWS
     wchar_t *rerouted = reroute(app, cmd, cwd, flags);
     if (!rerouted)
         return real_create_process_as_user_w(token, app, cmd, pa, ta, inherit, flags, env, cwd, si, pi);
+    if (rerouted == g_refused) return refuse();
 
     BOOL ok = real_create_process_as_user_w(token, NULL, rerouted, pa, ta, inherit, flags, env, cwd, si, pi);
     if (!ok) log_msg("couldn't start %ls as the user (%lu)", rerouted, GetLastError());
@@ -116,8 +129,8 @@ static BOOL WINAPI hook_create_process_as_user_w(HANDLE token, LPCWSTR app, LPWS
 static wchar_t *widen(const char *s) {
     if (!s) return NULL;
     int n = MultiByteToWideChar(CP_ACP, 0, s, -1, NULL, 0);
-    wchar_t *w = HeapAlloc(GetProcessHeap(), 0, n * sizeof(wchar_t));
-    MultiByteToWideChar(CP_ACP, 0, s, -1, w, n);
+    wchar_t *w = n ? HeapAlloc(GetProcessHeap(), 0, n * sizeof(wchar_t)) : NULL;
+    if (w) MultiByteToWideChar(CP_ACP, 0, s, -1, w, n);
     return w;
 }
 
@@ -127,15 +140,22 @@ static BOOL WINAPI hook_create_process_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRI
                                          LPVOID env, LPCSTR cwd, LPSTARTUPINFOA si,
                                          LPPROCESS_INFORMATION pi) {
     wchar_t *wapp = widen(app), *wcmd = widen(cmd), *wcwd = widen(cwd);
-    wchar_t *rerouted = reroute(wapp, wcmd, wcwd, flags);
+    // A string that couldn't be widened can't be checked, so the launch is refused.
+    wchar_t *rerouted = (app && !wapp) || (cmd && !wcmd) || (cwd && !wcwd) ? g_refused
+                        : reroute(wapp, wcmd, wcwd, flags);
 
     BOOL ok;
     if (!rerouted) {
         ok = real_create_process_a(app, cmd, pa, ta, inherit, flags, env, cwd, si, pi);
+    } else if (rerouted == g_refused) {
+        ok = refuse();
     } else {
-        // STARTUPINFOA and W are the same shape apart from the three strings.
+        // STARTUPINFOA and W are the same shape apart from the three strings. An extended one's
+        // attribute list isn't carried over, so nothoyo.exe gets a plain one.
         STARTUPINFOW siw;
         memcpy(&siw, si, sizeof(siw));
+        siw.cb = sizeof(siw);
+        flags &= ~EXTENDED_STARTUPINFO_PRESENT;
         siw.lpReserved = NULL;
         siw.lpDesktop = widen(si->lpDesktop);
         siw.lpTitle = widen(si->lpTitle);

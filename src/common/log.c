@@ -11,7 +11,9 @@ void log_init(const char *tag) {
     g_tag = tag;
 
     wchar_t dir[MAX_PATH];
-    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH)) return;
+    // No log if there isn't room left for \NotHoyo\nothoyo.old.log.
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH);
+    if (!n || n > MAX_PATH - 32) return;
     wcscat(dir, L"\\NotHoyo");
     CreateDirectoryW(dir, NULL);
     _snwprintf(g_path, MAX_PATH, L"%ls\\nothoyo.log", dir);
