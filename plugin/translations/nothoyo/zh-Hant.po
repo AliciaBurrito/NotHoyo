@@ -926,20 +926,20 @@ msgid "Your mods are still in {1}."
 msgstr "你的模組仍保留在 {1}。"
 
 #: tools/nothoyo
-msgid "NotHoyo is downloading XXMI for {1}, so this time it starts without mods. They'll be there next time you play."
-msgstr "NotHoyo 正在為 {1} 下載 XXMI，所以這次啟動不帶模組。下次啟動時就有了。"
+msgid "NotHoyo is downloading {2} for {1}, so this time it starts without mods. They'll be there next time you play."
+msgstr "NotHoyo 正在為 {1} 下載 {2}，所以這次啟動不帶模組。下次啟動時就有了。"
 
 #: tools/nothoyo
-msgid "XXMI Mods only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn XXMI Mods off."
-msgstr "XXMI 模組只支援 DXMT，所以 {1} 這次啟動不帶模組。請在 NotProton 中將圖形後端設為 DXMT，或關閉 XXMI 模組。"
+msgid "{2} Mod Support only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn {2} Mod Support off."
+msgstr "{2} 模組支援僅適用於 DXMT，所以 {1} 這次啟動不帶模組。請在 NotProton 中將圖形後端設為 DXMT，或關閉 {2} 模組支援。"
 
 #: tools/nothoyo
-msgid "XXMI's files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game."
-msgstr "{1} 的 XXMI 檔案在 NotHoyo 下載後被改動過，所以這次啟動不帶模組。關閉遊戲後，NotHoyo 會重新下載。"
+msgid "{2}'s files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game."
+msgstr "{1} 的 {2} 檔案在 NotHoyo 下載後被改動過，所以這次啟動不帶模組。關閉遊戲後，NotHoyo 會重新下載。"
 
 #: tools/nothoyo
-msgid "Start {1} with XXMI mods? NotHoyo won't ask again."
-msgstr "要帶 XXMI 模組啟動 {1} 嗎？NotHoyo 不會再詢問。"
+msgid "Start {1} with {2} mods? NotHoyo won't ask again."
+msgstr "要帶 {2} 模組啟動 {1} 嗎？NotHoyo 不會再詢問。"
 
 #: tools/nothoyo
 msgid "Start without Mods"
@@ -950,12 +950,12 @@ msgid "Start with Mods"
 msgstr "帶模組啟動"
 
 #: tools/nothoyo
-msgid "XXMI Mods is ready for {1}."
-msgstr "{1} 的 XXMI 模組已準備就緒。"
+msgid "{2} Mod Support is ready for {1}. Close the game's Properties window and open it again to turn it on."
+msgstr "{1} 的 {2} 模組支援已準備就緒。關閉此遊戲的「內容」視窗並重新開啟，即可啟用。"
 
 #: tools/nothoyo
-msgid "Couldn't download XXMI for {1}. Check your connection, then try again."
-msgstr "無法為 {1} 下載 XXMI。請檢查網路連線後重試。"
+msgid "Couldn't download {2} for {1}. Check your connection, then try again."
+msgstr "無法為 {1} 下載 {2}。請檢查網路連線後重試。"
 
 #: tools/nothoyo
 msgid "Couldn't download {1}. Check your connection, then try again."
@@ -970,8 +970,8 @@ msgid "NotHoyo couldn't find this game in HoYoPlay, so nothing was changed."
 msgstr "NotHoyo 在 HoYoPlay 中找不到這個遊戲，因此沒有做任何變更。"
 
 #: tools/nothoyo
-msgid "NotHoyo is still downloading XXMI for {1}."
-msgstr "NotHoyo 仍在為{1}下載 XXMI。"
+msgid "NotHoyo is still downloading {2} for {1}."
+msgstr "NotHoyo 仍在為{1}下載 {2}。"
 
 #: tools/nothoyo
 msgid "NotHoyo {1} is the latest version."

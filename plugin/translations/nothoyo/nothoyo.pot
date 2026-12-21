@@ -722,19 +722,19 @@ msgid "NotHoyo couldn't update, so it's still {1}. Try again later, or run the i
 msgstr ""
 
 #: tools/nothoyo
-msgid "NotHoyo is downloading XXMI for {1}, so this time it starts without mods. They'll be there next time you play."
+msgid "NotHoyo is downloading {2} for {1}, so this time it starts without mods. They'll be there next time you play."
 msgstr ""
 
 #: tools/nothoyo
-msgid "XXMI Mods only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn XXMI Mods off."
+msgid "{2} Mod Support only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn {2} Mod Support off."
 msgstr ""
 
 #: tools/nothoyo
-msgid "XXMI's files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game."
+msgid "{2}'s files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game."
 msgstr ""
 
 #: tools/nothoyo
-msgid "Start {1} with XXMI mods? NotHoyo won't ask again."
+msgid "Start {1} with {2} mods? NotHoyo won't ask again."
 msgstr ""
 
 #: tools/nothoyo
@@ -746,15 +746,15 @@ msgid "Start with Mods"
 msgstr ""
 
 #: tools/nothoyo
-msgid "NotHoyo is still downloading XXMI for {1}."
+msgid "NotHoyo is still downloading {2} for {1}."
 msgstr ""
 
 #: tools/nothoyo
-msgid "XXMI Mods is ready for {1}."
+msgid "{2} Mod Support is ready for {1}. Close the game's Properties window and open it again to turn it on."
 msgstr ""
 
 #: tools/nothoyo
-msgid "Couldn't download XXMI for {1}. Check your connection, then try again."
+msgid "Couldn't download {2} for {1}. Check your connection, then try again."
 msgstr ""
 
 #: tools/nothoyo

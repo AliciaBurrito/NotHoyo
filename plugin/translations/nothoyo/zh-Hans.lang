@@ -19,6 +19,19 @@ description = 将游戏的帧率上限提高到 120。在游戏中保存一次�
 label       = 视频播放修复
 description = 修复播放时黑屏的视频。
 
+[NOTPROTON_NOTHOYO_STARRAIL_XXMI]
+label       = SRMI 模组支持
+description = 为《崩坏：星穹铁道》启用 SRMI 兼容模组支持。使用风险自负。
+
+[NOTPROTON_NOTHOYO_STARRAIL_XXMI_DOWNLOAD]
+label       = SRMI 下载
+description = SRMI 未能下载，暂时无法开启它的模组。
+button      = 重试
+
+[NOTPROTON_NOTHOYO_STARRAIL_XXMI_MODS]
+label       = 模组文件夹
+description = 要安装 SRMI 模组，请将它解压到这里的单独文件夹中。
+
 [NOTPROTON_NOTHOYO_GENSHIN]
 label       = 启用 NotHoyo
 
@@ -35,8 +48,8 @@ label       = 连接超时修复
 description = 通过增大游戏连接服务器超时时间的内存数值，防止在 Rosetta 2 下启动时崩溃。仅在遇到连接问题时使用。
 
 [NOTPROTON_NOTHOYO_GENSHIN_XXMI]
-label       = XXMI 模组
-description = 启用 XXMI 模组支持。
+label       = GIMI 模组支持
+description = 为《原神》启用 GIMI 兼容模组支持。使用风险自负。
 
 [NOTPROTON_NOTHOYO_GENSHIN_XXMI_DOWNLOAD]
 label       = GIMI 下载
@@ -45,7 +58,7 @@ button      = 重试
 
 [NOTPROTON_NOTHOYO_GENSHIN_XXMI_MODS]
 label       = 模组文件夹
-description = 打开存放 XXMI 模组的文件夹。
+description = 要安装 GIMI 模组，请将它解压到这里的单独文件夹中。
 
 [NOTPROTON_NOTHOYO_ZENLESS]
 label       = 启用 NotHoyo
@@ -55,17 +68,17 @@ label       = 连接超时修复
 description = 通过增大游戏连接服务器超时时间的内存数值，防止在 Rosetta 2 下启动时崩溃。仅在遇到连接问题时使用。
 
 [NOTPROTON_NOTHOYO_ZENLESS_XXMI]
-label       = XXMI 模组
-description = 启用 XXMI 模组支持。
+label       = ZZMI 模组支持
+description = 为《绝区零》启用 ZZMI 兼容模组支持。使用风险自负。
 
 [NOTPROTON_NOTHOYO_ZENLESS_XXMI_DOWNLOAD]
-label       = XXMI 下载
-description = XXMI 未能下载，暂时无法开启它的模组。
+label       = ZZMI 下载
+description = ZZMI 未能下载，暂时无法开启它的模组。
 button      = 重试
 
 [NOTPROTON_NOTHOYO_ZENLESS_XXMI_MODS]
 label       = 模组文件夹
-description = 打开存放 XXMI 模组的文件夹。
+description = 要安装 ZZMI 模组，请将它解压到这里的单独文件夹中。
 
 [NOTPROTON_NOTHOYO_HONKAI3]
 label       = 启用 NotHoyo
@@ -75,17 +88,17 @@ label       = 视频播放修复
 description = 修复播放时黑屏的视频。
 
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI]
-label       = XXMI 模组
-description = 启用 XXMI 模组支持。
+label       = HIMI 模组支持
+description = 为《崩坏3》启用 HIMI 兼容模组支持。使用风险自负。
 
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI_DOWNLOAD]
-label       = XXMI 下载
-description = XXMI 未能下载，暂时无法开启它的模组。
+label       = HIMI 下载
+description = HIMI 未能下载，暂时无法开启它的模组。
 button      = 重试
 
 [NOTPROTON_NOTHOYO_HONKAI3_XXMI_MODS]
 label       = 模组文件夹
-description = 打开存放 XXMI 模组的文件夹。
+description = 要安装 HIMI 模组，请将它解压到这里的单独文件夹中。
 
 [NOTPROTON_NOTHOYO_PETITPLANET]
 label       = 启用 NotHoyo

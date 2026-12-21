@@ -140,15 +140,15 @@ rm -f "$work/copied" "$xstate/ZZMI"
 echo ok > "$work/pick"
 about "$hyp/games/zzz/ZenlessZoneZero.exe" NOTPROTON_NOTHOYO_TOOLS
 check "OK copies nothing" test ! -e "$work/copied"
-check "and XXMI that isn't downloaded says so" grep -qx "XXMI${t}Not Installed" "$work/shown"
+check "and ZZMI that isn't downloaded says so" grep -qx "ZZMI${t}Not Installed" "$work/shown"
 
 mkdir -p "$work/bin/patch" && touch "$work/bin/patch/jadeite.exe"
 about "$hyp/games/sr/StarRail.exe" NOTPROTON_NOTHOYO_TOOLS
-same "Star Rail adds XXMI and the patcher, whose version may not be noted yet" "NotHoyo 1.0.0
+same "Star Rail adds SRMI and the patcher, whose version may not be noted yet" "NotHoyo 1.0.0
 HoYoPlay${t}Unknown
 Honkai: Star Rail${t}Unknown
 -
-XXMI${t}Not Installed
+SRMI${t}Not Installed
 Star Rail Patcher${t}Unknown" "$(cat "$work/shown")"
 
 echo 1.1 > "$work/bin/patch/version"

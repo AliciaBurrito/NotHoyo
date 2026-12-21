@@ -57,7 +57,7 @@ check "with XXMI Mods off, nothing is downloaded" test ! -e "$xxmi"
 echo "== the first launch"
 export NOTPROTON_NOTHOYO_GENSHIN_XXMI=1 CX_GRAPHICS_BACKEND=dxmt
 out=$(launch)
-check "it says mods come next time" sh -c 'printf "%s\n" "$1" | grep -q "downloading XXMI for Genshin Impact"' - "$out"
+check "it says mods come next time" sh -c 'printf "%s\n" "$1" | grep -q "downloading GIMI for Genshin Impact"' - "$out"
 same "XXMI's DLLs go in the game's importer folder" "3DMigoto 1
 compiler 1" "$(cat "$gimi/d3d11.dll" "$gimi/d3dcompiler_47.dll")"
 check "along with the importer's own files" test -f "$gimi/Core/GIMI/main.ini" -a -f "$gimi/d3dx.ini"
@@ -95,13 +95,13 @@ done_playing
 echo "== without mods"
 out=$(CX_GRAPHICS_BACKEND=d3dmetal launch)
 check "on D3DMetal they're hidden" hidden
-check "and the player is told why" sh -c 'printf "%s\n" "$1" | grep -q "only works with DXMT"' - "$out"
+check "and the player is told why" sh -c 'printf "%s\n" "$1" | grep -q "GIMI Mod Support only works with DXMT"' - "$out"
 done_playing
 check "and back afterwards" loads
 echo "someone else's" > "$gimi/d3d11.dll"
 out=$(launch)
 check "a changed DLL is hidden" hidden
-check "and the player is told" sh -c 'printf "%s\n" "$1" | grep -q "have changed since NotHoyo downloaded them"' - "$out"
+check "and the player is told" sh -c 'printf "%s\n" "$1" | grep -q "GIMI.s files for Genshin Impact have changed"' - "$out"
 done_playing
 check "once the game closes, the signed copy replaces it" \
   sh -c 'test "$(cat "$1/d3d11.dll")" = "3DMigoto 1" && test ! -e "$1/d3d11.dll.nothoyo-off"' - "$gimi"
@@ -170,7 +170,13 @@ publish leotorrez/HIMI-Package HIMI-PACKAGE 1.0.0 "$work/himi"
 check "it doesn't start a second download" try_again
 check "while one is still going" test ! -e "$xxmi/.nothoyo/HIMI"
 rmdir "$xxmi/.nothoyo/HIMI.lock"
-check "then it downloads XXMI" try_again
+# A dialog stand-in that notes the message, to check what the player is told.
+mkdir -p "$work/says"
+printf '#!/bin/sh\nprintf "%%s\\n" "$2" > "%s/said"\n' "$work" > "$work/says/osascript"
+chmod +x "$work/says/osascript"
+try_again_said() ( PATH="$work/says:$PATH"; try_again )
+check "then it downloads XXMI" try_again_said
+check "and names HIMI, saying to reopen Properties to turn it on" grep -q "^HIMI Mod Support is ready.*open it again to turn it on" "$work/said"
 check "which hides its row" test -f "$xxmi/.nothoyo/HIMI"
 check "and leaves no lock behind" test ! -e "$xxmi/.nothoyo/HIMI.lock"
 

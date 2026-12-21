@@ -154,4 +154,10 @@ for po in "$shipped"/*.po; do
 done
 same "and they're both there" "zh-Hans.po zh-Hant.po" "$(cd "$shipped" && echo *.po)"
 
+# Each .lang has a section for every row, so no row is left in English.
+rows() { grep -o '^\[[A-Z0-9_]*\]' "$1" | sort; }
+for lang in "$shipped"/*.lang; do
+  same "${lang##*/} translates every row" "$(rows "$root/plugin/nothoyo.conf")" "$(rows "$lang")"
+done
+
 finish

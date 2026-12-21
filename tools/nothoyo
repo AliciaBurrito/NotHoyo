@@ -934,20 +934,20 @@ xxmi_prelaunch() {
   if [ ! -f "$xxmi_state/$imp" ]; then
     if [ ! -d "$xxmi_state/$imp.lock" ]; then
       xxmi_download "$1"
-      xxmi_tell dialog note "NotHoyo is downloading XXMI for {1}, so this time it starts without mods. They'll be there next time you play." "$name"
+      xxmi_tell dialog note "NotHoyo is downloading {2} for {1}, so this time it starts without mods. They'll be there next time you play." "$name" "$imp"
     fi
     return 0
   fi
   backend=${CX_GRAPHICS_BACKEND:-auto}
   if [ "$backend" != dxmt ]; then
     xxmi_hide "the graphics backend is $backend"
-    xxmi_tell dialog caution "XXMI Mods only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn XXMI Mods off." "$name"
+    xxmi_tell dialog caution "{2} Mod Support only works with DXMT, so {1} is starting without mods. Switch the graphics backend to DXMT in NotProton, or turn {2} Mod Support off." "$name" "$imp"
     return 0
   fi
   # Wait for the game to close before downloading, since any DLL put back now would get loaded.
   if [ "$(xxmi_hashes)" != "$(sed -n '2,$p' "$xxmi_state/$imp")" ]; then
     xxmi_hide "XXMI's DLLs aren't the ones NotHoyo downloaded"
-    xxmi_tell dialog caution "XXMI's files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game." "$name"
+    xxmi_tell dialog caution "{2}'s files for {1} have changed since NotHoyo downloaded them, so it's starting without mods. NotHoyo will download them again once you close the game." "$name" "$imp"
     return 0
   fi
   if ! grep -qx "$imp" "$xxmi_state/accepted" 2> /dev/null; then
@@ -956,7 +956,7 @@ xxmi_prelaunch() {
     elif [ -n "${NOTHOYO_DRY_RUN-}" ]; then
       answer=""
     else
-      dialog caution "Start {1} with XXMI mods? NotHoyo won't ask again." "$name" -- "Start without Mods" "Start with Mods" > /dev/null
+      dialog caution "Start {1} with {2} mods? NotHoyo won't ask again." "$name" "$imp" -- "Start without Mods" "Start with Mods" > /dev/null
       [ $? = 12 ] && answer=yes || answer=""
     fi
     if [ "$answer" != yes ]; then
@@ -997,15 +997,16 @@ xxmi_button() {
   xxmi_importer "$1" || return 2
   name=$(game "$1" && echo "$name")
   if [ -d "$xxmi_state/$imp.lock" ]; then
-    dialog note "NotHoyo is still downloading XXMI for {1}." "$name" > /dev/null
+    dialog note "NotHoyo is still downloading {2} for {1}." "$name" "$imp" > /dev/null
     return 0
   fi
   mkdir -p "$(dirname "$xxmi_log")"
   # The download runs in a subshell, so its lock is gone before the dialog shows.
   if (xxmi_update "$1") >> "$xxmi_log" 2>&1; then
-    dialog "done" "XXMI Mods is ready for {1}." "$name" > /dev/null
+    # Steam's page only rereads which files exist when it opens, so the row stays greyed out until then.
+    dialog "done" "{2} Mod Support is ready for {1}. Close the game's Properties window and open it again to turn it on." "$name" "$imp" > /dev/null
   else
-    dialog caution "Couldn't download XXMI for {1}. Check your connection, then try again." "$name" > /dev/null
+    dialog caution "Couldn't download {2} for {1}. Check your connection, then try again." "$name" "$imp" > /dev/null
     return 1
   fi
   return 0
@@ -2028,7 +2029,7 @@ about_xxmi() {
     about_line "$imp" "${v#* }"
     about_line "$(text "XXMI Libraries")" "${v%% *}"
   else
-    about_line XXMI ""
+    about_line "$imp" ""
   fi
 }
 
