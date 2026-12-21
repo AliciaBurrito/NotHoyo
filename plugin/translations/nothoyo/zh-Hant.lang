@@ -121,15 +121,21 @@ description = 透過增加遊戲連線伺服器逾時時間的記憶體數值，
 label       = 影片播放修正
 description = 修正播放時只顯示黑畫面的影片。
 
-[NOTPROTON_NOTHOYO_NO_UPDATES]
-label       = 隱藏更新通知
-description = 從此捷徑開始遊戲時，NotHoyo 不再詢問是否有新版本。如需更新，請重新執行安裝程式。
-
 [NOTPROTON_NOTHOYO_HOYOPLAY_TROUBLESHOOTING]
 label       = 疑難排解
 description = 如果 HoYoPlay 無法開啟或執行異常，請先試試「修復捷徑」。「重新安裝啟動器」會保留你的遊戲。
 button      = 修復捷徑
 button      = 重新安裝啟動器
+
+[NOTPROTON_NOTHOYO_TROUBLESHOOTING]
+label       = 疑難排解
+description = 如果遊戲無法啟動，請先試試「修復捷徑」。「重設遊戲容器」會清除遊戲設定，但會保留遊戲和你的登入狀態。
+button      = 修復捷徑
+button      = 重設遊戲容器
+
+[NOTPROTON_NOTHOYO_NO_UPDATES]
+label       = 隱藏更新通知
+description = 從此捷徑開始遊戲時，NotHoyo 不再詢問是否有新版本。如需更新，請重新執行安裝程式。
 
 [NOTPROTON_NOTHOYO_HOYOPLAY_SUPPORT]
 label       = 支援
@@ -137,12 +143,6 @@ description = 「儲存記錄檔」會把 NotHoyo 的所有記錄檔壓縮成 zi
 button      = 關於
 button      = 檢查更新
 button      = 儲存記錄檔
-
-[NOTPROTON_NOTHOYO_TROUBLESHOOTING]
-label       = 疑難排解
-description = 如果遊戲無法啟動，請先試試「修復捷徑」。「重設遊戲容器」會清除遊戲設定，但會保留遊戲和你的登入狀態。
-button      = 修復捷徑
-button      = 重設遊戲容器
 
 [NOTPROTON_NOTHOYO_SUPPORT]
 label       = 支援
