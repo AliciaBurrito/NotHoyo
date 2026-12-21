@@ -453,17 +453,21 @@ same "removes none" "|$everything" "$(trashed)|$(in_steam)"
 check "removing all, then keeping NotHoyo" answers --prefixes "$pick" 8 "Move all 2 prefixes" y "Uninstall NotHoyo too" ""
 same "removes every prefix and shortcut" "3000000001 3000000002|" "$(trashed)|$(in_steam)"
 check "but not NotHoyo" test -f "$plugins/nothoyo/nothoyo"
-check "removing all, then NotHoyo" answers --prefixes "$pick" 8 "Move all 2 prefixes" y "Uninstall NotHoyo too" y
+check "removing all, then NotHoyo" answers --prefixes "$pick" 8 "Move all 2 prefixes" y "Uninstall NotHoyo too" y \
+  "Remove NotHoyo's logs too" ""
 check "uninstalls it" test ! -e "$plugins/nothoyo" -a ! -e "$plugins/nothoyo.conf"
 check "without asking about prefixes again" sh -c '! grep -q "Choose prefixes to remove" "$1"' - "$work/out"
 check "removing them one by one" answers --prefixes "$pick" 2 "$sr" y "Star Rail's Steam shortcut too" n "$pick" 1 "$hoyo" y "Uninstall NotHoyo too" ""
 check "offers the same after the last" grep -q "NotHoyo has no prefixes left" "$work/out"
 
-check "uninstalling, with Return for the prefixes" answers --uninstall "Choose prefixes to remove too" "" "Remove them from Steam" n
+check "uninstalling, with Return for the prefixes" answers --uninstall "Choose prefixes to remove too" "" "Remove them from Steam" n \
+  "Remove NotHoyo's logs too" ""
+check "and the logs" test -f "$home/Library/Logs/NotHoyo/nothoyo-install.log"
 same "keeps them and the shortcuts" "|$everything" "$(trashed)|$(in_steam)"
 check "and says how much space they take" grep -q "Your games and their prefixes take up [0-9]" "$work/out"
 check "uninstalling, picking one to remove" answers --uninstall "Choose prefixes to remove too" y "$pick" 2 "$sr" y \
-  "Star Rail's Steam shortcut too" y "$pick" 0 "Remove them from Steam" y
+  "Star Rail's Steam shortcut too" y "$pick" 0 "Remove them from Steam" y "Remove NotHoyo's logs too" y
+check "along with the logs, when asked to" test ! -e "$home/Library/Logs/NotHoyo"
 same "removes that one and every shortcut" "3000000002|" "$(trashed)|$(in_steam)"
 check "keeping a copy of them as they were" sh -c '"$1" shortcuts "$2" | grep -q NOTPROTON_NOTHOYO_HOYOPLAY=1' \
   - "$root/build/nothoyo-steam" "$config/shortcuts.vdf.before-nothoyo-uninstall"
@@ -591,7 +595,16 @@ check "and says where" grep -q "Your mods are still in .*NotHoyo/XXMI" "$work/ou
 check "but keeps the shortcuts" cmp -s "$config/shortcuts.vdf" "$work/shortcuts-before.vdf"
 check "and says how much space the prefixes take" grep -q "Your games and their prefixes take up" "$work/out"
 check "without listing each one" sh -c '! grep -q "^  3000000001" "$1"' - "$work/out"
-fails_ok "--uninstall again" installer --uninstall
+check "and the logs" test -f "$home/Library/Logs/NotHoyo/nothoyo-install.log"
+check "--uninstall with only leftovers, like the mods" installer --uninstall
+check "says the plugin is already gone" grep -q "plugin is already gone" "$work/out"
+check "and still keeps the mods" test -f "$support/NotHoyo/XXMI/GIMI/Mods/mod.ini"
+echo data > "$support/NotHoyo/zzz-dx12"
+mkdir -p "$home/Library/Caches/NotHoyo"
+check "with mods and logs to remove" /usr/bin/env HOME="$home" PATH="$work/fakebin:$PATH" /usr/bin/expect "$work/answers.exp" \
+  "$release/nothoyo.sh|--uninstall" "the mods in it too" y "Remove NotHoyo's logs too" y > "$work/out"
+check "everything is gone" test ! -e "$support/NotHoyo" -a ! -e "$home/Library/Caches/NotHoyo" -a ! -e "$home/Library/Logs/NotHoyo"
+fails_ok "--uninstall with nothing left" installer --uninstall
 fails_ok "--logs with nothing installed" installer --logs
 fails_ok "--prefixes with nothing installed" installer --prefixes
 check "--help" installer --help

@@ -237,6 +237,12 @@ msgid "NotHoyo has no prefixes left. Uninstall NotHoyo too?"
 msgstr ""
 
 #: nothoyo.sh
+msgid ""
+"NotHoyo's plugin is already gone, so this only removes what it left behind.\n"
+"Your Steam shortcuts are kept."
+msgstr ""
+
+#: nothoyo.sh
 msgid "Uninstalling NotHoyo keeps your games and their prefixes."
 msgstr ""
 
@@ -272,6 +278,10 @@ msgstr ""
 
 #: nothoyo.sh
 msgid "Remove NotHoyo's XXMI folder and the mods in it too?"
+msgstr ""
+
+#: nothoyo.sh
+msgid "Remove NotHoyo's logs too? They're useful if you're reporting a bug."
 msgstr ""
 
 #: nothoyo.sh

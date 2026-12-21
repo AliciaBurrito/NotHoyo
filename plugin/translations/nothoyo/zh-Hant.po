@@ -914,6 +914,18 @@ msgid "Open the XXMI Mods folder"
 msgstr "打開 XXMI 模組資料夾"
 
 #: nothoyo.sh
+msgid "Remove NotHoyo's logs too? They're useful if you're reporting a bug."
+msgstr "也刪除 NotHoyo 的記錄檔嗎？提交錯誤報告時會用到它們。"
+
+#: nothoyo.sh
+msgid ""
+"NotHoyo's plugin is already gone, so this only removes what it left behind.\n"
+"Your Steam shortcuts are kept."
+msgstr ""
+"NotHoyo 外掛程式已不在，因此只會刪除它留下的檔案。\n"
+"你的 Steam 捷徑會保留。"
+
+#: nothoyo.sh
 msgid "Remove NotHoyo's XXMI folder and the mods in it too?"
 msgstr "也刪除 NotHoyo 的 XXMI 資料夾及其中的模組嗎？"
 

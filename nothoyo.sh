@@ -18,8 +18,9 @@ esac
 support="$HOME/Library/Application Support"
 plugins="$support/notproton/plugins"
 steam="$support/Steam"
+logs_dir="$HOME/Library/Logs/NotHoyo"
 # What the installer said and was told, for Save Logs.
-install_log="$HOME/Library/Logs/NotHoyo/nothoyo-install.log"
+install_log="$logs_dir/nothoyo-install.log"
 # A Steam account's 64-bit ID is this plus the number its userdata folder goes by.
 steam_id_base=76561197960265728
 name="HoYoPlay"
@@ -193,9 +194,9 @@ fi
 gapped=1
 
 tmp=$(mktemp -d)
-trap 'status=$?; rm -rf "$tmp"; echo "=== exit $status" 2> /dev/null >> "$install_log"' EXIT
+trap 'status=$?; rm -rf "$tmp"; echo "=== exit $status" 2> /dev/null >> "$install_log" || true' EXIT
 # Each run starts with its time and options. Only the last few hundred lines are kept.
-mkdir -p "${install_log%/*}" 2> /dev/null || true
+mkdir -p "$logs_dir" 2> /dev/null || true
 if [ "$(wc -l 2> /dev/null < "$install_log" || echo 0)" -gt 500 ]; then
   tail -n 300 "$install_log" > "$install_log.tmp" 2> /dev/null && mv -f "$install_log.tmp" "$install_log" || true
 fi
@@ -225,6 +226,16 @@ hoyoplays() {
 have_mods() {
   for d in "$support/NotHoyo/XXMI"/*/Mods; do
     [ -d "$d" ] && return 0
+  done
+  return 1
+}
+
+# Whether NotHoyo's files are still around. NotProton removes the plugin when it reinstalls itself, but not these.
+# The install log doesn't count, since every run of this script writes to it.
+have_leftovers() {
+  for f in "$support/NotHoyo" "$HOME/Library/Caches/NotHoyo" "$logs_dir"/nothoyo-sync.log \
+    "$logs_dir"/nothoyo-block.log "$logs_dir"/nothoyo-xxmi.log; do
+    [ -e "$f" ] && return 0
   done
   return 1
 }
@@ -539,7 +550,11 @@ if [ "$prefixes" = 1 ]; then
 fi
 
 if [ "$uninstall" = 1 ]; then
-  [ -d "$plugins/nothoyo" ] || [ -f "$plugins/nothoyo.conf" ] || die "NotHoyo isn't installed."
+  if [ ! -d "$plugins/nothoyo" ] && [ ! -f "$plugins/nothoyo.conf" ]; then
+    have_leftovers || die "NotHoyo isn't installed."
+    say "NotHoyo's plugin is already gone, so this only removes what it left behind.
+Your Steam shortcuts are kept."
+  fi
   if [ "$managed" = 0 ] && can_ask && [ -f "$plugins/nothoyo/nothoyo" ] && sh "$plugins/nothoyo/nothoyo" prefixes any; then
     say "Uninstalling NotHoyo keeps your games and their prefixes."
     ! ask_no "Choose prefixes to remove too?" || manage_prefixes
@@ -582,8 +597,10 @@ again to finish uninstalling."
   keep_mods=0
   if have_mods; then
     ask_no "Remove NotHoyo's XXMI folder and the mods in it too?" || keep_mods=1
-    gapped=0
   fi
+  # Logs are kept by default, since the player may be uninstalling because of a bug.
+  drop_logs=0
+  ! ask_no "Remove NotHoyo's logs too? They're useful if you're reporting a bug." || drop_logs=1
   # The prefixes are kept, so list them now, while NotHoyo can still tell which are its own.
   [ ! -f "$plugins/nothoyo/nothoyo" ] || sh "$plugins/nothoyo/nothoyo" prefixes > "$tmp/prefixes" 2> /dev/null || true
   # A copy of the translations, so the rest of the uninstall is still translated.
@@ -602,6 +619,7 @@ again to finish uninstalling."
   else
     rm -rf "$support/NotHoyo"
   fi
+  [ "$drop_logs" = 0 ] || rm -rf "$logs_dir"
   rmdir "$plugins/translations" 2> /dev/null || true
   say ""
   if [ "$kept$trashed" = 11 ]; then
@@ -640,6 +658,8 @@ the Prefixes page in NotProton. HoYoPlay's prefix holds the games it installed."
   [ "$was_running" = 0 ] || open -n -a Steam
   exit 0
 fi
+# The logs folder may have just been removed by an uninstall from the menu.
+mkdir -p "$logs_dir" 2> /dev/null || true
 [ -d "$support/notproton" ] || die "NotProton isn't installed yet.
 Install it first, then run this installer again."
 
