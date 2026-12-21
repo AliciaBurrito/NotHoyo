@@ -442,6 +442,8 @@ same "keeps them and the shortcuts" "|$everything" "$(trashed)|$(in_steam)"
 check "uninstalling, picking one to remove" answers --uninstall "Choose prefixes to remove too" y "$pick" 2 "$sr" y \
   "Star Rail's Steam shortcut too" y "$pick" 0 "Remove them from Steam" y
 same "removes that one and every shortcut" "3000000002|" "$(trashed)|$(in_steam)"
+check "keeping a copy of them as they were" sh -c '"$1" shortcuts "$2" | grep -q NOTPROTON_NOTHOYO_HOYOPLAY=1' \
+  - "$root/build/nothoyo-steam" "$config/shortcuts.vdf.before-nothoyo-uninstall"
 check "where 0 carries on uninstalling" grep -qx "  0  Continue uninstalling NotHoyo" "$work/out"
 check "and NotHoyo is gone" test ! -e "$plugins/nothoyo"
 check "while HoYoPlay stays" test -f "$hyp/launcher.exe"

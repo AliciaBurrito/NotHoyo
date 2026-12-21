@@ -47,8 +47,8 @@ msgid "Close it now?"
 msgstr "现在关闭吗？"
 
 #: nothoyo.sh
-msgid "Steam didn't close. Quit it yourself, then run this installer again."
-msgstr "Steam 没有关闭。请手动退出 Steam，然后再次运行此安装程序。"
+msgid "Steam didn't close. Quit HoYoPlay and Steam yourself, then run this installer again."
+msgstr "Steam 没有关闭。请手动退出 HoYoPlay 和 Steam，然后再次运行此安装程序。"
 
 #: nothoyo.sh
 msgid "NotHoyo is for macOS only."
@@ -1048,3 +1048,9 @@ msgstr "重置游戏容器"
 #: tools/nothoyo
 msgid "Show in Finder"
 msgstr "在访达中显示"
+
+msgid "A shortcut couldn't be removed from Steam, so it's kept."
+msgstr "有一个快捷方式无法从 Steam 中移除，因此已保留。"
+
+msgid "NotHoyo couldn't find {1}'s prefix, so nothing was changed."
+msgstr "NotHoyo 找不到 {1} 的游戏容器，因此未作任何更改。"

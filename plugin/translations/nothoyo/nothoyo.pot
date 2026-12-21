@@ -33,7 +33,7 @@ msgid "Close it now?"
 msgstr ""
 
 #: nothoyo.sh
-msgid "Steam didn't close. Quit it yourself, then run this installer again."
+msgid "Steam didn't close. Quit HoYoPlay and Steam yourself, then run this installer again."
 msgstr ""
 
 #: nothoyo.sh
@@ -263,6 +263,10 @@ msgid ""
 msgstr ""
 
 #: nothoyo.sh
+msgid "A shortcut couldn't be removed from Steam, so it's kept."
+msgstr ""
+
+#: nothoyo.sh
 msgid "Remove NotHoyo's XXMI folder and the mods in it too?"
 msgstr ""
 
@@ -422,6 +426,10 @@ msgstr ""
 msgid ""
 "NotProton's Steam Play tool couldn't be found.\n"
 "Open NotProton once, then run this installer again."
+msgstr ""
+
+#: nothoyo.sh tools/nothoyo
+msgid "Quit {1} first, then try again."
 msgstr ""
 
 #: nothoyo.sh
@@ -752,7 +760,7 @@ msgid "{1} couldn't be switched to D3DMetal, so it'll start in DX11."
 msgstr ""
 
 #: tools/nothoyo
-msgid "Quit {1} first, then try again."
+msgid "NotHoyo couldn't find {1}'s prefix, so nothing was changed."
 msgstr ""
 
 #: tools/nothoyo

@@ -165,11 +165,12 @@ close_steam() {
   say "$@"
   ask "Close it now?" || return 1
   was_running=1
-  osascript -e 'quit app "Steam"' > /dev/null 2>&1 || true
   i=0
   while pgrep -x steam_osx > /dev/null; do
+    # Steam turns a quit down while HoYoPlay is still running, so it's asked again until it goes.
+    [ $((i % 5)) != 0 ] || osascript -e 'quit app "Steam"' > /dev/null 2>&1 || true
     i=$((i + 1))
-    [ "$i" -le 60 ] || die "Steam didn't close. Quit it yourself, then run this installer again."
+    [ "$i" -le 60 ] || die "Steam didn't close. Quit HoYoPlay and Steam yourself, then run this installer again."
     sleep 1
   done
 }
@@ -542,10 +543,16 @@ If you keep it open, you'll need to run this installer again later to finish."; 
       stop "NotHoyo is still installed. When you're ready, quit Steam and run this installer
 again to finish uninstalling."
     else
+      backed=""
       while IFS='	' read -r vdf id _; do
+        # A copy of each file as it was, under its own name so an earlier copy isn't replaced.
+        [ "$backed" = "$vdf" ] || { cp "$vdf" "$vdf.before-nothoyo-uninstall"; backed=$vdf; }
         grid="$(dirname "$vdf")/grid"
-        "$helper" remove-shortcut "$vdf" "$id" \
-          && rm -f "$grid/${id}p.png" "$grid/${id}_hero.png" "$grid/${id}_logo.png" "$grid/${id}.png"
+        if "$helper" remove-shortcut "$vdf" "$id"; then
+          rm -f "$grid/${id}p.png" "$grid/${id}_hero.png" "$grid/${id}_logo.png" "$grid/${id}.png"
+        else
+          say "A shortcut couldn't be removed from Steam, so it's kept."
+        fi
       done < "$tmp/ours"
     fi
   fi
@@ -854,6 +861,10 @@ fi
 installed=0
 [ -d "$prefix/pfx" ] && find_launcher && installed=1
 if [ "$installed" = 0 ] || [ "$reinstall" = 1 ]; then
+  # Setup can't install over a HoYoPlay that's running.
+  if [ "$installed" = 1 ] && ps -axo command= | grep -F "waitforexitandrun $exe" | grep -vq grep; then
+    die "Quit {1} first, then try again." "$name"
+  fi
   if [ "$installed" = 0 ] && [ "$have_hoyoplay" = 1 ]; then
     [ "$repair" = 0 ] || die "{1} isn't installed any more, so its games can't be repaired.
 Run this installer again and choose Reinstall {1}." "$name"

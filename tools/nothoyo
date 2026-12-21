@@ -1462,14 +1462,17 @@ EOF
   have=$(printf '%s\n' "$list" | while IFS='	' read -r id exe opts; do [ -f "$exe" ] && real "$exe"; done)
   missing=""
   seen=""
-  for f in $(installed | tr ' ' '\001'); do
-    f=$(printf '%s' "$f" | tr '\001' ' ')
+  # A here-document, as a path with * or [ in it must be read as it is.
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
     r=$(real "$f")
     printf '%s\n' "$have$seen" | grep -Fxq "$r" && continue
     printf '%s\n' "$added" | grep -Fxq "$r" && continue
     seen="$seen$nl$r"
     missing="$missing$f$nl"
-  done
+  done <<EOF
+$(installed)
+EOF
 }
 
 # A game HoYoPlay moved to another folder or drive keeps its shortcut, and with it its prefix and
@@ -1557,11 +1560,14 @@ mark_installed() {
 find_hoyoplay_for() {
   r=$(real "$1") || return 1
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
-    for exe in $("$helper" shortcuts "$vdf" 2> /dev/null | cut -f2 | grep '/launcher\.exe$' | tr ' ' '\001'); do
-      exe=$(printf '%s' "$exe" | tr '\001' ' ')
+    # Read line by line, as a path with * or [ in it must be read as it is.
+    while IFS= read -r exe; do
+      [ -n "$exe" ] || continue
       find_hoyoplay "$(dirname "$exe")" || continue
       installed | while IFS= read -r f; do real "$f"; done | grep -Fxq "$r" && return 0
-    done
+    done <<EOF
+$("$helper" shortcuts "$vdf" 2> /dev/null | cut -f2 | grep '/launcher\.exe$')
+EOF
   done
   return 1
 }
@@ -1620,6 +1626,8 @@ retune() {
   opts=$("$helper" shortcuts "$config/shortcuts.vdf" | while IFS='	' read -r i _ o; do
     [ "$i" = "$1" ] && { printf '%s\n' "$o"; break; }
   done)
+  # Options that couldn't be read are left alone rather than written back empty.
+  case " $opts " in (*" %command% "*) ;; (*) return 1 ;; esac
   opts=$(printf '%s\n' "$opts" | sed -E 's/(^| )CX_X86_EMULATOR=[^ ]*//g; s/^ +//')
   [ "$biz" != nap ] \
     || opts=$(printf '%s\n' "$opts" | sed -E "s/(^| )CX_GRAPHICS_BACKEND=[^ ]*/\\1CX_GRAPHICS_BACKEND=$backend/")
@@ -2010,6 +2018,10 @@ hoyoplay_cmd() {
 reinstall_button() {
   game "$1"
   prefix=${NOTPROTON_COMPATDATA-}
+  if [ ! -d "$prefix/pfx" ]; then
+    dialog caution "NotHoyo couldn't find {1}'s prefix, so nothing was changed." "$name" > /dev/null
+    return 1
+  fi
   if ps -axo command= | grep -F "waitforexitandrun $1" | grep -vq grep; then
     dialog caution "Quit {1} first, then try again." "$name" > /dev/null
     return 1
