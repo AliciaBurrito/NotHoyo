@@ -4,7 +4,7 @@
 
 NotHoyo is a plugin for NotProton that lets you install and play HoYoverse games on your Mac through Steam via the official HoYoPlay launcher!
 
-Everything in HoYoPlay works the way it does on Windows, including Start Game and ZZZ's DX12 checkbox. Installing a game also adds it as a Steam shortcut, with its artwork and settings already set up.
+Use HoYoPlay the way you would on Windows: install, update, and start games right from it. Each game is also added to your Steam library, with artwork and settings preconfigured.
 
 <img src=".github/images/steam-library.en.webp" alt="HoYoPlay and each game as their own shortcuts in Steam" width="838">
 
@@ -15,6 +15,8 @@ Everything in HoYoPlay works the way it does on Windows, including Start Game an
 - Zenless Zone Zero
 - Honkai Impact 3rd
 - Petit Planet
+
+Each game, except Petit Planet, also has [XXMI](https://github.com/SpectrumQT/XXMI-Launcher) mod support.
 
 ## Installation
 
@@ -29,11 +31,15 @@ Or download it yourself:
 1. Download `NotHoyo.zip` from the [latest release](https://github.com/AliciaBurrito/NotHoyo/releases/latest)
 2. Unzip it and double-click `Install-NotHoyo.command`
 
+If you get an error that Install-NotHoyo couldn't open, navigate to System Settings > Privacy & Security, scroll to the bottom and click "Open Anyway". 
+
+If that still doesn't work, copy & paste this into your Terminal `xattr -cr` followed by a space, drag-and-drop Install-NotHoyo.command into your Terminal, and press Enter. Then try again.
+
 ## Requirements
 
-- An Apple Silicon Mac running macOS Sequoia or newer
+- An Apple Silicon Mac running macOS Sequoia (15) or newer
 - [NotProton](https://github.com/NotProtonNot/NotProton) 1.3.2 or newer
-- CrossOver 26.3 or newer, but latest ARM64 CrossOver Preview is recommended
+- [CrossOver](https://www.codeweavers.com/crossover) 26.3 or newer, but latest ARM64 [CrossOver Preview](https://www.codeweavers.com/preview) is recommended
   - FEX support requires macOS 26.5 and CrossOver Preview ARM64 20260731 or newer
   - CrossArch support requires macOS 27 and CrossOver Preview ARM64 20261211 or newer 
 
@@ -42,14 +48,16 @@ Or download it yourself:
 Run the installer again to bring up the option menu to:
 
 - Update NotHoyo
-- Repair NotHoyo's Steam shortcuts
+- Repair and manage NotHoyo's Steam shortcuts and prefixes
 - Uninstall NotHoyo, keeping your games and their data intact
 
 Game files are stored in the HoYoPlay prefix, whereas game data is stored in their own respective prefixes. To fully remove all traces, delete the respective prefixes from NotProton's app itself. 
 
 ## Reporting Bugs
 
-Open an [issue](https://github.com/AliciaBurrito/NotHoyo/issues) and attach your logs. To get them, run the installer again and choose "Copy NotHoyo's logs to your Desktop".
+Open an [issue](https://github.com/AliciaBurrito/NotHoyo/issues) here. Hand-written bug reports are preferred, but AI can be used to give additional information. Please include your logs with each bug report.
+
+Logs can be exported from both the installer and via Steam in a respective shortcut's NotHoyo section.
 
 ### Known Issues
 - Ray-tracing in ZZZ does not render properly.
@@ -82,6 +90,7 @@ make install
 - [NotProton](https://github.com/NotProtonNot/NotProton)
 - [YAAGL](https://github.com/yaagl/yet-another-anime-game-launcher)
 - [mkrsym1](https://github.com/mkrsym1)
+- [XXMI Launcher](https://github.com/SpectrumQT/XXMI-Launcher)
 - [SteamGridDB artists](CREDITS.md)
 
 ## Disclaimer

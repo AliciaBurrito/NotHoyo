@@ -1,6 +1,6 @@
 # SteamGridDB Artists
 
-The artwork pulled into NotHoyo's Steam shortcuts comes from these artists on [SteamGridDB](https://www.steamgriddb.com).
+The artwork pulled into NotHoyo's Steam shortcuts comes from the following artists on [SteamGridDB](https://www.steamgriddb.com).
 
 Zenless Zone Zero and the global Honkai Impact 3rd are on Steam, so we use their official Steam artwork instead.
 
