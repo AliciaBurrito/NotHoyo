@@ -24,7 +24,7 @@ cn_setup=$(cd "$(dirname "$cn_setup")" && pwd -P)/$(basename "$cn_setup")
 home="$work/home"
 support="$home/Library/Application Support"
 mkdir -p "$support/notproton" "$work/fakebin"
-echo 1.3.0 > "$support/notproton/dylib.version"
+echo 1.3.2 > "$support/notproton/dylib.version"
 touch "$work/hosts"
 export NOTHOYO_HOSTS_FILE="$work/hosts" NOTHOYO_HOSTS_AS=sh
 printf '#!/bin/sh\nexit 1\n' > "$work/fakebin/pgrep"

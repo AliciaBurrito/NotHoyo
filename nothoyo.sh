@@ -595,12 +595,17 @@ Install it first, then run this installer again."
 np_version=$(cat "$support/notproton/dylib.version" 2> /dev/null || true)
 np_major=$(echo "$np_version" | cut -d. -f1)
 np_minor=$(echo "$np_version" | cut -d. -f2)
+np_patch=$(echo "$np_version" | cut -d. -f3)
+# A version like 1.3 has no third number, and anything after the digits is dropped.
+np_patch=${np_patch%%[!0-9]*}
+np_patch=${np_patch:-0}
 case "$np_major$np_minor" in
   ''|*[!0-9]*) die "Couldn't tell which NotProton version is installed.
 Open NotProton once, then run this installer again." ;;
 esac
-[ "$np_major" -gt 1 ] || { [ "$np_major" -eq 1 ] && [ "$np_minor" -ge 3 ]; } \
-  || die "NotHoyo needs NotProton 1.3.0 or newer, and {1} is installed.
+[ "$np_major" -gt 1 ] || { [ "$np_major" -eq 1 ] && { [ "$np_minor" -gt 3 ] \
+  || { [ "$np_minor" -eq 3 ] && [ "$np_patch" -ge 2 ]; }; }; } \
+  || die "NotHoyo needs NotProton 1.3.2 or newer, and {1} is installed.
 Update NotProton, then run this installer again." "$np_version"
 
 # The release next to this script, or the latest one from GitHub.

@@ -33,10 +33,17 @@ installer() {
 
 echo 1.2.0 > "$support/notproton/dylib.version"
 fails_ok "an older NotProton is turned away" installer --plugin-only
-check "saying why" grep -q "needs NotProton 1.3.0 or newer" "$work/out"
+check "saying why" grep -q "needs NotProton 1.3.2 or newer" "$work/out"
 check "before anything is installed" test ! -e "$plugins/nothoyo"
+echo 1.3.1 > "$support/notproton/dylib.version"
+fails_ok "and so is one a patch release short" installer --plugin-only
+for v in 1.4 1.4.0 2.0.0; do
+  echo "$v" > "$support/notproton/dylib.version"
+  check "but $v is new enough" installer --plugin-only
+done
+rm -rf "${plugins:?}/nothoyo" "${plugins:?}/nothoyo.conf" "${plugins:?}/translations/nothoyo"
 
-echo 1.3.0 > "$support/notproton/dylib.version"
+echo 1.3.2 > "$support/notproton/dylib.version"
 check "install the plugin" installer --plugin-only
 check "saying which version" grep -qx "NotHoyo $(cat "$root/VERSION") has been installed." "$work/out"
 check "the conf is there" cmp -s "$plugins/nothoyo.conf" "$root/plugin/nothoyo.conf"
