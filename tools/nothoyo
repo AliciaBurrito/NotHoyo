@@ -816,8 +816,13 @@ xxmi_fetch() {
   echo "$version"
 }
 
+# CrossOver 26.3's Wine answers a load of a second d3d11.dll with the one the game already has,
+# so XXMI's is kept under a name of its own.
+xxmi_dlls="d3dcompiler_47.dll xxmi_d3d11.dll"
+
 xxmi_hashes() {
-  (cd "$imp_dir" 2> /dev/null && /usr/bin/shasum -a 256 d3d11.dll d3dcompiler_47.dll 2> /dev/null)
+  # shellcheck disable=SC2086
+  (cd "$imp_dir" 2> /dev/null && /usr/bin/shasum -a 256 $xxmi_dlls 2> /dev/null)
 }
 
 # Brings game $1's XXMI files up to date, keeping the player's d3dx.ini and Mods.
@@ -855,7 +860,9 @@ xxmi_update() {
     done
     # Renamed into place, so a running game keeps the copies it already has open.
     for f in d3dcompiler_47.dll d3d11.dll; do
-      cp "$stage/libs/$f" "$imp_dir/.$f.new" && mv -f "$imp_dir/.$f.new" "$imp_dir/$f" || return 1
+      to=$f
+      [ "$f" != d3d11.dll ] || to=xxmi_d3d11.dll
+      cp "$stage/libs/$f" "$imp_dir/.$to.new" && mv -f "$imp_dir/.$to.new" "$imp_dir/$to" || return 1
     done
   fi
   { echo "$libs $pack"; xxmi_hashes; } > "$xxmi_state/$imp"
@@ -877,14 +884,14 @@ xxmi_skipped() {
 }
 
 xxmi_hide() {
-  for f in d3dcompiler_47.dll d3d11.dll; do
+  for f in $xxmi_dlls; do
     [ ! -f "$imp_dir/$f" ] || mv -f "$imp_dir/$f" "$imp_dir/$f.nothoyo-off"
   done
   echo "nothoyo: $1, so this launch starts without mods"
 }
 
 xxmi_unhide() {
-  for f in d3dcompiler_47.dll d3d11.dll; do
+  for f in $xxmi_dlls; do
     [ -f "$imp_dir/$f.nothoyo-off" ] || continue
     if [ -e "$imp_dir/$f" ]; then
       rm -f "${imp_dir:?}/$f.nothoyo-off"

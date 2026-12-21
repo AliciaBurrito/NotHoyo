@@ -47,8 +47,8 @@ touch "$gi/GenshinImpact.exe" "$gi/YuanShen.exe"
 mkdir -p "$WINEPREFIX/drive_c/windows/system32"
 launch() { nothoyo prelaunch "$gi/${1:-GenshinImpact.exe}"; }
 done_playing() { nothoyo postexit 0 "$gi/${1:-GenshinImpact.exe}" > /dev/null; }
-loads() { test -f "$gimi/d3d11.dll" -a -f "$gimi/d3dcompiler_47.dll"; }
-hidden() { test ! -e "$gimi/d3d11.dll" -a -f "$gimi/d3d11.dll.nothoyo-off" -a -f "$gimi/d3dcompiler_47.dll.nothoyo-off"; }
+loads() { test -f "$gimi/xxmi_d3d11.dll" -a -f "$gimi/d3dcompiler_47.dll"; }
+hidden() { test ! -e "$gimi/xxmi_d3d11.dll" -a -f "$gimi/xxmi_d3d11.dll.nothoyo-off" -a -f "$gimi/d3dcompiler_47.dll.nothoyo-off"; }
 
 echo "== off"
 launch > /dev/null
@@ -59,8 +59,9 @@ export NOTPROTON_NOTHOYO_GENSHIN_XXMI=1 CX_GRAPHICS_BACKEND=dxmt
 out=$(launch)
 check "it says mods come next time" sh -c 'printf "%s\n" "$1" | grep -q "downloading GIMI for Genshin Impact"' - "$out"
 same "XXMI's DLLs go in the game's importer folder" "3DMigoto 1
-compiler 1" "$(cat "$gimi/d3d11.dll" "$gimi/d3dcompiler_47.dll")"
+compiler 1" "$(cat "$gimi/xxmi_d3d11.dll" "$gimi/d3dcompiler_47.dll")"
 check "along with the importer's own files" test -f "$gimi/Core/GIMI/main.ini" -a -f "$gimi/d3dx.ini"
+check "XXMI's d3d11.dll goes in under its own name" test -f "$gimi/xxmi_d3d11.dll" -a ! -e "$gimi/d3d11.dll"
 check "and an empty Mods folder, not the package's" test -d "$gimi/Mods" -a ! -e "$gimi/Mods/Shipped"
 check "but not the loader, which isn't needed" test ! -e "$gimi/3dmloader.dll"
 check "and the versions are noted" grep -qx "1.4.6 8.9.4" "$xxmi/.nothoyo/GIMI"
@@ -71,7 +72,7 @@ out=$(launch)
 check "until the player answers, the DLLs are hidden" hidden
 done_playing
 check "and back afterwards" loads
-check "with nothing left behind" test ! -e "$gimi/d3d11.dll.nothoyo-off"
+check "with nothing left behind" test ! -e "$gimi/xxmi_d3d11.dll.nothoyo-off"
 out=$(NOTHOYO_XXMI_ANSWER=no launch)
 check "Start without Mods hides them too" hidden
 done_playing
@@ -100,7 +101,7 @@ check "picking it hides the DLLs for this launch" hidden
 check "without asking or telling the player anything" sh -c 'printf "%s\n" "$1" | grep -q "picked Play without Mods" && ! printf "%s\n" "$1" | grep -q "dialog"' - "$out"
 done_playing
 check "and they're back once the game closes" loads
-check "mods stay on for the next launch" sh -c 'out=$(sh "$1" prelaunch "$2"); test -f "$3"' - "$work/bin/nothoyo" "$gi/GenshinImpact.exe" "$gimi/d3d11.dll"
+check "mods stay on for the next launch" sh -c 'out=$(sh "$1" prelaunch "$2"); test -f "$3"' - "$work/bin/nothoyo" "$gi/GenshinImpact.exe" "$gimi/xxmi_d3d11.dll"
 picked --nothoyo-something-else > /dev/null
 check "another argument doesn't count" loads
 nothoyo prelaunch "$gi/GenshinImpact.exe --nothoyo-no-mods" > /dev/null 2>&1
@@ -113,13 +114,13 @@ check "on D3DMetal they're hidden" hidden
 check "and the player is told why" sh -c 'printf "%s\n" "$1" | grep -q "GIMI Mod Support only works with DXMT"' - "$out"
 done_playing
 check "and back afterwards" loads
-echo "someone else's" > "$gimi/d3d11.dll"
+echo "someone else's" > "$gimi/xxmi_d3d11.dll"
 out=$(launch)
 check "a changed DLL is hidden" hidden
 check "and the player is told" sh -c 'printf "%s\n" "$1" | grep -q "GIMI.s files for Genshin Impact have changed"' - "$out"
 done_playing
 check "once the game closes, the signed copy replaces it" \
-  sh -c 'test "$(cat "$1/d3d11.dll")" = "3DMigoto 1" && test ! -e "$1/d3d11.dll.nothoyo-off"' - "$gimi"
+  sh -c 'test "$(cat "$1/xxmi_d3d11.dll")" = "3DMigoto 1" && test ! -e "$1/xxmi_d3d11.dll.nothoyo-off"' - "$gimi"
 rm "$gimi/d3dcompiler_47.dll"
 launch > /dev/null
 done_playing
@@ -138,7 +139,7 @@ publish SilentNightSound/GIMI-Package GIMI-PACKAGE 8.9.5 "$work/gimi"
 nothoyo xxmi update "$gi/GenshinImpact.exe" > /dev/null 2>&1
 check "a new release gets installed" grep -qx "1.4.7 8.9.5" "$xxmi/.nothoyo/GIMI"
 same "with its files" "3DMigoto 2
-core 2" "$(cat "$gimi/d3d11.dll" "$gimi/Core/GIMI/main.ini")"
+core 2" "$(cat "$gimi/xxmi_d3d11.dll" "$gimi/Core/GIMI/main.ini")"
 check "keeping the player's d3dx.ini" grep -q "the player's own" "$gimi/d3dx.ini"
 check "and their mods" test -f "$gimi/Mods/mine.ini"
 same "with nothing new, nothing is downloaded" "nothoyo: GIMI is up to date (1.4.7 8.9.5)" \
@@ -146,7 +147,7 @@ same "with nothing new, nothing is downloaded" "nothoyo: GIMI is up to date (1.4
 echo "3DMigoto 3" > "$work/libs/d3d11.dll"
 publish SpectrumQT/XXMI-Libs-Package XXMI-PACKAGE 1.4.8 "$work/libs" "$work/other.pem"
 fails_ok "a release signed by another key is refused" nothoyo xxmi update "$gi/GenshinImpact.exe" 2> /dev/null
-same "and the last good one stays" "3DMigoto 2" "$(cat "$gimi/d3d11.dll")"
+same "and the last good one stays" "3DMigoto 2" "$(cat "$gimi/xxmi_d3d11.dll")"
 check "with no download left behind" sh -c 'test -z "$(find "$1" -maxdepth 1 -name ".download.*")"' - "$xxmi"
 check "or a lock" test ! -e "$xxmi/.nothoyo/GIMI.lock"
 
@@ -173,7 +174,7 @@ printf '[Loader]\r\ntarget = ZenlessZoneZero.exe\r\n' > "$work/zzmi/d3dx.ini"
 publish leotorrez/ZZMI-Package ZZMI-PACKAGE 2.1.0 "$work/zzmi"
 touch "$work/BH3.exe"
 check "it never fails, even for a game with no release" nothoyo xxmi get "$work/BH3.exe" "$zzz/ZenlessZoneZero.exe" /x/PetitPlanet.exe
-check "a game whose row is still off gets its files" test -f "$xxmi/ZZMI/d3d11.dll"
+check "a game whose row is still off gets its files" test -f "$xxmi/ZZMI/xxmi_d3d11.dll"
 check "a game with no release has none" test ! -e "$xxmi/.nothoyo/HIMI"
 
 echo "== trying again"
@@ -207,16 +208,16 @@ publish SpectrumQT/SRMI-Package SRMI-PACKAGE 2.4.3 "$work/srmi"
 fails_ok "a zip named like the other importers isn't used" nothoyo xxmi update "$sr/StarRail.exe"
 publish SpectrumQT/SRMI-Package SRMI-TEST-PACKAGE 2.4.3 "$work/srmi"
 check "SRMI's own zip is" nothoyo xxmi update "$sr/StarRail.exe"
-check "with the shared DLLs" test -f "$srmi/d3d11.dll" -a -f "$srmi/d3dcompiler_47.dll"
+check "with the shared DLLs" test -f "$srmi/xxmi_d3d11.dll" -a -f "$srmi/d3dcompiler_47.dll"
 check "and SRMI's files" test -f "$srmi/Core/SRMI/main.ini" -a -d "$srmi/Mods"
 out=$(NOTPROTON_NOTHOYO_STARRAIL_XXMI=1 NOTHOYO_XXMI_ANSWER=yes nothoyo prelaunch "$sr/StarRail.exe")
 check "with the row on, Star Rail starts with mods" sh -c 'printf "%s" "$1" | grep -q "starting with SRMI" ' - "$out"
-check "and its DLLs stay where NotProton loads them" test -f "$srmi/d3d11.dll"
+check "and its DLLs stay where NotProton loads them" test -f "$srmi/xxmi_d3d11.dll"
 check "with the right exe in d3dx.ini" grep -q "^target = StarRail.exe" "$srmi/d3dx.ini"
 out=$(NOTPROTON_NOTHOYO_STARRAIL_XXMI=1 CX_GRAPHICS_BACKEND=d3dmetal nothoyo prelaunch "$sr/StarRail.exe")
-check "on D3DMetal it starts without them" test ! -e "$srmi/d3d11.dll" -a -f "$srmi/d3d11.dll.nothoyo-off"
+check "on D3DMetal it starts without them" test ! -e "$srmi/xxmi_d3d11.dll" -a -f "$srmi/xxmi_d3d11.dll.nothoyo-off"
 nothoyo postexit 0 "$sr/StarRail.exe" > /dev/null
-check "and they come back once it closes" test -f "$srmi/d3d11.dll" -a ! -e "$srmi/d3d11.dll.nothoyo-off"
-check "the other games' files are left alone" test -f "$xxmi/HIMI/d3d11.dll" -a -f "$gimi/d3d11.dll"
+check "and they come back once it closes" test -f "$srmi/xxmi_d3d11.dll" -a ! -e "$srmi/xxmi_d3d11.dll.nothoyo-off"
+check "the other games' files are left alone" test -f "$xxmi/HIMI/xxmi_d3d11.dll" -a -f "$gimi/xxmi_d3d11.dll"
 
 finish
