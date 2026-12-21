@@ -194,7 +194,10 @@ check "and the menu has no XXMI setup any more" sh -c '! grep -q "Set up XXMI" "
 cp "$work/shortcuts-before.vdf" "$config/shortcuts.vdf"
 # The menu offers to open XXMI's folder once a game has its files, but not for a failed download's
 # empty folder.
-mkdir -p "$support/NotHoyo/XXMI"
+mkdir -p "$support/NotHoyo/XXMI/.nothoyo"
+check "a failed download's empty folder" menu 8
+check "doesn't add the option" sh -c '! grep -q "Open the XXMI Mods folder" "$1"' - "$work/out"
+mkdir -p "$support/NotHoyo/XXMI/GIMI/Mods"
 check "the menu's Mods folder" menu "4 9"
 check "is offered once there is one" grep -qx "  4  Open the XXMI Mods folder" "$work/out"
 same "and comes back to the menu" 2 "$(grep -c "^  9  Quit" "$work/out")"

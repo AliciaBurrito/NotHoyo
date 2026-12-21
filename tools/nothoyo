@@ -771,7 +771,12 @@ libs_key=${NOTHOYO_XXMI_KEY:-MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEYac352uRGKZh6LOwK0f
 
 # Looks up which XXMI importer a game uses and where it's published.
 xxmi_importer() {
+  zip=""
   case "${1##*/}" in
+    StarRail.exe)
+      # SRMI's zip has its own name.
+      imp=SRMI repo=SpectrumQT/SRMI-Package xrow=NOTPROTON_NOTHOYO_STARRAIL_XXMI zip=SRMI-TEST-PACKAGE
+      key=MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEYac352uRGKZh6LOwK0fVDW/TpyECEfnRtUp+bP2PJPP63SWOkJ3a/d9pAnPfYezRVJ1hWjZtpRTT8HEAN/b4mWpJvqO43SAEV/1Q6vz9Rk/VvRV3jZ6B/tmqVnIeHKEb ;;
     GenshinImpact.exe|YuanShen.exe)
       imp=GIMI repo=SilentNightSound/GIMI-Package xrow=NOTPROTON_NOTHOYO_GENSHIN_XXMI
       key=MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAET5SWORxEdlJ3RXWIFiuwMX6oyZedz+DgaxtsbpWyxNQJDgIDj4uKLLJlvhRNpnkFEuQntgJKzJs0SpASBEguPOTE7VSnmp+x5uyDmsQsWzsRSAZip++a02jqR/K2j18H ;;
@@ -784,6 +789,7 @@ xxmi_importer() {
     *) return 1 ;;
   esac
   key=${NOTHOYO_XXMI_KEY:-$key}
+  zip=${zip:-$imp-PACKAGE}
   imp_dir="$xxmi_dir/$imp"
   xxmi_on=""
   eval "xxmi_on=\${$xrow-}"
@@ -856,7 +862,7 @@ xxmi_update() {
   # A changed or missing DLL means fetching the libraries again.
   [ -n "$had" ] && [ "$(xxmi_hashes)" = "$(sed -n '2,$p' "$xxmi_state/$imp")" ] || had=""
   libs=$(xxmi_fetch "$libs_repo" XXMI-PACKAGE "$libs_key" "$stage/libs" "${had%% *}") || return 1
-  pack=$(xxmi_fetch "$repo" "$imp-PACKAGE" "$key" "$stage/pack" "${had#* }") || return 1
+  pack=$(xxmi_fetch "$repo" "$zip" "$key" "$stage/pack" "${had#* }") || return 1
   [ -n "$libs$pack" ] || { echo "nothoyo: $imp is up to date ($had)"; return 0; }
   [ -n "$libs" ] || libs=${had%% *}
   [ -n "$pack" ] || pack=${had#* }

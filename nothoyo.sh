@@ -192,6 +192,14 @@ hoyoplays() {
   done | sort -u
 }
 
+# Succeeds once a game has XXMI's files. A download that failed can leave an empty XXMI folder.
+have_mods() {
+  for d in "$support/NotHoyo/XXMI"/*/Mods; do
+    [ -d "$d" ] && return 0
+  done
+  return 1
+}
+
 # NotHoyo's games that XXMI Mods works with, one exe per line.
 xxmi_games() {
   hp="$plugins/nothoyo/nothoyo-steam"
@@ -199,7 +207,7 @@ xxmi_games() {
   for vdf in "$steam"/userdata/*/config/shortcuts.vdf; do
     [ -f "$vdf" ] || continue
     "$hp" shortcuts "$vdf" 2> /dev/null | awk -F '\t' \
-      '$2 ~ /\/(GenshinImpact|YuanShen|ZenlessZoneZero|BH3)\.exe$/ && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_[A-Z0-9]+=1 / { print $2 }'
+      '$2 ~ /\/(StarRail|GenshinImpact|YuanShen|ZenlessZoneZero|BH3)\.exe$/ && (" " $3 " ") ~ / NOTPROTON_NOTHOYO_[A-Z0-9]+=1 / { print $2 }'
   done | sort -u
 }
 
@@ -229,7 +237,7 @@ menu() {
   case "$have" in *cn*) actions="$actions reinstall_cn" ;; esac
   case "$have" in *global*) ;; *) actions="$actions global" ;; esac
   case "$have" in *cn*) ;; *) actions="$actions cn" ;; esac
-  [ ! -d "$support/NotHoyo/XXMI" ] || actions="$actions mods"
+  ! have_mods || actions="$actions mods"
   [ -z "$have" ] || actions="$actions repair"
   actions="$actions prefixes logs uninstall quit"
   default=1
@@ -528,7 +536,7 @@ Unblocking them asks for your password."
   fi
   # Mods are the player's own, so they stay unless the player says otherwise.
   keep_mods=0
-  if [ -d "$support/NotHoyo/XXMI" ]; then
+  if have_mods; then
     ask_no "Remove NotHoyo's XXMI folder and the mods in it too?" || keep_mods=1
     gapped=0
   fi

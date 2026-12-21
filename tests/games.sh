@@ -99,13 +99,9 @@ for x in $exes; do
   else
     fails_ok "$x: it has no video playback fix" has_row "${row}_CUTSCENES"
   fi
-  # Star Rail's updates are nothoyo.exe's job. Every other game needs the hooks for them.
-  if [ "$x" = StarRail.exe ]; then
-    fails_ok "$x: no prelaunch" grep -q "^$row	prelaunch	" "$work/conf"
-  else
-    check "$x: prelaunch" grep -q "^$row	prelaunch	" "$work/conf"
-    check "$x: postexit" grep -q "^$row	postexit	" "$work/conf"
-  fi
+  # Every game needs the hooks, for updates and XXMI.
+  check "$x: prelaunch" grep -q "^$row	prelaunch	" "$work/conf"
+  check "$x: postexit" grep -q "^$row	postexit	" "$work/conf"
 done
 
 check "the picker offers HoYoPlay" has NOTPROTON_NOTHOYO_HOYOPLAY launch "HoYoPlay = NotHoyo/installed/hoyoplay ="

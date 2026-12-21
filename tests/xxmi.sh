@@ -174,4 +174,28 @@ check "then it downloads XXMI" try_again
 check "which hides its row" test -f "$xxmi/.nothoyo/HIMI"
 check "and leaves no lock behind" test ! -e "$xxmi/.nothoyo/HIMI.lock"
 
+echo "== Star Rail"
+sr="$work/Star Rail Games"
+srmi="$xxmi/SRMI"
+mkdir -p "$sr" "$work/srmi/Core/SRMI"
+touch "$sr/StarRail.exe"
+printf '[Loader]\r\ntarget = StarRail.exe\r\nloader = XXMI Launcher.exe\r\n' > "$work/srmi/d3dx.ini"
+echo "core 1" > "$work/srmi/Core/SRMI/main.ini"
+# SRMI's zip isn't named like the others, so a GIMI-style name must not be picked up.
+publish SpectrumQT/SRMI-Package SRMI-PACKAGE 2.4.3 "$work/srmi"
+fails_ok "a zip named like the other importers isn't used" nothoyo xxmi update "$sr/StarRail.exe"
+publish SpectrumQT/SRMI-Package SRMI-TEST-PACKAGE 2.4.3 "$work/srmi"
+check "SRMI's own zip is" nothoyo xxmi update "$sr/StarRail.exe"
+check "with the shared DLLs" test -f "$srmi/d3d11.dll" -a -f "$srmi/d3dcompiler_47.dll"
+check "and SRMI's files" test -f "$srmi/Core/SRMI/main.ini" -a -d "$srmi/Mods"
+out=$(NOTPROTON_NOTHOYO_STARRAIL_XXMI=1 NOTHOYO_XXMI_ANSWER=yes nothoyo prelaunch "$sr/StarRail.exe")
+check "with the row on, Star Rail starts with mods" sh -c 'printf "%s" "$1" | grep -q "starting with SRMI" ' - "$out"
+check "and its DLLs stay where NotProton loads them" test -f "$srmi/d3d11.dll"
+check "with the right exe in d3dx.ini" grep -q "^target = StarRail.exe" "$srmi/d3dx.ini"
+out=$(NOTPROTON_NOTHOYO_STARRAIL_XXMI=1 CX_GRAPHICS_BACKEND=d3dmetal nothoyo prelaunch "$sr/StarRail.exe")
+check "on D3DMetal it starts without them" test ! -e "$srmi/d3d11.dll" -a -f "$srmi/d3d11.dll.nothoyo-off"
+nothoyo postexit 0 "$sr/StarRail.exe" > /dev/null
+check "and they come back once it closes" test -f "$srmi/d3d11.dll" -a ! -e "$srmi/d3d11.dll.nothoyo-off"
+check "the other games' files are left alone" test -f "$xxmi/HIMI/d3d11.dll" -a -f "$gimi/d3d11.dll"
+
 finish
