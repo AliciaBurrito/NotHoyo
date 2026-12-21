@@ -72,12 +72,24 @@ mkdir -p "$plugins/translations/other" && echo other > "$plugins/translations/ot
 HOME="$home" NOTHOYO_PATCH_ZIP="file://$work/nowhere.zip" NOTHOYO_PATCH_SHA256="$sha" \
   sh "$release/nothoyo.sh" --plugin-only < /dev/null > "$work/out" 2>&1
 check "the same version again" grep -qx "NotHoyo $(cat "$root/VERSION") has been reinstalled." "$work/out"
+check "the installer keeps a log of what it said" \
+  grep -qx "NotHoyo $(cat "$root/VERSION") has been reinstalled." "$home/Library/Logs/NotHoyo/nothoyo-install.log"
+check "and how it ended" grep -qx "=== exit 0" "$home/Library/Logs/NotHoyo/nothoyo-install.log"
 check "keeps the patch without downloading it" cmp -s "$plugins/nothoyo/patch/jadeite.exe" "$work/patch/jadeite.exe"
 check "and notes its version" test -s "$plugins/nothoyo/patch/version"
 check "and replaces the old files" test ! -e "$plugins/nothoyo/stale-file"
 
 # A patch file that's gone or damaged is downloaded again, rather than copied as it is.
 rm "$plugins/nothoyo/patch/game_payload.dll"
+# Only a local file can stand in for the patch. This curl notes the web address it's asked for and fails.
+mkdir -p "$work/netbin"
+printf '#!/bin/sh\nfor a; do case "$a" in (http*) echo "$a" >> "%s" ;; esac; done\nexit 22\n' "$work/asked" \
+  > "$work/netbin/curl"
+chmod +x "$work/netbin/curl"
+HOME="$home" PATH="$work/netbin:$work/fakebin:$PATH" NOTHOYO_PATCH_ZIP=https://example.invalid/patch.zip \
+  NOTHOYO_PATCH_SHA256="$sha" sh "$release/nothoyo.sh" --plugin-only < /dev/null > "$work/out" 2>&1
+same "a web address can't stand in for the patch" \
+  "$(sed -n 's/^patch_zip=//p' "$root/nothoyo.sh")" "$(cat "$work/asked" 2> /dev/null)"
 installer --plugin-only
 check "a missing patch file comes back" cmp -s "$plugins/nothoyo/patch/game_payload.dll" "$work/patch/game_payload.dll"
 echo damaged > "$plugins/nothoyo/patch/jadeite.exe"

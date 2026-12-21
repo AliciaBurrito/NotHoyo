@@ -7,12 +7,19 @@ set -eu
 release_zip="https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/NotHoyo.zip"
 # The patch, pinned to one release and checked before it's used. About shows the version.
 patch_version=1.1
-patch_zip="${NOTHOYO_PATCH_ZIP:-https://github.com/AliciaBurrito/patch/releases/download/1.1/patch.zip}"
-patch_sha256="${NOTHOYO_PATCH_SHA256:-3e034960275104913a347f91bf539d1f94b3aeb9f636e2fe724b50335580c7cb}"
+patch_zip=https://github.com/AliciaBurrito/patch/releases/download/1.1/patch.zip
+patch_sha256=3e034960275104913a347f91bf539d1f94b3aeb9f636e2fe724b50335580c7cb
+# The tests use a local patch with its own hash. Other addresses are ignored, as updates run this
+# with the game's environment.
+case "${NOTHOYO_PATCH_ZIP-}" in
+  file://*) patch_zip=$NOTHOYO_PATCH_ZIP patch_sha256=${NOTHOYO_PATCH_SHA256:-$patch_sha256} ;;
+esac
 
 support="$HOME/Library/Application Support"
 plugins="$support/notproton/plugins"
 steam="$support/Steam"
+# What the installer said and was told, for Save Logs.
+install_log="$HOME/Library/Logs/NotHoyo/nothoyo-install.log"
 # A Steam account's 64-bit ID is this plus the number its userdata folder goes by.
 steam_id_base=76561197960265728
 name="HoYoPlay"
@@ -60,10 +67,19 @@ say() {
     [ "$gapped" = 1 ] || { echo; gapped=1; }
     return 0
   fi
-  words "$@"
+  said=$(words "$@")
+  printf '%s\n' "$said"
+  printf '%s\n' "$said" 2> /dev/null >> "$install_log" || true
   gapped=0
 }
-die() { say ""; words "$@" >&2; gapped=0; exit 1; }
+die() {
+  say ""
+  said=$(words "$@")
+  printf '%s\n' "$said" >&2
+  printf '%s\n' "$said" 2> /dev/null >> "$install_log" || true
+  gapped=0
+  exit 1
+}
 # Stops because the player chose to, which isn't an error.
 stop() { say "$@"; exit 1; }
 
@@ -81,6 +97,7 @@ ask() {
   drop_early_keys
   printf '%s [Y/n] ' "$(words "$@")" > /dev/tty
   read -r answer < /dev/tty || answer=""
+  printf '%s [Y/n] %s\n' "$(words "$@")" "$answer" 2> /dev/null >> "$install_log" || true
   echo > /dev/tty
   gapped=1
   case "$answer" in [nN]*) return 1 ;; esac
@@ -94,6 +111,7 @@ ask_no() {
   drop_early_keys
   printf '%s [y/N] ' "$(words "$@")" > /dev/tty
   read -r answer < /dev/tty || answer=""
+  printf '%s [y/N] %s\n' "$(words "$@")" "$answer" 2> /dev/null >> "$install_log" || true
   echo > /dev/tty
   gapped=1
   case "$answer" in [yY]*) return 0 ;; *) return 1 ;; esac
@@ -170,7 +188,13 @@ fi
 gapped=1
 
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap 'status=$?; rm -rf "$tmp"; echo "=== exit $status" 2> /dev/null >> "$install_log"' EXIT
+# Each run starts with its time and options. Only the last few hundred lines are kept.
+mkdir -p "${install_log%/*}" 2> /dev/null || true
+if [ "$(wc -l 2> /dev/null < "$install_log" || echo 0)" -gt 500 ]; then
+  tail -n 300 "$install_log" > "$install_log.tmp" 2> /dev/null && mv -f "$install_log.tmp" "$install_log" || true
+fi
+echo "=== $(date '+%F %T') nothoyo.sh $* ===" 2> /dev/null >> "$install_log" || true
 
 [ "$(uname)" = Darwin ] || die "NotHoyo is for macOS only."
 
@@ -616,7 +640,11 @@ if [ -f "$here/plugins/nothoyo.conf" ]; then
   xattr -dr com.apple.quarantine "$files" 2>/dev/null || true
 else
   say "Downloading NotHoyo..."
-  curl -fsSL "${NOTHOYO_ZIP:-$release_zip}" -o "$tmp/NotHoyo.zip" || die "Couldn't download NotHoyo.
+  # Updates name their release here. Anything but a NotHoyo release or a test's local file is ignored.
+  case "${NOTHOYO_ZIP-}" in
+    file://* | https://github.com/AliciaBurrito/NotHoyo/releases/download/*) release_zip=$NOTHOYO_ZIP ;;
+  esac
+  curl -fsSL "$release_zip" -o "$tmp/NotHoyo.zip" || die "Couldn't download NotHoyo.
 Check your internet connection, then run this installer again."
   ditto -x -k "$tmp/NotHoyo.zip" "$tmp/release"
   files="$tmp/release/NotHoyo"

@@ -406,18 +406,32 @@ printf 'hello\n%s/Library 12345678 76561197972611406 Z:\\Users\\%s\\x\n' "$HOME"
   > "$pfx/drive_c/users/me/AppData/Local/NotHoyo/nothoyo.log"
 echo synced > "$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
 echo dispatch > "$HOME/Library/Logs/NotHoyo/nothoyo-block.log"
+echo installed > "$HOME/Library/Logs/NotHoyo/nothoyo-install.log"
+mkdir -p "$steam/config"
+printf '"users"\n{\n\t"76561197972611406"\n\t{\n\t\t"AccountName"\t\t"secretlogin"\n\t\t"PersonaName"\t\t"Shown Name"\n\t}\n}\n' \
+  > "$steam/config/loginusers.vdf"
+printf 'SteamUser=secretlogin\nSteamAppUser=secretlogin\nfriend Shown Name, by SECRETLOGIN\n' \
+  > "$(dirname "$pfx")/notproton-run.log"
 PATH="$work/fakebin:$PATH" sh "$work/bin/nothoyo" logs > /dev/null
 zip=$(ls "$HOME/Desktop/"*.zip 2> /dev/null | head -n 1)
 check "logs makes a zip on the Desktop" test -f "$zip"
-same "with each prefix's log, and the sync, block and XXMI logs" "NotHoyo logs/3000000001 launcher nothoyo.log
+same "with each prefix's log, and the install, sync, block and XXMI logs" "NotHoyo logs/3000000001 launcher nothoyo.log
+NotHoyo logs/3000000001 launcher notproton-run.log
 NotHoyo logs/nothoyo-block.log
+NotHoyo logs/nothoyo-install.log
 NotHoyo logs/nothoyo-sync.log
 NotHoyo logs/nothoyo-xxmi.log" "$(unzip -Z1 "$zip" 2> /dev/null | grep '\.log$' | sort)"
 check "and the About list" sh -c 'unzip -Z1 "$1" | grep -qx "NotHoyo logs/about.txt"' - "$zip"
+check "with each shortcut's launch options" sh -c 'unzip -p "$1" "NotHoyo logs/about.txt" | grep -q "^  Launch options | "' - "$zip"
+check "and which Mac it ran on" sh -c 'unzip -p "$1" "NotHoyo logs/system.txt" | grep -q "^Chip: ."' - "$zip"
 # shellcheck disable=SC2088
 same "with the Mac account's name and Steam's numbers left out" \
   "~/Library steam-user steam-user Z:\\Users\\you\\x" \
   "$(unzip -p "$zip" "NotHoyo logs/3000000001 launcher nothoyo.log" | sed -n 2p)"
+same "and the Steam sign-in and display names too" "SteamUser=steam-user
+SteamAppUser=steam-user
+friend steam-user, by steam-user" "$(unzip -p "$zip" "NotHoyo logs/3000000001 launcher notproton-run.log")"
+rm -f "$steam/config/loginusers.vdf"
 
 # Games and HoYoPlay take CrossArch, then Rosetta 2, then FEX, newest build first.
 registry sr zzz pp2 hi3g hi3s

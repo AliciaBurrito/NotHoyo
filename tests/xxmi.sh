@@ -148,6 +148,13 @@ echo "3DMigoto 3" > "$work/libs/d3d11.dll"
 publish SpectrumQT/XXMI-Libs-Package XXMI-PACKAGE 1.4.8 "$work/libs" "$work/other.pem"
 fails_ok "a release signed by another key is refused" nothoyo xxmi update "$gi/GenshinImpact.exe" 2> /dev/null
 same "and the last good one stays" "3DMigoto 2" "$(cat "$gimi/xxmi_d3d11.dll")"
+# Only a local file can stand in for GitHub. This curl notes the web address it's asked for and fails.
+mkdir -p "$work/netbin"
+printf '#!/bin/sh\nfor a; do case "$a" in (http*) echo "$a" >> "%s" ;; esac; done\nexit 22\n' "$work/asked" \
+  > "$work/netbin/curl"
+chmod +x "$work/netbin/curl"
+(PATH="$work/netbin:$PATH" NOTHOYO_XXMI_API=https://example.invalid nothoyo xxmi update "$gi/GenshinImpact.exe" > /dev/null 2>&1)
+check "a web address can't stand in for GitHub" sh -c 'grep -q "^https://api.github.com/" "$1" && ! grep -q example.invalid "$1"' - "$work/asked"
 check "with no download left behind" sh -c 'test -z "$(find "$1" -maxdepth 1 -name ".download.*")"' - "$xxmi"
 check "or a lock" test ! -e "$xxmi/.nothoyo/GIMI.lock"
 

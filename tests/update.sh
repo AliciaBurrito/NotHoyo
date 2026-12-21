@@ -93,6 +93,14 @@ check "with nothing newer, it just says so" \
 check "and installs nothing" test ! -f "$work/installed"
 (NOTHOYO_RELEASES_API="file://$work/rel/missing.json" nothoyo update now)
 check "a check that can't reach GitHub fails" test $? -ne 0
+# Only a local file can stand in for GitHub. This curl notes the web address it's asked for and fails.
+mkdir -p "$work/netbin"
+printf '#!/bin/sh\nfor a; do case "$a" in (http*) echo "$a" >> "%s" ;; esac; done\nexit 22\n' "$work/asked" \
+  > "$work/netbin/curl"
+chmod +x "$work/netbin/curl"
+(PATH="$work/netbin:$PATH" NOTHOYO_RELEASES_API=https://example.invalid/latest.json nothoyo update now)
+same "a web address can't stand in for GitHub" \
+  https://api.github.com/repos/AliciaBurrito/NotHoyo/releases/latest "$(cat "$work/asked" 2> /dev/null)"
 fails_ok "a button NotHoyo doesn't have" sh -c 'NOTPROTON_TARGET=/x/StarRail.exe sh "$1" button 1 NOTPROTON_NOTHOYO_SUPPORT 7' - "$work/bin/nothoyo"
 fails_ok "or a button without a program" nothoyo button 1 NOTPROTON_NOTHOYO_SUPPORT 1
 

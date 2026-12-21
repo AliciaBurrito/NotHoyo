@@ -20,6 +20,10 @@ steam_running() {
   pgrep -x steam_osx > /dev/null
 }
 
+# The tests point NotHoyo's downloads at local files. Any other address is ignored, so a launch option
+# someone was talked into pasting can't swap them.
+test_url() { case "${1-}" in (file://*) printf '%s\n' "$1" ;; (*) printf '%s\n' "$2" ;; esac; }
+
 # Runs this script again on its own, so it outlives the game session, without Wine's open files or
 # Steam's environment (a Steam started with it thinks it's set up and quits). Output goes to $1.
 detach() {
@@ -312,7 +316,7 @@ dx12_cmd() {
 
 
 # --- logs ---------------------------------------------------------------------------------
-# Gathers what a bug report needs into one zip on the Desktop: the sync, block and XXMI logs, and
+# Gathers what a bug report needs into one zip on the Desktop: the install, sync, block and XXMI logs, and
 # NotHoyo's and NotProton's logs from each shortcut's prefix. With a prefix id, only that shortcut's.
 # Nothing is sent anywhere.
 
@@ -321,8 +325,18 @@ logs_cmd() {
   tmp=$(mktemp -d)
   out="$tmp/NotHoyo logs"
   mkdir -p "$out"
-  cat "$here/VERSION" > "$out/version.txt" 2> /dev/null
-  sw_vers >> "$out/version.txt" 2> /dev/null
+  # The Mac it ran on, as some bugs only show on some Macs.
+  {
+    echo "NotHoyo $(cat "$here/VERSION" 2> /dev/null)"
+    echo "NotProton $(cat "$HOME/Library/Application Support/notproton/dylib.version" 2> /dev/null)"
+    sw_vers 2> /dev/null
+    echo "Model: $(sysctl -n hw.model 2> /dev/null)"
+    echo "Chip: $(sysctl -n machdep.cpu.brand_string 2> /dev/null)"
+    echo "Memory: $(( $(sysctl -n hw.memsize 2> /dev/null || echo 0) / 1073741824 )) GB"
+    echo "Languages: $(defaults read -g AppleLanguages 2> /dev/null | tr -d ' \n"()')"
+    if rosetta_ok; then echo "Rosetta 2: installed"; else echo "Rosetta 2: not installed"; fi
+  } > "$out/system.txt"
+  cp "$install_log" "$out/" 2> /dev/null
   cp "$sync_log" "$out/" 2> /dev/null
   cp "$block_log" "$out/" 2> /dev/null
   cp "$xxmi_log" "$out/" 2> /dev/null
@@ -338,8 +352,9 @@ logs_cmd() {
       [ -f "$log" ] && cp "$log" "$out/$label $(basename "$log")"
     done
     # The About list, so every report says which versions it's about.
-    { echo "$label"; about_list "$exe" < /dev/null | awk -F '\t' '$0 != "-" { print "  " (NF == 2 ? $1 " | " $2 : $0) }'; echo; } \
-      >> "$out/about.txt" 2> /dev/null
+    # And its launch options, which say what's turned on and which graphics it uses.
+    { echo "$label"; about_list "$exe" < /dev/null | awk -F '\t' '$0 != "-" { print "  " (NF == 2 ? $1 " | " $2 : $0) }'
+      [ -z "$opts" ] || echo "  Launch options | $opts"; echo; } >> "$out/about.txt" 2> /dev/null
     # XXMI's versions and hashes, and 3DMigoto's own log if it was turned on. Never the mods.
     if xxmi_importer "$exe"; then
       cp "$xxmi_state/$imp" "$out/XXMI $imp.txt" 2> /dev/null
@@ -355,11 +370,17 @@ logs_cmd() {
     case "$d" in (*[!0-9]* | "" | ? | ?? | ??? | ????) continue ;; esac
     ids="$ids $d $((d + steam_id_base))"
   done
+  # Steam's sign-in and display names too, which NotProton's run log has in SteamUser and SteamAppUser.
+  names=$(sed -En 's/^[[:space:]]*"(AccountName|PersonaName)"[[:space:]]*"(.*)"[[:space:]]*$/\2/p' \
+    "$steam/config/loginusers.vdf" 2> /dev/null)
   for f in "$out"/*; do
-    [ -f "$f" ] && ME=$(basename "$HOME") IDS="$ids" /usr/bin/perl -pi -e '
+    [ -f "$f" ] && ME=$(basename "$HOME") IDS="$ids" NAMES="$names" /usr/bin/perl -pi -e '
       s{\Q$ENV{HOME}\E(?=/|$)}{~}g;
       s{([/\\]Users[/\\])\Q$ENV{ME}\E(?=[/\\]|$)}{${1}you}gi;
-      for my $i (split " ", $ENV{IDS}) { s{(?<![0-9])\Q$i\E(?![0-9])}{steam-user}g }' "$f"
+      s{^(Steam(?:App)?User=).*}{${1}steam-user};
+      for my $i (split " ", $ENV{IDS}) { s{(?<![0-9])\Q$i\E(?![0-9])}{steam-user}g }
+      # A very short name would match ordinary words.
+      for my $n (grep { length >= 3 } split /\n/, $ENV{NAMES}) { s{(?<![\w])\Q$n\E(?![\w])}{steam-user}gi }' "$f"
   done
   zip="$HOME/Desktop/NotHoyo logs $(date '+%Y-%m-%d %H.%M').zip"
   # A colon shows as a slash in Finder, so Honkai: Star Rail loses its colon here.
@@ -607,8 +628,8 @@ open_game() {
 # Looks for a newer NotHoyo quietly as a game starts, at most once a day, and only asks once it has
 # closed. Updating runs that release's installer with --plugin-only.
 
-releases=${NOTHOYO_RELEASES:-https://github.com/AliciaBurrito/NotHoyo/releases}
-api=${NOTHOYO_RELEASES_API:-https://api.github.com/repos/AliciaBurrito/NotHoyo/releases/latest}
+releases=$(test_url "${NOTHOYO_RELEASES-}" https://github.com/AliciaBurrito/NotHoyo/releases)
+api=$(test_url "${NOTHOYO_RELEASES_API-}" https://api.github.com/repos/AliciaBurrito/NotHoyo/releases/latest)
 state=${NOTHOYO_UPDATE_STATE:-$HOME/Library/Caches/NotHoyo}
 
 newer() {
@@ -738,11 +759,13 @@ update_cmd() {
 
 xxmi_dir="$data_dir/XXMI"
 xxmi_state="$xxmi_dir/.nothoyo"
-xxmi_api=${NOTHOYO_XXMI_API:-https://api.github.com}
+xxmi_api=$(test_url "${NOTHOYO_XXMI_API-}" https://api.github.com)
 xxmi_log="$HOME/Library/Logs/NotHoyo/nothoyo-xxmi.log"
 # XXMI's launcher trusts these public keys too. The tests use a key of their own.
 libs_repo=SpectrumQT/XXMI-Libs-Package
-libs_key=${NOTHOYO_XXMI_KEY:-MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEYac352uRGKZh6LOwK0fVDW/TpyECEfnRtUp+bP2PJPP63SWOkJ3a/d9pAnPfYezRVJ1hWjZtpRTT8HEAN/b4mWpJvqO43SAEV/1Q6vz9Rk/VvRV3jZ6B/tmqVnIeHKEb}
+libs_key=MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEYac352uRGKZh6LOwK0fVDW/TpyECEfnRtUp+bP2PJPP63SWOkJ3a/d9pAnPfYezRVJ1hWjZtpRTT8HEAN/b4mWpJvqO43SAEV/1Q6vz9Rk/VvRV3jZ6B/tmqVnIeHKEb
+# A test key only counts with a test's local XXMI.
+case "$xxmi_api" in (file://*) libs_key=${NOTHOYO_XXMI_KEY:-$libs_key} ;; esac
 
 # Looks up which XXMI importer a game uses and where it's published.
 xxmi_importer() {
@@ -763,7 +786,7 @@ xxmi_importer() {
       key=MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEeigvK7REsX3f/vb+RRuFkZt/6VRbykI2oQcEU3IiI3N9s6jWqKkxAE2cTC9wKXDlkeSzlHjPxgzrTrKdqwkFzROMjw5T2LixFB5BYaT633aU/cCiHDbArIJ46+GrqemG ;;
     *) return 1 ;;
   esac
-  key=${NOTHOYO_XXMI_KEY:-$key}
+  case "$xxmi_api" in (file://*) key=${NOTHOYO_XXMI_KEY:-$key} ;; esac
   zip=${zip:-$imp-PACKAGE}
   imp_dir="$xxmi_dir/$imp"
   xxmi_on=""
@@ -1044,6 +1067,8 @@ steam_cdn="https://shared.steamstatic.com/store_item_assets/steam/apps"
 exes="StarRail.exe GenshinImpact.exe YuanShen.exe ZenlessZoneZero.exe BH3.exe PetitPlanet.exe"
 lock="${TMPDIR:-/tmp}/nothoyo-sync.pid"
 sync_log="$HOME/Library/Logs/NotHoyo/nothoyo-sync.log"
+# Written by nothoyo.sh, and only read here.
+install_log="$HOME/Library/Logs/NotHoyo/nothoyo-install.log"
 # Written by nothoyo_block.dylib in Star Rail's launches.
 block_log="$HOME/Library/Logs/NotHoyo/nothoyo-block.log"
 
@@ -1693,7 +1718,7 @@ apply_when_closed() {
 # The sync's detached runs log what they did, keeping only the recent ones.
 sync_detach() {
   mkdir -p "$(dirname "$sync_log")"
-  if [ "$(wc -l < "$sync_log" 2> /dev/null || echo 0)" -gt 500 ]; then
+  if [ "$(wc -l 2> /dev/null < "$sync_log" || echo 0)" -gt 500 ]; then
     tail -n 300 "$sync_log" > "$sync_log.tmp" && mv "$sync_log.tmp" "$sync_log"
   fi
   detach "$sync_log" sync "$@"
@@ -1820,8 +1845,7 @@ sync_cmd() {
 
 
 # --- prelaunch and postexit ---------------------------------------------------------------
-# NotProton runs these around HoYoPlay and every game but Star Rail. WINEPREFIX, WINELOADER and
-# WINESERVER are set.
+# NotProton runs these around HoYoPlay and every game. WINEPREFIX, WINELOADER and WINESERVER are set.
 
 # The game's folders, whether it needs its driver in system32, and the files hidden while it
 # runs, under its *_Data folder.
@@ -1905,10 +1929,10 @@ postexit() {
 # --- hoyoplay -----------------------------------------------------------------------------
 # Installs HoYoPlay into a prefix, for the installer and the Reinstall HoYoPlay button.
 
-hoyoplay_setup_url="${NOTHOYO_HOYOPLAY_SETUP:-https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default}"
+hoyoplay_setup_url=$(test_url "${NOTHOYO_HOYOPLAY_SETUP-}" https://sg-public-api.hoyoverse.com/event/download_porter/trace/hyp_global/hyphoyoverse/default)
 # China's has no always-latest link that works outside China. When HoYoPlay moves past 1.20, the
 # download button on launcher.mihoyo.com has the new one.
-hoyoplay_setup_cn_url="${NOTHOYO_HOYOPLAY_SETUP_CN:-https://hyp-webstatic.mihoyo.com/hyp-client/miHoYoLauncher_1.20.exe}"
+hoyoplay_setup_cn_url=$(test_url "${NOTHOYO_HOYOPLAY_SETUP_CN-}" https://hyp-webstatic.mihoyo.com/hyp-client/miHoYoLauncher_1.20.exe)
 
 hoyoplay_cmd() {
   case "${1-}" in
