@@ -135,7 +135,7 @@ button      = 重設遊戲容器
 
 [NOTPROTON_NOTHOYO_NO_UPDATES]
 label       = 隱藏更新通知
-description = 從此捷徑開始遊戲時，NotHoyo 不再詢問是否有新版本。如需更新，請重新執行安裝程式。
+description = 從此捷徑開始遊戲時，NotHoyo 不再詢問是否有新版本。
 
 [NOTPROTON_NOTHOYO_HOYOPLAY_SUPPORT]
 label       = 支援

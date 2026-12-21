@@ -154,6 +154,39 @@ RUNNER ?=
 release-check:
 	sh tests/release.sh $(TAG)
 
+# The key that signs releases. Keep it out of the repo, with a backup somewhere safe, since updates
+# can't be signed without it. Its password is asked for when it's made and at each make sign.
+SIGNING_KEY ?= $(HOME)/.config/nothoyo/release-key.pem
+
+# Makes the key once, then prints its public half for release_keys in tools/nothoyo.
+release-key:
+	@test ! -e "$(SIGNING_KEY)" || { echo "$(SIGNING_KEY) already exists, so nothing was made."; exit 1; }
+	@mkdir -p "$(dir $(SIGNING_KEY))" && chmod 700 "$(dir $(SIGNING_KEY))"
+	@umask 077 && /usr/bin/openssl ecparam -name secp384r1 -genkey -noout \
+	  | /usr/bin/openssl ec -aes256 -out "$(SIGNING_KEY)" 2> /dev/null
+	@echo "Made $(SIGNING_KEY). Enter its password once more for the public half."
+	@$(MAKE) -s release-pubkey
+
+# Prints the key's public half, the line that goes in release_keys.
+release-pubkey:
+	@/usr/bin/openssl ec -in "$(SIGNING_KEY)" -pubout -outform DER -out "$(BUILD)/release-key.der" \
+	  || { rm -f "$(BUILD)/release-key.der"; echo "That password didn't open $(SIGNING_KEY)."; exit 1; }
+	@/usr/bin/openssl base64 -A -in "$(BUILD)/release-key.der"; echo
+	@rm -f "$(BUILD)/release-key.der"
+
+# Signs what make release-check built. Upload NotHoyo.sha256 and NotHoyo.sha256.sig with the zip and
+# nothoyo.sh. It only finishes if the keys built into tools/nothoyo accept the signature.
+sign:
+	@test -f $(BUILD)/dist/NotHoyo.zip || { echo "Run make release-check first."; exit 1; }
+	@cd $(BUILD)/dist && { echo "NotHoyo $$(cat "$(CURDIR)/VERSION")"; /usr/bin/shasum -a 256 NotHoyo.zip nothoyo.sh; } \
+	  > NotHoyo.sha256
+	@/usr/bin/openssl dgst -sha256 -sign "$(SIGNING_KEY)" -out $(BUILD)/dist/NotHoyo.sha256.bin $(BUILD)/dist/NotHoyo.sha256
+	@/usr/bin/openssl base64 -A -in $(BUILD)/dist/NotHoyo.sha256.bin > $(BUILD)/dist/NotHoyo.sha256.sig
+	@rm $(BUILD)/dist/NotHoyo.sha256.bin
+	@sh tools/nothoyo update verify $(BUILD)/dist "$$(cat VERSION)" \
+	  || { echo "The keys in tools/nothoyo don't accept this signature."; exit 1; }
+	@echo "Signed. Upload these from $(BUILD)/dist: NotHoyo.zip nothoyo.sh NotHoyo.sha256 NotHoyo.sha256.sig"
+
 test-wine:
 	NOTHOYO_RUNNER="$(RUNNER)" sh tests/run.sh
 	NOTHOYO_RUNNER="$(RUNNER)" sh tests/gst.sh
@@ -175,10 +208,13 @@ help:
 	@echo "make pot            update the template for translating NotHoyo's own words"
 	@echo "make test           the tests that need only this Mac (NOTPROTON_SRC=<checkout> for conf.sh)"
 	@echo "make release-check  before tagging: the zip, the binaries and the pinned downloads (TAG=v1.2.3)"
+	@echo "make sign           after release-check: sign the release with SIGNING_KEY"
+	@echo "make release-key    make the signing key once, and print what goes in tools/nothoyo"
+	@echo "make release-pubkey print the signing key's public half again"
 	@echo "make test-wine      the tests under Wine, with NotProton's runner (RUNNER=<CrossOver folder>)"
 	@echo "make test-cn        install the real China HoYoPlay under Wine; needs a click (SETUP=<exe>)"
 	@echo "make dist           NotHoyo.zip and nothoyo.sh for a release, in build/dist"
 	@echo "make check-tools    say which build tools are missing; brew bundle installs them"
 	@echo "make clean          remove build/"
 
-.PHONY: all check-tools dist install pot uninstall clean help test test-wine test-cn release-check
+.PHONY: all check-tools dist install pot uninstall clean help test test-wine test-cn release-check release-key release-pubkey sign

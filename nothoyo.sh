@@ -640,10 +640,8 @@ if [ -f "$here/plugins/nothoyo.conf" ]; then
   xattr -dr com.apple.quarantine "$files" 2>/dev/null || true
 else
   say "Downloading NotHoyo..."
-  # Updates name their release here. Anything but a NotHoyo release or a test's local file is ignored.
-  case "${NOTHOYO_ZIP-}" in
-    file://* | https://github.com/AliciaBurrito/NotHoyo/releases/download/*) release_zip=$NOTHOYO_ZIP ;;
-  esac
+  # Updates pass the zip they checked, and tests a zip of their own. Only local files are taken.
+  case "${NOTHOYO_ZIP-}" in (file://*) release_zip=$NOTHOYO_ZIP ;; esac
   curl -fsSL "$release_zip" -o "$tmp/NotHoyo.zip" || die "Couldn't download NotHoyo.
 Check your internet connection, then run this installer again."
   ditto -x -k "$tmp/NotHoyo.zip" "$tmp/release"

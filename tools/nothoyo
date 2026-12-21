@@ -632,6 +632,42 @@ releases=$(test_url "${NOTHOYO_RELEASES-}" https://github.com/AliciaBurrito/NotH
 api=$(test_url "${NOTHOYO_RELEASES_API-}" https://api.github.com/repos/AliciaBurrito/NotHoyo/releases/latest)
 state=${NOTHOYO_UPDATE_STATE:-$HOME/Library/Caches/NotHoyo}
 
+# Checks that file $1 matches signature $2 from key $3. Both come in base64, as XXMI posts them.
+signed() (
+  t=$(mktemp -d) || exit 1
+  trap 'rm -rf "${t:?}"' EXIT
+  printf '%s' "$3" | /usr/bin/openssl base64 -d -A > "$t/key.der" \
+    && /usr/bin/openssl pkey -pubin -inform DER -in "$t/key.der" -out "$t/key.pem" 2> /dev/null \
+    && printf '%s' "$2" | /usr/bin/openssl base64 -d -A > "$t/sig" \
+    && /usr/bin/openssl dgst -sha256 -verify "$t/key.pem" -signature "$t/sig" "$1" > /dev/null 2>&1
+)
+
+# The public halves of the keys NotHoyo's releases are signed with, one per line. A second one can be
+# added before the first is retired. The tests use a key of their own.
+release_keys="MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE5y71qAkr2qzx/ayaxvGcyL5deAeuv/k4xtaUckqQDZVlx9VNuN54zRqrgLm+dtkvyUwa7iNtK5JQV3I6TFJ9lkdBfPjTKT2b4JGX9G+vCFjGw2KhbJUq1w1S729A3Mgw"
+case "$releases" in (file://*) release_keys=${NOTHOYO_RELEASE_KEY:-$release_keys} ;; esac
+
+# Checks the release in folder $1 is version $2 and signed with one of release_keys. NotHoyo.sha256
+# names the version and has the hashes of NotHoyo.zip and nothoyo.sh, and the .sig signs it.
+release_signed() {
+  [ "$(cat "$1/NotHoyo.sha256" 2> /dev/null)" = "NotHoyo $2
+$(cd "$1" && /usr/bin/shasum -a 256 NotHoyo.zip nothoyo.sh 2> /dev/null)" ] || return 1
+  sig=$(cat "$1/NotHoyo.sha256.sig" 2> /dev/null)
+  for k in $release_keys; do
+    signed "$1/NotHoyo.sha256" "$sig" "$k" && return 0
+  done
+  return 1
+}
+
+# Downloads release $1 into folder $2 and checks it. Says what went wrong on stderr.
+release_fetch() {
+  for f in nothoyo.sh NotHoyo.zip NotHoyo.sha256 NotHoyo.sha256.sig; do
+    curl -fsSL --max-time 120 "$releases/download/$1/$f" -o "$2/$f" \
+      || { echo "nothoyo: couldn't download $f of $1" >&2; return 1; }
+  done
+  release_signed "$2" "${1#v}" || { echo "nothoyo: $1 isn't signed with NotHoyo's key, so it wasn't installed" >&2; return 1; }
+}
+
 newer() {
   [ "$1" != "$2" ] || return 1
   [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]
@@ -666,6 +702,12 @@ update_ask() {
 }
 
 update_cmd() {
+  # For make sign: checks a release folder against the built-in keys. It comes first so nothing below can skip it.
+  if [ "${1-}" = verify ]; then
+    [ -n "$release_keys" ] || { echo "nothoyo: no release keys are built in" >&2; return 1; }
+    release_signed "${2-}" "${3-}"
+    return
+  fi
   [ "${NOTPROTON_NOTHOYO_NO_UPDATES-}" = 1 ] && return 0
   current=$(cat "$here/VERSION" 2>/dev/null)
   [ -n "$current" ] || return 0
@@ -726,8 +768,10 @@ update_cmd() {
       case "$(update_ask "$version" "$current" "$notes")" in
         Update)
           tmp=$(mktemp -d)
-          if curl -fsSL --max-time 30 "$releases/download/$tag/nothoyo.sh" -o "$tmp/nothoyo.sh" \
-             && NOTHOYO_ZIP="$releases/download/$tag/NotHoyo.zip" sh "$tmp/nothoyo.sh" --plugin-only \
+          mkdir -p "${install_log%/*}" 2> /dev/null
+          # Only a release signed with NotHoyo's key is run, and its installer gets the zip that was checked.
+          if release_fetch "$tag" "$tmp" 2>> "$install_log" \
+             && NOTHOYO_ZIP="file://$tmp/NotHoyo.zip" sh "$tmp/nothoyo.sh" --plugin-only \
                   > "$tmp/install.log" 2>&1; then
             rm -f "$state/available"
             [ -n "${NOTHOYO_UPDATE_ANSWER-}" ] || dialog "done" "NotHoyo has been updated to {1}." "$version" > /dev/null
@@ -747,7 +791,7 @@ update_cmd() {
       esac
       ;;
     *)
-      echo "usage: nothoyo update check|now|offer" >&2
+      echo "usage: nothoyo update check|now|offer|verify <folder> <version>" >&2
       return 2 ;;
   esac
 }
@@ -814,16 +858,6 @@ xxmi_release() {
   return $status
 }
 
-# Checks that file $1 matches signature $2 from key $3. Both come in base64, as XXMI posts them.
-xxmi_signed() (
-  t=$(mktemp -d) || exit 1
-  trap 'rm -rf "${t:?}"' EXIT
-  printf '%s' "$3" | /usr/bin/openssl base64 -d -A > "$t/key.der" \
-    && /usr/bin/openssl pkey -pubin -inform DER -in "$t/key.der" -out "$t/key.pem" 2> /dev/null \
-    && printf '%s' "$2" | /usr/bin/openssl base64 -d -A > "$t/sig" \
-    && /usr/bin/openssl dgst -sha256 -verify "$t/key.pem" -signature "$t/sig" "$1" > /dev/null 2>&1
-)
-
 # Downloads $1's latest $2 zip into $4 unless it's still version $5. The zip has to be signed
 # with key $3, and the new version gets printed.
 xxmi_fetch() {
@@ -832,7 +866,7 @@ xxmi_fetch() {
   [ "$version" != "${5-}" ] || return 0
   curl -fsSL --max-time 300 "$(printf '%s\n' "$info" | sed -n 3p)" -o "$4.zip" \
     || { echo "nothoyo: couldn't download $2 $version" >&2; return 1; }
-  xxmi_signed "$4.zip" "$(printf '%s\n' "$info" | sed -n 2p)" "$3" \
+  signed "$4.zip" "$(printf '%s\n' "$info" | sed -n 2p)" "$3" \
     || { echo "nothoyo: $2 $version isn't signed by XXMI, so it's not used" >&2; return 1; }
   mkdir -p "$4" && /usr/bin/unzip -qo "$4.zip" -d "$4" \
     || { echo "nothoyo: couldn't unpack $2 $version" >&2; return 1; }

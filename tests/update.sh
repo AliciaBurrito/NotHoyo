@@ -21,6 +21,20 @@ release() {
 export NOTHOYO_RELEASES_API="file://$work/rel/latest.json"
 # Its installer notes how it was run.
 printf 'echo "$* $NOTHOYO_ZIP" > "%s"\n' "$work/installed" > "$work/rel/download/v9.0.0/nothoyo.sh"
+echo zip > "$work/rel/download/v9.0.0/NotHoyo.zip"
+
+# Signs the release in folder $1 as version $2 with key $3, as make sign does.
+ssl=/usr/bin/openssl
+$ssl ecparam -name secp384r1 -genkey -noout -out "$work/key.pem" 2> /dev/null
+$ssl ecparam -name secp384r1 -genkey -noout -out "$work/other.pem" 2> /dev/null
+NOTHOYO_RELEASE_KEY=$($ssl ec -in "$work/key.pem" -pubout -outform DER 2> /dev/null | $ssl base64 -A)
+export NOTHOYO_RELEASE_KEY
+sign() {
+  (cd "$1" && { echo "NotHoyo $2"; shasum -a 256 NotHoyo.zip nothoyo.sh; } > NotHoyo.sha256)
+  $ssl dgst -sha256 -sign "$3" "$1/NotHoyo.sha256" | $ssl base64 -A > "$1/NotHoyo.sha256.sig"
+}
+v9="$work/rel/download/v9.0.0"
+sign "$v9" 9.0.0 "$work/key.pem"
 
 release v9.0.0
 nothoyo update check
@@ -58,9 +72,34 @@ rm "$state/later-until"
 
 # Update runs that release's installer for the plugin only, with that release's zip.
 (NOTHOYO_UPDATE_ANSWER=Update nothoyo update ask-now)
-same "Update runs the installer" "--plugin-only file://$work/rel/download/v9.0.0/NotHoyo.zip" \
-  "$(cat "$work/installed" 2> /dev/null)"
+check "Update runs the installer, with the zip it checked" \
+  sh -c 'case $(cat "$1") in ("--plugin-only file:///"*/NotHoyo.zip) ;; (*) exit 1 ;; esac' - "$work/installed"
 check "and clears the note" test ! -f "$state/available"
+
+# Only a release signed with NotHoyo's key, for the version it says it is, gets run.
+refused() {
+  rm -f "$work/installed"
+  printf 'v9.0.0\nnotes\n' > "$state/available"
+  (NOTHOYO_UPDATE_ANSWER=Update nothoyo update ask-now)
+  check "$1" test ! -f "$work/installed"
+}
+sign "$v9" 9.0.0 "$work/other.pem"
+refused "a release signed with another key isn't installed"
+check "and the log says why" grep -q "isn't signed with NotHoyo's key" "$HOME/Library/Logs/NotHoyo/nothoyo-install.log"
+sign "$v9" 9.0.0 "$work/key.pem"
+echo changed > "$v9/NotHoyo.zip"
+refused "nor one whose zip changed after signing"
+echo zip > "$v9/NotHoyo.zip"
+sign "$v9" 8.0.0 "$work/key.pem"
+refused "nor an older release posted as a newer one"
+sign "$v9" 9.0.0 "$work/key.pem"
+mv "$v9/NotHoyo.sha256.sig" "$work/sig"
+refused "nor one with no signature"
+mv "$work/sig" "$v9/NotHoyo.sha256.sig"
+check "make sign's check passes for a signed release" nothoyo update verify "$v9" 9.0.0
+fails_ok "and fails for a test signature against the key built in" sh -c 'NOTHOYO_RELEASES= NOTHOYO_RELEASE_KEY= sh "$1" update verify "$2" 9.0.0' \
+  - "$work/bin/nothoyo" "$v9"
+rm -f "$state/available" "$state/later-until" "$state/skipped"
 
 # A question already up isn't asked again by a second game closing.
 printf 'v9.0.0\nnotes\n' > "$state/available"

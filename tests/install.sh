@@ -79,6 +79,14 @@ check "keeps the patch without downloading it" cmp -s "$plugins/nothoyo/patch/ja
 check "and notes its version" test -s "$plugins/nothoyo/patch/version"
 check "and replaces the old files" test ! -e "$plugins/nothoyo/stale-file"
 
+# An update runs the release's nothoyo.sh on its own, with the zip it checked.
+mkdir -p "$work/alone"
+cp "$release/nothoyo.sh" "$work/alone/"
+HOME="$home" PATH="$work/fakebin:$PATH" NOTHOYO_ZIP="file://$root/build/dist/NotHoyo.zip" \
+  sh "$work/alone/nothoyo.sh" --plugin-only < /dev/null > "$work/out" 2>&1
+check "a lone installer installs from the zip it's given" grep -qx "NotHoyo $(cat "$root/VERSION") has been reinstalled." "$work/out"
+check "and says it's downloading it" grep -qx "Downloading NotHoyo..." "$work/out"
+
 # A patch file that's gone or damaged is downloaded again, rather than copied as it is.
 rm "$plugins/nothoyo/patch/game_payload.dll"
 # Only a local file can stand in for the patch. This curl notes the web address it's asked for and fails.

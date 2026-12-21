@@ -27,6 +27,9 @@ unzip -Z1 "$dist/NotHoyo.zip" | grep -v '/$' | sort > "$work/have"
 check "the zip has exactly the files it should" cmp -s "$work/want" "$work/have"
 cmp -s "$work/want" "$work/have" || diff "$work/want" "$work/have"
 check "and the installer next to it is the same one" cmp -s "$dist/nothoyo.sh" "$dist/NotHoyo/nothoyo.sh"
+# Without a key, this release couldn't check the updates after it. make release-key makes one.
+check "tools/nothoyo has a release key for updates" \
+  grep -Eq '^release_keys="[A-Za-z0-9+/=]{100,}' "$root/tools/nothoyo"
 
 p=$dist/NotHoyo/plugins/nothoyo
 for f in nothoyo-steam nothoyo_block.dylib gstreamer/libgstnothoyo.dylib; do
