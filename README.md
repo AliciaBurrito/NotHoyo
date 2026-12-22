@@ -33,7 +33,7 @@ Or download it yourself:
 
 If you get an error that Install-NotHoyo couldn't open, navigate to System Settings > Privacy & Security, scroll to the bottom and click "Open Anyway". 
 
-If that still doesn't work, copy & paste this into your Terminal `xattr -cr` followed by a space, drag-and-drop Install-NotHoyo.command into your Terminal, and press Enter. Then try again.
+If that still doesn't work, copy & paste this into your Terminal `xattr -cr` followed by a space, drag-and-drop `Install-NotHoyo.command` into your Terminal, and press Enter. Then try again.
 
 ## Requirements
 

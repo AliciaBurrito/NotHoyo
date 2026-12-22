@@ -33,7 +33,7 @@ curl -fsSL https://github.com/AliciaBurrito/NotHoyo/releases/latest/download/not
 
 如果提示无法打开 Install-NotHoyo，请前往“系统设置”>“隐私与安全性”，滚动到底部并点按“仍要打开”。
 
-如果还是不行，请将 `xattr -cr` 复制粘贴到“终端”中，并在后面加一个空格，再把 Install-NotHoyo.command 拖进“终端”窗口，然后按下 Return 键。之后再试一次。
+如果还是不行，请将 `xattr -cr` 复制粘贴到“终端”中，并在后面加一个空格，再把 `Install-NotHoyo.command` 拖进“终端”窗口，然后按下 Return 键。之后再试一次。
 
 ## 系统要求
 
